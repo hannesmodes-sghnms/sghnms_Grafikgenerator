@@ -143,3 +143,45 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/edo-probe" --ignore-scripts --no-audit --no-fund playwright@1.56.1
           export PLAYWRIGHT_PATH="$RUNNER_TEMP/edo-probe/node_modules/playwright"
           node scripts/probe-reel-edo.cjs
+
+  cross-browser:
+    name: Browser evidence / ${{ matrix.browser }} / ${{ matrix.os }}
+    if: github.head_ref == 'spike/reel-cross-browser'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            browser: firefox
+          - os: macos-15-intel
+            browser: webkit
+          - os: windows-latest
+            browser: chrome
+          - os: windows-latest
+            browser: msedge
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install isolated test tools
+        shell: bash
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser-probe" --ignore-scripts --no-audit --no-fund playwright@1.56.1 @ffmpeg-installer/ffmpeg@1.1.0 @ffprobe-installer/ffprobe@2.1.2
+      - name: Install Firefox with system dependencies
+        if: matrix.browser == 'firefox'
+        shell: bash
+        run: node "$RUNNER_TEMP/browser-probe/node_modules/playwright/cli.js" install --with-deps firefox
+      - name: Install WebKit
+        if: matrix.browser == 'webkit'
+        shell: bash
+        run: node "$RUNNER_TEMP/browser-probe/node_modules/playwright/cli.js" install webkit
+      - name: Probe actual published Pages in browser
+        shell: bash
+        env:
+          PROBE_BROWSER: ${{ matrix.browser }}
+        run: |
+          export PROBE_ROOT="$RUNNER_TEMP/browser-probe/node_modules"
+          node scripts/probe-reel-cross-browser.cjs
