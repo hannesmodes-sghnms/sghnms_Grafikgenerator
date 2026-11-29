@@ -8,3 +8,8 @@ test("invalid or flat maps are rejected",()=>{for(const x of [[],[1,1],[1,NaN],[
 import {modelDimensions,normalizeRGB} from "../public/reel-poc/depth/depth-core.js";
 test("DPT input respects 14-pixel patches",()=>{assert.deepEqual(modelDimensions(518,518),{width:518,height:518});const d=modelDimensions(768,512);assert.equal(d.width%14,0);assert.equal(d.height%14,0);assert.ok(Math.abs(d.width/d.height-1.5)<.05);});
 test("DPT channel-first rescale and normalize",()=>{const v=normalizeRGB(new Uint8ClampedArray([255,0,128,255]),1,1,{image_mean:[.5,.5,.5],image_std:[.5,.5,.5],rescale_factor:1/255});assert.equal(v[0],1);assert.equal(v[1],-1);assert.ok(Math.abs(v[2]-1/255)<1e-6);});
+
+import {coverScale,textureDimensions,motionAt,MOTION_MODES} from "../public/reel-poc/depth/motion-core.js";
+test("motion cover and texture preserve aspect ratio",()=>{assert.deepEqual(textureDimensions(3024,4032),{width:1800,height:2400});assert.deepEqual(coverScale(1800,2400,1080,1920),[.75,1]);assert.deepEqual(coverScale(1080,1920,1080,1920),[1,1]);});
+test("motion loops and strength is bounded",()=>{for(const mode of MOTION_MODES){const a=motionAt(mode,0,100),b=motionAt(mode,1,100);for(const k of Object.keys(a))assert.ok(Math.abs(a[k]-b[k])<1e-10);for(let i=0;i<=100;i++){const m=motionAt(mode,i/100,1000);assert.ok(Math.abs(m.x)+Math.abs(m.dx)<=.05+1e-10);assert.ok(Math.abs(m.y)+Math.abs(m.dy)<=.05+1e-10);assert.ok(m.dolly<=.055&&m.zoom>=1.10&&m.zoom<=1.151);}}});
+test("2D comparison retains camera motion but disables depth displacement",()=>{const a=motionAt("slide",.25,50,false),b=motionAt("slide",.25,50,true);assert.equal(a.dx,0);assert.equal(a.x,b.x);assert.ok(b.dx>0);assert.equal(motionAt("dolly",.5,50,false).dolly,0);});

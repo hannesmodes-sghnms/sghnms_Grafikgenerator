@@ -36,6 +36,8 @@ jobs:
           node --check scripts/prepare-reel-depth.js
           node --check public/reel-poc/depth/depth.js
           node --check public/reel-poc/depth/depth-worker.js
+          node --check public/reel-poc/depth/motion-core.js
+          node --check public/reel-poc/depth/motion-renderer.js
           node --test tests/reel-encoding-poc.test.js tests/reel-depth-poc.test.js
       - name: Prepare static assets
         run: npm run prepare:static
