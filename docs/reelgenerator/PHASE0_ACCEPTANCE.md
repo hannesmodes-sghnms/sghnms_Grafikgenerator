@@ -18,3 +18,6 @@ Record exact OS/device/browser and commit, not just desktop/mobile. Mac Chrome a
 
 ## Release gate
 ACC-01/03/04/07/09/10 cannot be marked complete from isolated experiments. ACC-02/05/06/08 have partial evidence only. No Phase 1 start until explicit decision after open gates resolved or explicitly changed by owner; do not treat merged documentation as approval. No separate deployment or data refresh.
+
+## Regression follow-up
+PR #46 verified all 24 PNG exports and two ZIP CRC checks, zero page errors, missing responses or Reel requests. Existing single-match mobile form overflow (446px at 390px) was recorded; separate CSS-only fix proposed here. Test now asserts page width and excludes future-dated matches from completed-game fixture selection. Original graphics baseline is unchanged except explicitly reviewed host-page responsive CSS; slide/iframe/export CSS untouched. Test results are recorded in #28 after CI.

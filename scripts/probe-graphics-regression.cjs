@@ -14,7 +14,8 @@ async function main(){
  const {TEAM_LABELS}=await import(path.join(root,"config.js"));
  const valid=m=>TEAM_LABELS[String(m.home?.id)]||TEAM_LABELS[String(m.away?.id)];
  const finished=m=>!m.status?.live&&(m.status?.finished||(m.result?.home!=null&&m.result?.away!=null));
- const pick=(data,complete)=>data.matches.filter(m=>valid(m)&&(!complete||finished(m))).sort((a,b)=>b.date.localeCompare(a.date))[0]?.date;
+ const today=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Berlin"}).format(new Date());
+ const pick=(data,complete)=>data.matches.filter(m=>valid(m)&&m.date<=today&&(!complete||finished(m))).sort((a,b)=>b.date.localeCompare(a.date))[0]?.date;
  const normalDay=pick(regular,true),incDay=pick(inclusion,true);assert.ok(normalDay&&incDay);
  const server=http.createServer((req,res)=>{
   const u=new URL(req.url,"http://127.0.0.1"),f=path.resolve(root,"."+u.pathname+(u.pathname.endsWith("/")?"index.html":""));
@@ -44,7 +45,7 @@ async function main(){
     await card.locator("iframe").waitFor();await page.waitForFunction(()=>{const f=document.querySelector("#slides iframe");return typeof f?.contentWindow?.sghnmsRenderSlidePng==="function"&&(document.querySelector("#format").value!=="story"||f.contentDocument.querySelector("#slide-root,#single-slide-root")?.dataset.storyFormatApplied==="true");},{},{timeout:20000});
     await card.locator(".download").waitFor();const ready=page.waitForEvent("download",{timeout:30000});await card.locator(".download").click();const d=await ready;const name=viewport.width+"-"+format+"-"+mode+".png",f=path.join(tmp,name);await d.saveAs(f);const bytes=fs.readFileSync(f);assert.equal(bytes.subarray(0,8).toString("hex"),"89504e470d0a1a0a");assert.equal(bytes.readUInt32BE(16),1122);assert.equal(bytes.readUInt32BE(20),format==="story"?1994:1402);
     const layout=await page.evaluate(()=>({viewport:innerWidth,scrollWidth:document.documentElement.scrollWidth,slides:document.querySelectorAll("#slides iframe").length,sponsor:document.querySelectorAll("#slides .sponsor-card").length}));
-    assert.equal(layout.sponsor,1);assert.ok(layout.slides>=1);
+    assert.equal(layout.sponsor,1);assert.ok(layout.slides>=1);assert.equal(layout.scrollWidth,layout.viewport,"Horizontal page overflow: "+mode+" "+format);
     console.log("GRAPHICS_CASE",JSON.stringify({viewport:viewport.width,format,mode,day,bytes:bytes.length,png:[1122,bytes.readUInt32BE(20)],...layout}));
     // One representative ZIP per viewport, inspect CRC and entries with Python stdlib.
     if(mode==="inclusion-results"&&format==="post"){const q=page.waitForEvent("download",{timeout:60000});await page.locator(".download-all").click();const zip=path.join(tmp,viewport.width+".zip");await(await q).saveAs(zip);console.log("ZIP",execFileSync("python3",["-c","import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; assert len(z.namelist())>=2; assert all(x.endswith('.png') for x in z.namelist()); print(len(z.namelist()))",zip],{encoding:"utf8"}).trim());}

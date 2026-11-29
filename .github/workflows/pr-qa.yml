@@ -124,11 +124,11 @@ jobs:
           export PROBE_ROOT="$RUNNER_TEMP/instagram-probe/node_modules"
           node scripts/probe-reel-instagram.cjs
       - name: Graphics integration regression with published data
-        if: github.head_ref == 'spike/reel-phase0-review'
+        if: github.head_ref == 'spike/reel-phase0-review' || github.head_ref == 'fix/graphics-mobile-overflow'
         timeout-minutes: 8
         run: |
           git fetch --no-tags --depth=1 origin cbb46b6446ee406ef873b1fd41c3c8790c4d77e1
-          git diff --exit-code cbb46b6446ee406ef873b1fd41c3c8790c4d77e1 HEAD -- public/index.html public/app.js public/styles.css public/config.js public/match-utils.js public/single-match.js public/story-format.js public/pwa.js public/sw.js public/manifest.json public/slide.css public/slide-base.css public/single-slide.css public/assets public/data
+          git diff --exit-code cbb46b6446ee406ef873b1fd41c3c8790c4d77e1 HEAD -- public/index.html public/app.js public/config.js public/match-utils.js public/single-match.js public/story-format.js public/pwa.js public/sw.js public/manifest.json public/slide.css public/slide-base.css public/single-slide.css public/assets public/data
           npm install --prefix "$RUNNER_TEMP/graphics-probe" --ignore-scripts --no-audit --no-fund playwright@1.56.1
           export PLAYWRIGHT_PATH="$RUNNER_TEMP/graphics-probe/node_modules/playwright"
           node scripts/probe-graphics-regression.cjs
