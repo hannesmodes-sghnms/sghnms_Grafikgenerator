@@ -1,6 +1,6 @@
 # Phase 0 – technical proof of concept
 
-Status: planned, no gate passed. No implementation of the actual app until Phase 0 explicitly approved. Use existing data contracts; no new dataset or pipeline change. Use licensed public media in CI and real SG photos only in local browsers.
+Status: technical PoCs implemented in part; full gates remain open. See [current evidence register](PHASE0_ACCEPTANCE.md), [candidate architecture decisions](ADR_PHASE0.md) and [license inventory](LICENSE_INVENTORY.md). No implementation of the actual app until Phase 0 explicitly approved. Use existing data contracts; no new dataset or pipeline change. Use licensed public media in CI and real SG photos only in local browsers.
 
 | Work package / proposed branch | Gate | Evidence required |
 | --- | --- | --- |

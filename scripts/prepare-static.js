@@ -19,6 +19,7 @@ const target = path.join(targetDir, "html2canvas.min.js");
 
 await fs.mkdir(targetDir, { recursive: true });
 await fs.copyFile(source, target);
+await fs.copyFile(path.join(ROOT,"node_modules","html2canvas","LICENSE"),path.join(targetDir,"LICENSE"));
 console.log(`html2canvas kopiert nach ${target}`);
 
 // Isolated PoC vendor, not loaded by the normal graphics application.

@@ -1,0 +1,59 @@
+const {chromium}=require(process.env.PLAYWRIGHT_PATH),fs=require("node:fs"),path=require("node:path"),http=require("node:http"),assert=require("node:assert/strict"),os=require("node:os"),{execFileSync}=require("node:child_process"),{createHash}=require("node:crypto");
+const root=path.resolve("dist"),live="https://hannesmodes-sghnms.github.io/sghnms_Grafikgenerator/",tmp=fs.mkdtempSync(path.join(os.tmpdir(),"graphics-probe-"));
+const mime={".html":"text/html",".css":"text/css",".js":"text/javascript",".json":"application/json",".png":"image/png",".jpg":"image/jpeg",".webp":"image/webp",".svg":"image/svg+xml",".ttf":"font/ttf"};
+async function main(){
+ const files=new Map();
+ for(const n of ["matches.json","inclusion-matches.json","club-logos.json"]){
+  const res=await fetch(live+"data/"+n,{signal:AbortSignal.timeout(30000)});
+  if(!res.ok)throw Error("Published data "+n+" HTTP "+res.status);
+  const bytes=Buffer.from(await res.arrayBuffer()),json=JSON.parse(bytes);files.set("/data/"+n,{bytes,json});
+ }
+ const regular=files.get("/data/matches.json").json,inclusion=files.get("/data/inclusion-matches.json").json;
+ console.log("DATA_SNAPSHOT",JSON.stringify({regular:regular.matches.length,inclusion:inclusion.matches.length,regularGeneratedAt:regular.generatedAt,inclusionGeneratedAt:inclusion.generatedAt}));
+ assert.ok(regular.matches.length&&inclusion.matches.length);
+ const {TEAM_LABELS}=await import(path.join(root,"config.js"));
+ const valid=m=>TEAM_LABELS[String(m.home?.id)]||TEAM_LABELS[String(m.away?.id)];
+ const finished=m=>!m.status?.live&&(m.status?.finished||(m.result?.home!=null&&m.result?.away!=null));
+ const pick=(data,complete)=>data.matches.filter(m=>valid(m)&&(!complete||finished(m))).sort((a,b)=>b.date.localeCompare(a.date))[0]?.date;
+ const normalDay=pick(regular,true),incDay=pick(inclusion,true);assert.ok(normalDay&&incDay);
+ const server=http.createServer((req,res)=>{
+  const u=new URL(req.url,"http://127.0.0.1"),f=path.resolve(root,"."+u.pathname+(u.pathname.endsWith("/")?"index.html":""));
+  if(!f.startsWith(root+path.sep))return res.writeHead(403).end();
+  if(files.has(u.pathname)){res.setHeader("Content-Type","application/json");return res.end(files.get(u.pathname).bytes);}
+  res.setHeader("Content-Type",mime[path.extname(f)]||"application/octet-stream");const s=fs.createReadStream(f);s.on("error",()=>{res.statusCode=404;res.end();});s.pipe(res);
+ });
+ await new Promise(r=>server.listen(0,"127.0.0.1",r));
+ const origin="http://127.0.0.1:"+server.address().port;
+ const browser=await chromium.launch({channel:"chrome",headless:true,args:["--no-sandbox","--disable-dev-shm-usage"]});
+ try{
+  console.log("BROWSER",browser.version());
+  for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
+   const ctx=await browser.newContext({viewport,acceptDownloads:true,timezoneId:"Europe/Berlin"}),page=await ctx.newPage(),errors=[],requests=[],missing=[];
+   page.on("pageerror",e=>errors.push(e.message));page.on("request",r=>requests.push(r.url()));page.on("response",r=>{if(r.status()>=400&&r.url().startsWith(origin))missing.push(new URL(r.url()).pathname);});
+   await page.goto(origin+"/");await page.waitForFunction(()=>!document.querySelector("#generator-form button").disabled);
+   await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+   const count=await page.locator("#mode option").count();assert.equal(count,6);
+   for(const format of ["post","story"])for(const mode of ["gameday","results","inclusion","inclusion-results","single","single-result"]){
+    const day=mode.startsWith("inclusion")?incDay:normalDay;
+    await page.locator("#from").fill(day);await page.locator("#to").fill(day);
+    await page.locator("#format").selectOption(format);await page.locator("#mode").selectOption(mode);
+    if(mode.startsWith("single")){const options=await page.locator("#single-match option").evaluateAll(xs=>xs.map(x=>x.value));const id=options.find(v=>v&&!v.startsWith("inclusion"));assert.ok(id);await page.locator("#single-match").selectOption(id);}
+    await page.locator("#generator-form button").click();
+    await page.locator("#status.success").waitFor({timeout:20000});
+    const card=page.locator("#slides .slide-card").filter({has:page.locator("iframe")}).first();
+    await card.locator("iframe").waitFor();await page.waitForFunction(()=>{const f=document.querySelector("#slides iframe");return typeof f?.contentWindow?.sghnmsRenderSlidePng==="function"&&(document.querySelector("#format").value!=="story"||f.contentDocument.querySelector("#slide-root,#single-slide-root")?.dataset.storyFormatApplied==="true");},{},{timeout:20000});
+    await card.locator(".download").waitFor();const ready=page.waitForEvent("download",{timeout:30000});await card.locator(".download").click();const d=await ready;const name=viewport.width+"-"+format+"-"+mode+".png",f=path.join(tmp,name);await d.saveAs(f);const bytes=fs.readFileSync(f);assert.equal(bytes.subarray(0,8).toString("hex"),"89504e470d0a1a0a");assert.equal(bytes.readUInt32BE(16),1122);assert.equal(bytes.readUInt32BE(20),format==="story"?1994:1402);
+    const layout=await page.evaluate(()=>({viewport:innerWidth,scrollWidth:document.documentElement.scrollWidth,slides:document.querySelectorAll("#slides iframe").length,sponsor:document.querySelectorAll("#slides .sponsor-card").length}));
+    assert.equal(layout.sponsor,1);assert.ok(layout.slides>=1);
+    console.log("GRAPHICS_CASE",JSON.stringify({viewport:viewport.width,format,mode,day,bytes:bytes.length,png:[1122,bytes.readUInt32BE(20)],...layout}));
+    // One representative ZIP per viewport, inspect CRC and entries with Python stdlib.
+    if(mode==="inclusion-results"&&format==="post"){const q=page.waitForEvent("download",{timeout:60000});await page.locator(".download-all").click();const zip=path.join(tmp,viewport.width+".zip");await(await q).saveAs(zip);console.log("ZIP",execFileSync("python3",["-c","import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; assert len(z.namelist())>=2; assert all(x.endswith('.png') for x in z.namelist()); print(len(z.namelist()))",zip],{encoding:"utf8"}).trim());}
+   }
+   for(const flag of ["?reel=false","?reel=true&reel=true","?reel=true"]){await page.goto(origin+"/"+flag);await page.waitForFunction(()=>!document.querySelector("#generator-form button").disabled);assert.equal(await page.locator("#mode option").count(),6);}
+   const reelRequests=requests.filter(u=>/\/reel-poc\/|\/vendor\/(mediabunny|reel-depth|reel-person)\//.test(u));console.log("ISOLATION",JSON.stringify({viewport:viewport.width,reelRequests,errors,missing:[...new Set(missing)]}));assert.equal(reelRequests.length,0);assert.equal(errors.length,0);
+   await ctx.close();
+  }
+  console.log("FINAL_RESULT passed");
+ }finally{await browser.close();server.close();fs.rmSync(tmp,{recursive:true,force:true});}
+}
+main().catch(e=>{console.error("PROBE_FAILED",e);process.exitCode=1;});
