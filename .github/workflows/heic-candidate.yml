@@ -21,11 +21,15 @@ jobs:
           node --check scripts/probe-heic-candidate.cjs
           node --check scripts/heic-candidate-worker.mjs
           node --check scripts/heic-abi.mjs
+          node --check scripts/smoke-heic-wasm.mjs
       - name: Build exact upstream sources
         shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/heic-candidate"
           bash scripts/build-heic-candidate.sh "$RUNNER_TEMP/heic-candidate"
+      - name: Instantiate linked WASM and reject invalid input
+        shell: bash
+        run: node scripts/smoke-heic-wasm.mjs "$RUNNER_TEMP/heic-candidate/decoder"
       - name: Synthetic native HEIC fixtures and actual WASM browser test
         shell: bash
         run: |
