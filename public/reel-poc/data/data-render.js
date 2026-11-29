@@ -13,11 +13,11 @@ export function drawData(canvas,match,flow,phase){
  label(clubName.toUpperCase(),540,190,40);label(flow?"SPIELVERLAUF":"ERGEBNIS",540,340,86);
  label(match.team,540,545,66);label(match.home?"HEIMSPIEL":"AUSWÄRTSSPIEL",540,650,32,"#b8c6dc");
  label(String(state.own),300,890,220);label(":",540,890,120);label(String(state.other),780,890,220);
- label(match.opponent,540,1110,50);label(flow?clock(state.seconds)+" MIN":"ENDSTAND · "+match.date.split("-").reverse().join("."),540,1240,34,"#c6d3e6");
+ label(match.opponent,540,1110,50);label(flow?clock(state.seconds)+" MIN":(phase>=.65?"ENDSTAND · ":"ERGEBNIS-ANIMATION · ")+match.date.split("-").reverse().join("."),540,1240,34,"#c6d3e6");
  if(flow){
   const x=110,y=1370,width=860;
   ctx.fillStyle="#ffffff33";ctx.fillRect(x,y,width,15);ctx.fillStyle=red;ctx.fillRect(x,y,width*state.progress,15);
-  for(const g of flow.goals){if(g.seconds>state.seconds)break;ctx.fillStyle=g.own>0&&g.own>g.other?white:"#b8c6dc";ctx.fillRect(x+width*g.seconds/flow.seconds,y-12,3,39);}
+  for(const g of flow.goals){if(g.seconds>state.seconds)break;ctx.fillStyle="#b8c6dc";ctx.fillRect(x+width*g.seconds/flow.seconds,y-12,3,39);}
  }else{
   const sum=match.own+match.other;
   ctx.fillStyle="#ffffff33";ctx.fillRect(110,1370,860,28);

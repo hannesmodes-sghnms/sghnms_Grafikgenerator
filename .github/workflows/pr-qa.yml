@@ -88,3 +88,10 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/person-probe" --ignore-scripts --no-audit --no-fund playwright@1.56.1
           export PLAYWRIGHT_PATH="$RUNNER_TEMP/person-probe/node_modules/playwright"
           node scripts/probe-reel-person.cjs
+      - name: One-off data motion browser probe
+        if: github.head_ref == 'spike/reel-data-motion'
+        timeout-minutes: 5
+        run: |
+          npm install --prefix "$RUNNER_TEMP/data-probe" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          export PLAYWRIGHT_PATH="$RUNNER_TEMP/data-probe/node_modules/playwright"
+          node scripts/probe-reel-data.cjs
