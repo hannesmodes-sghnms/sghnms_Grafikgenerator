@@ -28,7 +28,7 @@ async function pack(spec,where){
 }
 async function copy(src,dst){await fs.mkdir(path.dirname(dst),{recursive:true});await fs.copyFile(src,dst);}
 async function copyNotice(pkg,kind,dest){
-  const pattern=kind==="license"?/^(license|licence)(\\.(txt|md))?$/i:/^third[ _-]?party[ _-]?notices?(\\.(txt|md))?$/i;
+  const pattern=kind==="license"?/^(license|licence)(\.(txt|md))?$/i:/^third[ _-]?party[ _-]?notices?(\.(txt|md))?$/i;
   const matches=pkg.files.filter(f=>pattern.test(path.basename(f))).sort((a,b)=>a.split("/").length-b.split("/").length||a.localeCompare(b));
   if(!matches.length)throw Error("Missing "+kind+" in "+pkg.root+"; available notice files: "+pkg.files.filter(f=>/license|notice|copyright/i.test(f)).join(", ")+"; root entries: "+pkg.files.filter(f=>!f.includes("/")).join(", "));
   console.log("Using packaged "+kind+": "+matches[0]);
@@ -39,8 +39,8 @@ async function ortNotice(pkg,filename,dest){
   const match=pkg.files.find(f=>path.basename(f).toLowerCase()===wanted);
   if(match){await copy(path.join(pkg.root,match),dest);return;}
   const commitText=await fs.readFile(path.join(pkg.root,"__commit.txt"),"utf8");
-  const commit=commitText.match(/\\b[0-9a-f]{40}\\b/i)?.[0]??commitText.match(/\\b89f8206ba4[0-9a-f]*\\b/i)?.[0];
-  if(!commit||!commit.toLowerCase().startsWith("89f8206ba4"))throw Error("Cannot verify ORT source commit: "+commitText.slice(0,200));
+  const commit=commitText.trim();
+  if(commit!=="89f8206ba4f1c22c39e0297fb55272e8ce8cd7d0")throw Error("Cannot verify ORT source commit: "+commitText.slice(0,200));
   const url="https://raw.githubusercontent.com/microsoft/onnxruntime/"+commit+"/"+filename;
   const response=await fetch(url,{signal:AbortSignal.timeout(30000)});
   if(!response.ok)throw Error("ORT "+filename+" at "+commit+": HTTP "+response.status);
