@@ -1,4 +1,5 @@
 import {frameState,ZONES,W,H} from "./reference-core.js";
+import {drawEdo} from "../shared/edo.js";
 export function drawReference(canvas,i,seconds,cover=false){
  const s=frameState(i,seconds),c=canvas.getContext("2d",{alpha:false});
  c.save();c.scale(canvas.width/W,canvas.height/H);
@@ -12,7 +13,7 @@ export function drawReference(canvas,i,seconds,cover=false){
  c.fillStyle="#cf3d48";c.fillRect(100,480,880,12);
  const label=(t,y,size,color="#ffffff")=>{c.font="700 "+size+"px Arial,sans-serif";c.textAlign="center";c.textBaseline="middle";c.fillStyle=color;c.fillText(t,540,y,820);};
  label("SG HANDBALL NEUMÜNSTER",575,38);
- label(cover?"REFERENZ-COVER":"REFERENZ-REEL",690,65);
+ drawEdo(c,cover?"REFERENZ-COVER":"REFERENZ-REEL",540,690,65,820);
  label(seconds+" SEKUNDEN",820,86);
  label(cover?"9:16 · 30 FPS":"SZENE "+String(s.scene+1).padStart(2,"0"),980,48);
  label(cover?"TECHNISCHER TEST":"FRAME "+String(i+1).padStart(4,"0")+" / "+s.frames,1100,36);

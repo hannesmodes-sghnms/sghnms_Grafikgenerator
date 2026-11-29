@@ -1,3 +1,4 @@
+import {loadEdo,drawEdo} from "../shared/edo.js";
 import {flagEnabled,FPS} from "../encoding/core.js";
 import {encodeDeterministic} from "../encoding/deterministic.js";
 import {reducedDimensions,fitRect} from "../encoding/photo-core.js";
@@ -7,7 +8,7 @@ import {readMatches} from "../data/data-core.js";
 import {drawData} from "../data/data-render.js";
 import {SCHEMA,MAX_PHOTO_BYTES,projectRecord,projectBytes,sceneCount} from "./offline-core.js";
 import {saveProject,getProject,listProjects,deleteProject} from "./store.js";
-if(flagEnabled(location.search))init();
+if(flagEnabled(location.search))loadEdo().then(init).catch(e=>{document.getElementById("locked").textContent="Edo nicht verfügbar: "+e.message;});
 function init(){
  const $=id=>document.getElementById(id),canvas=$("canvas"),ctx=canvas.getContext("2d",{alpha:false});
  $("locked").hidden=true;$("lab").hidden=false;
@@ -43,7 +44,7 @@ function init(){
  function settings(){p.title=$("title").value;p.mode=$("mode").value;p.strength=Number($("strength").value);}
  function draw(phase){
   if(!image)return;settings();const count=sceneCount(p),t=Math.min(.999999,Math.max(0,phase))*count;
-  if(t>=1&&p.snapshot){drawData(canvas,p.snapshot.match,null,t-1);return;}
+  if(t>=1&&p.snapshot){drawData(canvas,p.snapshot.match,null,t-1);drawEdo(ctx,"SG HANDBALL",540,440,64,800);return;}
   if(depth){if(!motion){motionCanvas=document.createElement("canvas");motionCanvas.width=1080;motionCanvas.height=1920;motion=createMotionRenderer(motionCanvas,image,depth);}motion.draw(t,p.mode,p.strength,true);ctx.drawImage(motionCanvas,0,0);}
   else{const r=fitRect(image.width,image.height,1080,1920,"contain");ctx.fillStyle="#20385b";ctx.fillRect(0,0,1080,1920);ctx.drawImage(image,r.x,r.y,r.w,r.h);}
  }
