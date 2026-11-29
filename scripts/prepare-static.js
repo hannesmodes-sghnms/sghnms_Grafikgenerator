@@ -38,3 +38,7 @@ try {
   await fs.rm(path.join(ROOT,"public","vendor","reel-depth"),{recursive:true,force:true});
   console.warn("Reel depth PoC unavailable; graphics build continues:",error.message);
 }
+
+// Isolated person-detection PoC. No runtime download on graphics route.
+try { await import("./prepare-reel-person.js"); }
+catch(error){await fs.rm(path.join(ROOT,"public","vendor","reel-person"),{recursive:true,force:true});console.warn("Reel person PoC unavailable; graphics build continues:",error.message);}
