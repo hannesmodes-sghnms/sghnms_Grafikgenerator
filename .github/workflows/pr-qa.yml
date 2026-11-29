@@ -42,6 +42,10 @@ jobs:
           node --check public/reel-poc/mixed/mixed-core.js
           node --check public/reel-poc/compat/compat.js
           node --check public/reel-poc/compat/compat-core.js
+          node --check public/reel-poc/shared/photo-import.js
+          node --check public/reel-poc/compat/heic-worker.js
+          node --check public/reel-poc/offline/heic-worker.js
+          node --check scripts/stage-heic-evaluation.mjs
           node --check public/reel-poc/mixed/original-audio.js
           node --check public/reel-poc/mixed/audio-core.js
           node --check public/reel-poc/crop/crop.js
@@ -68,6 +72,7 @@ jobs:
       - name: Verify static output and unchanged tracked data
         run: |
           test -s dist/index.html
+          test ! -e dist/vendor/reel-heic
           test -s dist/sw.js
           test -s dist/reel-poc/compat/index.html
           test -s dist/reel-poc/crop/index.html
@@ -185,3 +190,71 @@ jobs:
         run: |
           export PROBE_ROOT="$RUNNER_TEMP/browser-probe/node_modules"
           node scripts/probe-reel-cross-browser.cjs
+  heic-import:
+    name: HEIC repository integration / ${{ matrix.decoder }}
+    if: github.head_ref == 'spike/reel-heic-import'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        decoder: [original, rebuilt]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify repository package and original runtime
+        run: |
+          cd third-party/reel-heic/1.23.7
+          sha256sum --strict -c SHA256SUMS
+          node source/project/scripts/smoke-heic-wasm.mjs runtime
+      - name: Rebuild from archived sources with pinned SDK
+        if: matrix.decoder == 'rebuilt'
+        run: |
+          mkdir -p "$RUNNER_TEMP/heic-rebuild"
+          bash -n scripts/rebuild-heic-vendor.sh
+          bash scripts/rebuild-heic-vendor.sh third-party/reel-heic/1.23.7 "$RUNNER_TEMP/heic-rebuild"
+          node third-party/reel-heic/1.23.7/source/project/scripts/smoke-heic-wasm.mjs "$RUNNER_TEMP/heic-rebuild/decoder"
+          for file in decoder.mjs decoder.wasm; do
+            sha256sum "third-party/reel-heic/1.23.7/runtime/$file" "$RUNNER_TEMP/heic-rebuild/decoder/$file"
+            if cmp -s "third-party/reel-heic/1.23.7/runtime/$file" "$RUNNER_TEMP/heic-rebuild/decoder/$file"; then
+              echo "BYTE_IDENTICAL $file"
+            else
+              echo "BYTE_DIFFERENT $file (functional acceptance required)"
+            fi
+          done
+      - name: Prepare isolated static application from repository runtime
+        env:
+          DECODER_VARIANT: ${{ matrix.decoder }}
+        run: |
+          npm ci --no-audit --no-fund
+          npm run prepare:static
+          if [[ "$DECODER_VARIANT" == rebuilt ]]; then
+            HEIC_EVALUATION=1 HEIC_REBUILD=1 node scripts/stage-heic-evaluation.mjs third-party/reel-heic/1.23.7 "$RUNNER_TEMP/heic-rebuild/decoder"
+          else
+            HEIC_EVALUATION=1 node scripts/stage-heic-evaluation.mjs third-party/reel-heic/1.23.7
+          fi
+          npm run prepare:pages
+          test -s dist/vendor/reel-heic/1.23.7/decoder.wasm
+          if [[ "$DECODER_VARIANT" == rebuilt ]]; then
+            cmp "$RUNNER_TEMP/heic-rebuild/decoder/decoder.wasm" dist/vendor/reel-heic/1.23.7/decoder.wasm
+            cmp "$RUNNER_TEMP/heic-rebuild/decoder/decoder.mjs" dist/vendor/reel-heic/1.23.7/decoder.mjs
+          else
+            cmp third-party/reel-heic/1.23.7/runtime/decoder.wasm dist/vendor/reel-heic/1.23.7/decoder.wasm
+            cmp third-party/reel-heic/1.23.7/runtime/decoder.mjs dist/vendor/reel-heic/1.23.7/decoder.mjs
+          fi
+          test ! -e dist/third-party
+          (cd dist/vendor/reel-heic/1.23.7/corresponding-source && sha256sum --strict -c SHA256SUMS)
+          test -s dist/vendor/reel-heic/1.23.7/licenses.html
+          node -e 'const p=require("./dist/reel-poc/offline/pack.json");if(p.assets.some(a=>a.path.includes("corresponding-source")))process.exit(1)'
+          git diff --exit-code HEAD -- public/data third-party
+      - name: Native-first browser and offline HEIC import test
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libheif-examples libheif-plugin-x265
+          npm install --prefix "$RUNNER_TEMP/heic-import-probe" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          export PLAYWRIGHT_PATH="$RUNNER_TEMP/heic-import-probe/node_modules/playwright"
+          node scripts/probe-heic-import.cjs
