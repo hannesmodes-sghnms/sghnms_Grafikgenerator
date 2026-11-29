@@ -42,7 +42,9 @@ jobs:
           node --check public/reel-poc/mixed/mixed-core.js
           node --check public/reel-poc/compat/compat.js
           node --check public/reel-poc/compat/compat-core.js
-          node --test tests/reel-encoding-poc.test.js tests/reel-depth-poc.test.js tests/reel-mixed-poc.test.js tests/reel-compat-poc.test.js
+          node --check public/reel-poc/mixed/original-audio.js
+          node --check public/reel-poc/mixed/audio-core.js
+          node --test tests/reel-encoding-poc.test.js tests/reel-depth-poc.test.js tests/reel-mixed-poc.test.js tests/reel-compat-poc.test.js tests/reel-audio-poc.test.js
       - name: Prepare static assets
         run: npm run prepare:static
       - name: Build Pages artifact without updating data

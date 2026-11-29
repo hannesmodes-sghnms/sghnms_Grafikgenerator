@@ -1,10 +1,12 @@
 import {WIDTH,HEIGHT,FPS,SECONDS,CODECS,inspectMp4} from "./core.js";
 import {expectedFramesMatch,assessTrack,exportTiming} from "./deterministic-core.js";
 
+import {assessAudio} from "../mixed/audio-core.js";
+
 const VERSION="1.66.5";
 const yieldUi=()=>new Promise(resolve=>setTimeout(resolve,0));
 
-export async function encodeDeterministic({canvas,draw,kind,cancelled,progress,run,seconds=SECONDS}){
+export async function encodeDeterministic({canvas,draw,kind,cancelled,progress,run,seconds=SECONDS,audioBuffer=null}){
   const {frames}=exportTiming(seconds,FPS);
   run.secondsTarget=seconds;run.framesTarget=frames;
   const mb=await import("../../vendor/mediabunny/1.66.5/mediabunny.min.mjs");
@@ -21,10 +23,20 @@ export async function encodeDeterministic({canvas,draw,kind,cancelled,progress,r
   const output=new Output({format:new Mp4OutputFormat(),target});
   const source=new CanvasSource(canvas,config);
   output.addVideoTrack(source,{frameRate:FPS});
+  let audioSource=null;
+  if(audioBuffer){
+    const audioQuality=new Quality({bitrate:128000});
+    run.audioSupported=await mb.canEncodeAudio("aac",{numberOfChannels:audioBuffer.numberOfChannels,sampleRate:audioBuffer.sampleRate,quality:audioQuality});
+    if(!run.audioSupported)throw Error("AAC-Encoding nicht verfügbar; Originalton bitte manuell deaktivieren.");
+    ensureActive();
+    audioSource=new mb.AudioBufferSource({codec:"aac",quality:audioQuality});
+    output.addAudioTrack(audioSource);
+  }
   let finalized=false;
   const start=performance.now();
   try{
     await output.start();
+    if(audioSource){await audioSource.add(audioBuffer);audioSource.close();ensureActive();}
     for(let i=0;i<frames;i++){
       ensureActive();
       const drawn=draw(i);
@@ -74,6 +86,12 @@ export async function encodeDeterministic({canvas,draw,kind,cancelled,progress,r
       canDecode:await track.canDecode()
     };
     run.trackValidated=assessTrack(run.track,kind,{width:WIDTH,height:HEIGHT,fps:FPS,seconds});
+    const audioTrack=await input.getPrimaryAudioTrack();
+    if(audioBuffer){
+      if(!audioTrack)throw Error("Erwartete AAC-Tonspur fehlt.");
+      run.audioTrack={codec:await audioTrack.getCodec(),codecString:await audioTrack.getCodecParameterString(),channels:await audioTrack.getNumberOfChannels(),sampleRate:await audioTrack.getSampleRate(),firstTimestamp:await audioTrack.getFirstTimestamp(),endTimestamp:await audioTrack.computeDuration(),canDecode:await audioTrack.canDecode()};
+      run.audioValidated=assessAudio(run.audioTrack,seconds);
+    }else if(audioTrack)throw Error("Unerwartete Audiospur im stummen Export.");
     run.validationMs=Math.round(performance.now()-validationStart);
     ensureActive();
     return blob;
