@@ -67,3 +67,12 @@ jobs:
           test -s dist/vendor/html2canvas/html2canvas.min.js
           git diff --exit-code HEAD -- public/data
           test -z "$(git status --porcelain --untracked-files=all -- public/data)"
+      - name: Live Pages browser audio probe (synthetic media)
+        if: github.head_ref == 'spike/reel-live-audio-test'
+        timeout-minutes: 8
+        run: |
+          command -v google-chrome
+          command -v ffmpeg
+          npm install --prefix "$RUNNER_TEMP/reel-browser" --no-audit --no-fund --ignore-scripts playwright@1.56.1
+          export PLAYWRIGHT_PATH="$RUNNER_TEMP/reel-browser/node_modules/playwright"
+          node scripts/probe-reel-live-audio.cjs
