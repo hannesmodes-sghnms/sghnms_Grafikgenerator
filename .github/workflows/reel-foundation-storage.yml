@@ -1,0 +1,28 @@
+name: Reel Foundation storage
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  storage:
+    if: github.head_ref == 'feat/reel-foundation-storage' || startsWith(github.head_ref, 'feat/reel-foundation-') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          npm ci --no-audit --no-fund
+          npm run prepare:static
+          npm run prepare:pages
+          test ! -e dist/vendor/reel-heic
+          git diff --exit-code HEAD -- public/data
+      - run: npm install --prefix "$RUNNER_TEMP/foundation-storage" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+      - run: |
+          export PLAYWRIGHT_PATH="$RUNNER_TEMP/foundation-storage/node_modules/playwright"
+          node --check public/reels/storage/projects.js
+          node scripts/probe-reel-foundation-storage.cjs

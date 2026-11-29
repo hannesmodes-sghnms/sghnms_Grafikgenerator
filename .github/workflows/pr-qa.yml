@@ -68,6 +68,7 @@ jobs:
           node --check public/reel-poc/offline/reference-core.js
           node --check public/reels/engine/project.js
           node --check public/reels/engine/timeline.js
+          node --check public/reels/storage/projects.js
           node --test tests/reel-foundation.test.js tests/reel-standings-poc.test.js tests/reel-reference-poc.test.js tests/reel-instagram-poc.test.js tests/reel-offline-poc.test.js tests/reel-data-poc.test.js tests/reel-person-poc.test.js tests/reel-crop-poc.test.js tests/reel-encoding-poc.test.js tests/reel-depth-poc.test.js tests/reel-mixed-poc.test.js tests/reel-compat-poc.test.js tests/reel-audio-poc.test.js
       - name: Prepare static assets
         run: npm run prepare:static
