@@ -70,13 +70,6 @@ async function main() {
     }
   }
 
-  // Edo rights cleared by project owner 2026-11-29. Publish only in isolated Reel area.
-  const reelFonts = path.join(DIST_DIR, "reel-poc", "shared");
-  await fs.mkdir(reelFonts,{recursive:true});
-  for (const name of ["edo.ttf","1001fonts-edo-eula.txt"]) {
-    await fs.copyFile(path.join(PUBLIC_DIR,"assets","fonts",name),path.join(reelFonts,name));
-  }
-
   // Nur die zur Laufzeit benoetigte Schrift wird deployed.
   const distFonts = path.join(DIST_DIR, "assets", "fonts");
   if (await exists(distFonts)) {

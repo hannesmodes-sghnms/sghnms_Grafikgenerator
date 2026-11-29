@@ -5,7 +5,7 @@ const s=http.createServer((req,res)=>{const u=new URL(req.url,"http://127.0.0.1"
 async function main(){
  await new Promise(r=>s.listen(0,"127.0.0.1",r));const b=await chromium.launch({channel:"chrome",headless:true,args:["--no-sandbox"]});
  try{
- const p=await b.newPage({acceptDownloads:true}),errors=[];p.on("pageerror",e=>errors.push(e.message));const base="http://127.0.0.1:"+s.address().port+"/";
+ const ctx=await b.newContext({acceptDownloads:true}),p=await ctx.newPage(),errors=[];p.on("pageerror",e=>errors.push(e.message));const base="http://127.0.0.1:"+s.address().port+"/";
  await p.goto(base+"reel-poc/instagram/");assert.equal(await p.locator("#lab").isVisible(),false);assert.equal(hits.filter(x=>x.endsWith("/edo.ttf")).length,0);
  await p.goto(base+"reel-poc/instagram/?reel=true");await p.locator("#lab").waitFor();
  const r=await p.evaluate(async()=>{
@@ -14,7 +14,7 @@ async function main(){
   x.font='100px "SGHNMS Edo"';const edo=x.measureText("SG HANDBALL").width;x.font="100px Arial";const arial=x.measureText("SG HANDBALL").width;return {family:face.family,fontStatus:face.status,registered:document.fonts.has(face),fontCheck:document.fonts.check('100px "SGHNMS Edo"'),white,black,edo,arial};
  });console.log("EDO",JSON.stringify(r));assert.equal(r.fontStatus,"loaded");assert.equal(r.registered,true);assert.equal(r.fontCheck,true);assert.ok(hits.some(x=>x.endsWith("/edo.ttf")));assert.ok(r.white>1000&&r.black>1000&&Math.abs(r.edo-r.arial)>1);
  const q=p.waitForEvent("download");await p.locator("#cover").click();const dl=await q;const data=fs.readFileSync(await dl.path());assert.equal(data.readUInt32BE(16),1080);assert.equal(data.readUInt32BE(20),1920);console.log("COVER",data.length);
- const pack=JSON.parse(fs.readFileSync(path.join(root,"reel-poc/offline/pack.json")));const font=pack.assets.find(x=>x.path==="../shared/edo.ttf");assert.ok(font);assert.equal(font.sha256,createHash("sha256").update(fs.readFileSync(path.join(root,"reel-poc/shared/edo.ttf"))).digest("hex"));console.log("OFFLINE_FONT",JSON.stringify(font));
+ const pack=JSON.parse(fs.readFileSync(path.join(root,"reel-poc/offline/pack.json")));const font=pack.assets.find(x=>x.path==="../../vendor/reel-fonts/v1/edo.ttf");assert.ok(font);assert.equal(font.sha256,createHash("sha256").update(fs.readFileSync(path.join(root,"vendor/reel-fonts/v1/edo.ttf"))).digest("hex"));console.log("OFFLINE_FONT",JSON.stringify(font));
  await p.locator("#avc").click();await p.waitForFunction(()=>!document.getElementById("avc").disabled,{},{timeout:120000});
  const run=JSON.parse(await p.locator("#diagnostics").textContent()).runs.at(-1);console.log("EDO_EXPORT",JSON.stringify(run));assert.equal(run.status,"deterministic-output");assert.equal(run.track.packetCount,450);
  await p.goto(base+"reel-poc/offline/?reel=true");await p.locator("#lab").waitFor();

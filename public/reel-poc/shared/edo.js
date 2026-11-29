@@ -2,7 +2,7 @@ const FAMILY="SGHNMS Edo";
 let loaded=null;
 export function loadEdo(){
  if(!loaded)loaded=(async()=>{
-  const face=new FontFace(FAMILY,'url("'+new URL("./edo.ttf",import.meta.url).href+'")',{style:"normal",weight:"400"});
+  const face=new FontFace(FAMILY,'url("'+new URL("../../vendor/reel-fonts/v1/edo.ttf",import.meta.url).href+'")',{style:"normal",weight:"400"});
   await face.load();document.fonts.add(face);
   if(face.status!=="loaded")throw Error("Edo konnte nicht geladen werden.");
   return face;

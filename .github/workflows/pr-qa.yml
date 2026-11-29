@@ -93,10 +93,10 @@ jobs:
           test -s dist/assets/fonts/OFL.txt
           test -s dist/assets/fonts/About.txt
           test ! -e dist/assets/fonts/edo.ttf
-          test -s dist/reel-poc/shared/edo.ttf
-          test -s dist/reel-poc/shared/1001fonts-edo-eula.txt
+          test -s dist/vendor/reel-fonts/v1/edo.ttf
+          test -s dist/vendor/reel-fonts/v1/1001fonts-edo-eula.txt
           node --check public/reel-poc/shared/edo.js
-          cmp public/assets/fonts/edo.ttf dist/reel-poc/shared/edo.ttf
+          cmp public/assets/fonts/edo.ttf dist/vendor/reel-fonts/v1/edo.ttf
           git diff --exit-code HEAD -- public/data
           test -z "$(git status --porcelain --untracked-files=all -- public/data)"
       - name: One-off person model browser probe
