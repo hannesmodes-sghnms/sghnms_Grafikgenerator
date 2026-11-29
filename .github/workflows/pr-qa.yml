@@ -93,6 +93,10 @@ jobs:
           test -s dist/assets/fonts/OFL.txt
           test -s dist/assets/fonts/About.txt
           test ! -e dist/assets/fonts/edo.ttf
+          test -s dist/reel-poc/shared/edo.ttf
+          test -s dist/reel-poc/shared/1001fonts-edo-eula.txt
+          node --check public/reel-poc/shared/edo.js
+          cmp public/assets/fonts/edo.ttf dist/reel-poc/shared/edo.ttf
           git diff --exit-code HEAD -- public/data
           test -z "$(git status --porcelain --untracked-files=all -- public/data)"
       - name: One-off person model browser probe
@@ -132,3 +136,10 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/graphics-probe" --ignore-scripts --no-audit --no-fund playwright@1.56.1
           export PLAYWRIGHT_PATH="$RUNNER_TEMP/graphics-probe/node_modules/playwright"
           node scripts/probe-graphics-regression.cjs
+      - name: Edo actual font and cover export
+        if: github.head_ref == 'spike/reel-edo'
+        timeout-minutes: 5
+        run: |
+          npm install --prefix "$RUNNER_TEMP/edo-probe" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          export PLAYWRIGHT_PATH="$RUNNER_TEMP/edo-probe/node_modules/playwright"
+          node scripts/probe-reel-edo.cjs
