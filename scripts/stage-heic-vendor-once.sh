@@ -22,7 +22,13 @@ git -C "$EMS" remote add origin https://github.com/emscripten-core/emscripten.gi
 git -C "$EMS" fetch --depth=1 origin 6913738ec5371a88c4af5a80db0ab42bad3de681
 git -C "$EMS" checkout --detach FETCH_HEAD
 test "$(git -C "$EMS" rev-parse HEAD)" = 6913738ec5371a88c4af5a80db0ab42bad3de681
-test "$(tr -d '[:space:]' < "$EMS/emscripten-version.txt")" = 4.0.20
+# The SDK release is 4.0.20; the exact pinned upstream commit reports 4.0.20-git.
+EMS_VERSION="$(tr -d '[:space:]' < "$EMS/emscripten-version.txt")"
+if [[ "$EMS_VERSION" != 4.0.20-git ]]; then
+  echo "Unexpected pinned Emscripten source version: $EMS_VERSION" >&2
+  exit 1
+fi
+echo "Pinned Emscripten source version: $EMS_VERSION"
 git -C "$EMS" archive --format=tar --prefix=emscripten/ HEAD | gzip -n > "$OUT/source/emscripten-4.0.20-source.tar.gz"
 gzip -t "$OUT/source/emscripten-4.0.20-source.tar.gz"
 test "$(stat -c %s "$OUT/source/emscripten-4.0.20-source.tar.gz")" -lt 90000000
