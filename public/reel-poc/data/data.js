@@ -39,6 +39,7 @@ function init(){
  async function refresh(){
   if(busy)return;busy=true;cancelled=false;controls();status("Lade veröffentlichte Ergebnisse …");
   try{
+   if(!navigator.onLine){if(!catalog)catalog=loadCatalog();if(catalog){catalog=restoreCatalog(cacheCatalog(catalog));cached=true;options({preserve:!!frozen});}throw Error("Offline");}
    const next=resultCatalog(await get("matches.json"));if(cancelled)return;
    if(catalog&&Date.parse(next.generatedAt)<Date.parse(catalog.generatedAt))throw Error("Älterer Datenstand abgelehnt");
    catalog=next;cached=false;const persisted=saveCatalog(next);options({preserve:!!frozen});
