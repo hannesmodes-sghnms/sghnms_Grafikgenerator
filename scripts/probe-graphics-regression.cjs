@@ -69,7 +69,7 @@ async function main(){
      assert.equal(await page.locator("#from").inputValue(),original);
     }
    }
-   const reelRequests=requests.filter(u=>/\/reel-poc\/|\/vendor\/(mediabunny|reel-depth|reel-person)\//.test(u));console.log("ISOLATION",JSON.stringify({viewport:viewport.width,reelRequests,errors,missing:[...new Set(missing)]}));assert.equal(reelRequests.length,0);assert.equal(errors.length,0);
+   const reelRequests=requests.filter(u=>/\/reels\/|\/reel-poc\/|\/vendor\/(mediabunny|reel-depth|reel-person)\//.test(u));console.log("ISOLATION",JSON.stringify({viewport:viewport.width,reelRequests,errors,missing:[...new Set(missing)]}));assert.equal(reelRequests.length,0);assert.equal(errors.length,0);
    await ctx.close();
   }
   console.log("FINAL_RESULT passed");

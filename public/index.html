@@ -86,8 +86,8 @@
       const g = button("Grafiken","graphics-tab"), r = button("Reel","reel-tab");
       const panel = document.createElement("section");
       panel.id="reel-panel";panel.className="controls-card";panel.hidden=true;panel.setAttribute("aria-labelledby","reel-heading");
-      const heading=document.createElement("h2");heading.id="reel-heading";heading.textContent="Reelgenerator · Phase 0";
-      const intro=document.createElement("p");intro.textContent="Technische Geräteabnahme, kein fertiger Editor. Medien bleiben lokal im Browser. Für den Offline-Referenztest zuerst das Offline-Paket bereitstellen.";
+      const heading=document.createElement("h2");heading.id="reel-heading";heading.textContent="Reelgenerator · Foundation";
+      const intro=document.createElement("p");intro.textContent="Lokale Projekte und Medienverwaltung in Entwicklung. Technische PoCs bleiben separat verfügbar.";
       const list=document.createElement("ul");
       const labs=[
         ["Offline-Paket & lokale Projekte","offline/?reel=true","Zuerst bereitstellen; gespeicherte Projekte und Offlinebetrieb testen."],
@@ -101,7 +101,7 @@
         ["Instagram-Referenz","instagram/?reel=true","Exportprofile, Cover und Safe-Zone-Vorschau."]
       ];
       for(const [label,path,description] of labs){const li=document.createElement("li"),a=document.createElement("a"),small=document.createElement("small");a.href="./reel-poc/"+path;a.textContent=label;small.textContent=description;a.append(small);li.append(a);list.append(li);}
-      panel.append(heading,intro,list);
+      const app=document.createElement("a");app.href="./reels/?reel=true";app.textContent="Reelgenerator öffnen";app.id="reel-app-link";panel.append(heading,intro,app,list);
       main.querySelector(".hero").after(nav,panel);
       const saved = new Map();
       function select(reel){

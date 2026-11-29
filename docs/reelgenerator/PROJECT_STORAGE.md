@@ -6,3 +6,5 @@ CI actual Chromium: two project namespaces, same original reused across scenes, 
 
 
 CI 46308424177: normal QA green; storage browser test reached quota write at line 29 after hash/reopen and revision checks, but expected rejection did not occur. CDP override was applied immediately after writes without checking its effective value or allowing IndexedDB's cached write allowance to expire. Reuse #54's verified quota protocol: get actual usage/quota, assert override active and exact requested quota, wait 35 seconds without writes, recheck effective headroom, use 8 MiB random synthetic Blob, require actual QuotaExceededError, restore quota in finally, verify original revision/title/hash AND exact media-store keys (no orphan Blob). No storage runtime change; failure cause hypothesis pending rerun. CI pending.
+
+#66 merged: CI 46308567857 verified actual QuotaExceededError (147456 bytes usage, 1196032 quota, 8 MiB addition, 35s expiry), rollback including media keys, original SHA, stale revisions, scoped deletion and offline storage; zero server hits, external/non-read requests, JS errors. Chromium 158.0.8127.36. No physical eviction or offline navigation claim.
