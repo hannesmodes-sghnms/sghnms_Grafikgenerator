@@ -26,6 +26,10 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Existing graphics QA
         run: npm run qa
+      - name: Encoding PoC unit checks
+        run: |
+          node --check public/reel-poc/encoding/poc.js
+          node --test tests/reel-encoding-poc.test.js
       - name: Prepare static assets
         run: npm run prepare:static
       - name: Build Pages artifact without updating data
