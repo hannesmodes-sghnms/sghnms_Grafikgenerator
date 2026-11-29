@@ -30,6 +30,8 @@ jobs:
         run: |
           node --check public/reel-poc/encoding/poc.js
           node --check public/reel-poc/encoding/deterministic.js
+          node --check public/reel-poc/encoding/photo-benchmark.js
+          node --check public/reel-poc/encoding/photo-core.js
           node --check scripts/prepare-reel-vendor.js
           node --test tests/reel-encoding-poc.test.js
       - name: Prepare static assets
