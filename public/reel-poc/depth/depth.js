@@ -77,13 +77,14 @@ function init(){
   function updateMotion(){try{renderPhase(Number($("motion-phase").value)/1000);}catch(e){stopPreview();motionStatus(e.message);}}
   $("motion-init").onclick=async()=>{
     if(busy||!photoTexture||report?.status!=="success")return;
-    busy=true;controls();
+    const token=++generation;busy=true;controls();
     try{
       const {createMotionRenderer}=await import("./motion-renderer.js");
+      if(token!==generation)return;
       motion=createMotionRenderer($("motion-canvas"),photoTexture,$("depth"));
       $("motion-controls").hidden=false;updateMotion();motionStatus("Vorschau bereit. Intensität und Bewegung testen.");
-    }catch(e){motionStatus(e.message);status("Bewegung konnte nicht vorbereitet werden: "+e.message);}
-    finally{busy=false;controls();}
+    }catch(e){if(token===generation){motionStatus(e.message);status("Bewegung konnte nicht vorbereitet werden: "+e.message);}}
+    finally{if(token===generation){busy=false;controls();}}
   };
   $("motion-strength").oninput=()=>{$("strength-value").value=$("motion-strength").value;updateMotion();};
   $("motion-phase").oninput=()=>{stopPreview();updateMotion();};
