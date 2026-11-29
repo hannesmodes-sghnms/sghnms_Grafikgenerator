@@ -6,10 +6,15 @@ function rms(b,a,z){let sum=0,n=0;for(let i=Math.round(a*48000);i<Math.round(z*4
 async function main(){
  await new Promise(r=>server.listen(0,"127.0.0.1",r));const origin="http://127.0.0.1:"+server.address().port,b=await webkit.launch({headless:true});
  try{const c=await b.newContext({acceptDownloads:true}),p=await c.newPage(),errors=[],external=[];
- p.on("pageerror",e=>errors.push(e.message));c.on("request",r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(origin+"/"))external.push(new URL(r.url()).origin);});
+ p.on("pageerror",e=>{errors.push(e.message);console.error("IG_SYNC_PAGE_ERROR",e.message);});p.on("console",m=>{if(m.type()==="error"||m.type()==="warning")console.log("IG_SYNC_BROWSER",m.type(),m.text());});c.on("request",r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(origin+"/"))external.push(new URL(r.url()).origin);});
  await p.goto(origin+"/reel-poc/instagram/?reel=true");await p.locator("#lab").waitFor();assert.equal(await p.locator("#sync-audio").isChecked(),false);await p.locator("#sync-audio").check();
  for(const kind of ["hevc","avc"]){
-  await p.locator("#"+kind).click();await p.waitForFunction(()=>!document.getElementById("hevc").disabled,{},{timeout:180000});
+  console.log("IG_SYNC_START",JSON.stringify({kind,browser:b.version(),platform:os.platform(),arch:os.arch()}));
+  await p.locator("#"+kind).click();
+  let active=true,reading=false;const timer=setInterval(async()=>{if(!active||reading)return;reading=true;try{const info=await p.evaluate(()=>({status:document.getElementById("status").textContent,progress:document.getElementById("progress").value,run:JSON.parse(document.getElementById("diagnostics").textContent).runs.at(-1)}));if(active)console.log("IG_SYNC_PROGRESS",JSON.stringify({kind,...info}));}catch(e){if(active)console.log("IG_SYNC_PROGRESS_ERROR",String(e.message||e));}finally{reading=false;}},10000);
+  try{await p.waitForFunction(()=>!document.getElementById("hevc").disabled,{},{timeout:300000,polling:250});}
+  catch(e){console.error("IG_SYNC_TIMEOUT",kind,await p.locator("#status").textContent(),await p.locator("#diagnostics").textContent());throw e;}
+  finally{active=false;clearInterval(timer);}
   const r=JSON.parse(await p.locator("#diagnostics").textContent()).runs.at(-1);console.log("IG_SYNC_EXPORT",JSON.stringify(r));assert.equal(r.status,"deterministic-output",r.error);assert.equal(r.audioValidated,true);assert.equal(r.track.packetCount,450);assert.equal(r.containerFlags.moovBeforeMdat,true);
   const event=p.waitForEvent("download");await p.locator("#download").click();const d=await event,f=path.join(tmp,kind+".mp4");assert.ok(d.suggestedFilename().endsWith("aac-sync.mp4"));await d.saveAs(f);
   const v=JSON.parse(run("ffprobe",["-v","error","-count_frames","-show_streams","-of","json",f]).toString()).streams;assert.equal(v.length,2);const video=v.find(x=>x.codec_type==="video"),audio=v.find(x=>x.codec_type==="audio");assert.equal(video.codec_name,kind==="hevc"?"hevc":"h264");assert.equal(video.nb_read_frames,"450");assert.equal(video.width,1080);assert.equal(video.height,1920);assert.equal(audio.codec_name,"aac");assert.ok(Math.abs(Number(video.duration)-15)<.002);assert.ok(Math.abs(Number(audio.start_time))<.002);

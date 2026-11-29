@@ -28,9 +28,12 @@ function init(){
   const duration=seconds(),audio=$("sync-audio").checked,start=performance.now(),heap=()=>performance.memory?.usedJSHeapSize??null;
   const r={kind,workload:"synthetic-reference-v2",audioMode:audio?"synthetic-sync":"silent",status:"running",jsHeapStart:heap(),jsHeapSampledPeak:heap()};report.runs.push(r);
   $("progress").max=duration*FPS;$("progress").value=0;
+  $("status").textContent=audio?"Bereite AAC-Testton vor":"Bereite Export vor";show();
   try{
    let audioBuffer=null;if(audio){const samples=syncSamples(duration);audioBuffer=new AudioBuffer({length:samples.length,numberOfChannels:1,sampleRate:SYNC_RATE});audioBuffer.copyToChannel(samples,0);r.syncMarker={start:SYNC_START,end:SYNC_END,sampleRate:SYNC_RATE};}
-   const blob=await encodeDeterministic({canvas,kind,run:r,seconds:duration,audioBuffer,cancelled:()=>cancelled,draw:i=>drawReference(canvas,i,duration,false,audio),progress:n=>{$("progress").value=n;if(n%30===0||n===1){const h=heap();if(h!==null)r.jsHeapSampledPeak=Math.max(r.jsHeapSampledPeak??0,h);$("status").textContent="Render "+n+" / "+duration*FPS;}}});
+   $("status").textContent="Starte Encoder";show();
+   const blob=await encodeDeterministic({canvas,kind,run:r,seconds:duration,audioBuffer,cancelled:()=>cancelled,draw:i=>drawReference(canvas,i,duration,false,audio),progress:n=>{$("progress").value=n;if(n%30===0||n===1){const h=heap();if(h!==null)r.jsHeapSampledPeak=Math.max(r.jsHeapSampledPeak??0,h);$("status").textContent="Render "+n+" / "+duration*FPS;show();}}});
+   $("status").textContent="Validiere MP4";show();
    r.containerFlags=containerFlags(await blob.arrayBuffer());if(!r.trackValidated||(audio&&!r.audioValidated))throw Error("Referenzexport nicht vollständig validiert.");r.status="deterministic-output";
    url=URL.createObjectURL(blob);$("video").src=url;$("video").hidden=false;$("download").href=url;$("download").download="sghnms-reference-"+kind+"-"+duration+"s-"+(audio?"aac-sync":"silent")+".mp4";$("download").hidden=false;
    $("status").textContent=r.status+(r.containerFlags.editList?" · API-Hinweis: edit list vorhanden":"")+(r.containerFlags.moovBeforeMdat?"":" · API-Hinweis: moov nicht vor mdat");
