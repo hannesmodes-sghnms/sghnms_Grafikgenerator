@@ -72,11 +72,31 @@ async function main(){
   const after=await keys();assert.ok(rootKeys.every(k=>after.includes(k)));assert.ok(after.includes("ci-unrelated-project"));assert.equal(await observer.evaluate(async u=>(await(await caches.open("ci-unrelated-project")).match(u)).text(),marker),"preserve");log("UPDATE_WAIT_AND_ACTIVATE",{old:v1.version,new:v2.version,keys:after,projectPreserved:true});
   // Quota failure from real IndexedDB transaction via Chromium CDP.
   const cdp=await c.newCDPSession(page);const estimateBefore=await page.evaluate(()=>navigator.storage.estimate());
-  await cdp.send("Storage.overrideQuotaForOrigin",{origin,quotaSize:1024*1024});
+  const beforeQuota=await cdp.send("Storage.getUsageAndQuota",{origin});
+  // Allow the existing pack and DB to fit, but leave at most 1 MiB headroom.
+  // Never simulate eviction by lowering the quota below the existing usage.
+  const quotaSize=Math.ceil(beforeQuota.usage)+1024*1024;
   try{
+   await cdp.send("Storage.overrideQuotaForOrigin",{origin,quotaSize});
+   const applied=await cdp.send("Storage.getUsageAndQuota",{origin});
+   log("QUOTA_OVERRIDE",{before:beforeQuota,estimateBefore,applied,quotaSize});
+   assert.equal(applied.overrideActive,true,"CDP quota override not active");
+   assert.equal(applied.quota,quotaSize,"CDP quota override differs from request");
+   // IndexedDB BucketContext caches remaining space for up to 30 seconds.
+   // No writes during this interval: expire the previous allowance before testing.
+   await new Promise(resolve=>setTimeout(resolve,35000));
+   const effective=await cdp.send("Storage.getUsageAndQuota",{origin});
+   assert.equal(effective.overrideActive,true);
+   assert.equal(effective.quota,quotaSize);
+   assert.ok(effective.quota-effective.usage>=0&&effective.quota-effective.usage<8*1024*1024,"Insufficient quota pressure or existing data exceeds quota");
    const failed=await page.evaluate(async id=>{const {getProject,saveProject}=await import("/reel-poc/offline/store.js");const r=await getProject(id);const data=new Uint8Array(8*1024*1024);for(let i=0;i<data.length;i+=65536)crypto.getRandomValues(data.subarray(i,i+65536));try{await saveProject({...r,title:"Must not overwrite",photo:new Blob([data],{type:"application/octet-stream"})});return {failed:false};}catch(e){return {failed:true,name:e.name,message:e.message};}},id);
-   log("QUOTA",{before:estimateBefore,override:1048576,attemptBytes:8388608,result:failed});assert.equal(failed.failed,true);assert.match(failed.name+" "+failed.message,/quota/i);assert.deepEqual(await record(page),saved);
+   log("QUOTA",{effective,attemptBytes:8388608,cacheExpiryWaitMs:35000,result:failed});
+   assert.equal(failed.failed,true,"Real IndexedDB write must fail under quota pressure");
+   assert.match(failed.name+" "+failed.message,/quota/i);
+   assert.deepEqual(await record(page),saved,"Previous record must survive failed transaction");
   }finally{await cdp.send("Storage.overrideQuotaForOrigin",{origin});await cdp.detach();}
+  assert.deepEqual(await record(page),saved);
+  log("QUOTA_ROLLBACK_VERIFIED",true);
   // Simulate targeted missing asset (not OS eviction). Offline cache fails closed.
   const repairUrl=origin+"/vendor/reel-fonts/v1/1001fonts-edo-eula.txt";
   assert.equal(await page.evaluate(async ({key,url})=>(await caches.open(key)).delete(url),{key:prefix+v2.version,url:repairUrl}),true);
