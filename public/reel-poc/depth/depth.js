@@ -33,7 +33,7 @@ function init(){
     if(busy||!source)return;
     resetResult();busy=true;
     const start=performance.now(),device=$("device").value,token=++generation;
-    report={test:"depth-estimation-v1",model:"Depth Anything V2 Small q8",runtime:"Transformers.js 3.8.1",userAgent:navigator.userAgent,device,source:{...source},status:"running",rating:"unrated"};
+    report={test:"depth-estimation-v1",model:"Depth Anything V2 Small q8",runtime:"ONNX Runtime Web 1.22.0 (direct)",userAgent:navigator.userAgent,device,source:{...source},status:"running",rating:"unrated"};
     controls();status("Starte lokalen Worker …");
     try{
       if(!worker)worker=new Worker(new URL("./depth-worker.js",import.meta.url),{type:"module"});

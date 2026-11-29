@@ -1,8 +1,8 @@
-import {normalizeDepth} from "./depth-core.js";
+import {normalizeDepth,normalizeRGB,modelDimensions} from "./depth-core.js";
 const root=new URL("../../vendor/reel-depth/v1/",import.meta.url);
-let estimator=null,currentDevice=null;
+const modelRoot=new URL("models/depth-anything-v2-small/",root);
+let session=null,currentDevice=null,config=null;
 const status=message=>postMessage({type:"status",message});
-// Deny remote network access through fetch even if a future runtime changes its defaults.
 const nativeFetch=globalThis.fetch.bind(globalThis);
 globalThis.fetch=(input,init)=>{
   const url=new URL(typeof input==="string"||input instanceof URL?input:input.url,location.href);
@@ -14,31 +14,47 @@ self.onmessage=async({data})=>{
     const {device,width,height,pixels}=data;
     if(!["wasm","webgpu"].includes(device)||!Number.isInteger(width)||!Number.isInteger(height)||pixels.byteLength!==width*height*4)throw Error("Invalid request");
     const start=performance.now();
-    const {pipeline,env,RawImage}=await import(new URL("runtime/transformers.min.js",root).href);
-    env.allowRemoteModels=false;env.allowLocalModels=true;
-    env.localModelPath=new URL("models/",root).href;
-    env.useBrowserCache=false;
-    env.backends.onnx.wasm.wasmPaths=new URL("runtime/",root).href;
-    env.backends.onnx.wasm.numThreads=1;
-    env.backends.onnx.wasm.proxy=false;
+    const ort=await import(new URL("runtime/ort.webgpu.bundle.min.mjs",root).href);
+    ort.env.wasm.wasmPaths=new URL("runtime/",root).href;
+    ort.env.wasm.numThreads=1;
+    ort.env.wasm.proxy=false;
     if(device==="webgpu"&&!navigator.gpu)throw Error("WebGPU nicht verfügbar; WASM bitte manuell wählen.");
-    const reused=!!estimator&&currentDevice===device;
+    const reused=!!session&&currentDevice===device;
     if(!reused){
-      if(estimator){await estimator.dispose();estimator=null;}
+      if(session){await session.release();session=null;}
       status("Lade Modell und Runtime …");
-      estimator=await pipeline("depth-estimation","depth-anything-v2-small",{device,dtype:"q8",progress_callback:p=>{if(p.status==="progress"&&Number.isFinite(p.progress))status("Lade Modell-Ressourcen: "+Math.round(p.progress)+" %");}});
+      const res=await fetch(new URL("preprocessor_config.json",modelRoot));
+      if(!res.ok)throw Error("Preprocessor config HTTP "+res.status);
+      config=await res.json();
+      session=await ort.InferenceSession.create(new URL("onnx/model_quantized.onnx",modelRoot).href,{executionProviders:[device],graphOptimizationLevel:"all"});
       currentDevice=device;
+      if(!session.inputNames.includes("pixel_values")||!session.outputNames.includes("predicted_depth"))throw Error("Unexpected ONNX model contract");
     }
     const modelLoadMs=Math.round(performance.now()-start);
     status("Berechne Tiefenkarte …");
     const inferStart=performance.now();
-    const result=await estimator(new RawImage(new Uint8ClampedArray(pixels),width,height,4));
-    const inferenceMs=Math.round(performance.now()-inferStart);
-    const d=result.predicted_depth;
-    const [h,w]=d.dims.slice(-2);
-    if(w!==width||h!==height||d.data.length!==w*h)throw Error("Unexpected depth dimensions");
-    const {pixels:out,min,max}=normalizeDepth(d.data);
-    d.dispose?.();
-    postMessage({type:"result",width:w,height:h,pixels:out.buffer,modelLoadMs,inferenceMs,reused,min,max,device},[out.buffer]);
+    const source=new OffscreenCanvas(width,height);
+    source.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(pixels),width,height),0,0);
+    const dims=modelDimensions(width,height);
+    const resized=new OffscreenCanvas(dims.width,dims.height);
+    const ctx=resized.getContext("2d",{willReadFrequently:true});
+    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+    ctx.drawImage(source,0,0,dims.width,dims.height);
+    const input=new ort.Tensor("float32",normalizeRGB(ctx.getImageData(0,0,dims.width,dims.height).data,dims.width,dims.height,config),[1,3,dims.height,dims.width]);
+    let outputs;
+    try{outputs=await session.run({pixel_values:input});}finally{input.dispose?.();}
+    const d=outputs.predicted_depth;
+    try{
+      const [h,w]=d.dims.slice(-2);
+      if(!w||!h||d.data.length!==w*h)throw Error("Unexpected depth dimensions");
+      const {pixels:out,min,max}=normalizeDepth(d.data);
+      const depth=new OffscreenCanvas(w,h);
+      depth.getContext("2d").putImageData(new ImageData(out,w,h),0,0);
+      const final=new OffscreenCanvas(width,height),fctx=final.getContext("2d");
+      fctx.drawImage(depth,0,0,width,height);
+      const rgba=fctx.getImageData(0,0,width,height).data;
+      const inferenceMs=Math.round(performance.now()-inferStart);
+      postMessage({type:"result",width,height,pixels:rgba.buffer,modelLoadMs,inferenceMs,reused,min,max,device,modelInput:dims,rawDepth:{width:w,height:h}},[rgba.buffer]);
+    }finally{for(const t of Object.values(outputs))t.dispose?.();}
   }catch(e){postMessage({type:"error",message:String(e?.message||e)});}
 };
