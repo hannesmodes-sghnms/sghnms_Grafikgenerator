@@ -33,7 +33,10 @@ jobs:
           node --check public/reel-poc/encoding/photo-benchmark.js
           node --check public/reel-poc/encoding/photo-core.js
           node --check scripts/prepare-reel-vendor.js
-          node --test tests/reel-encoding-poc.test.js
+          node --check scripts/prepare-reel-depth.js
+          node --check public/reel-poc/depth/depth.js
+          node --check public/reel-poc/depth/depth-worker.js
+          node --test tests/reel-encoding-poc.test.js tests/reel-depth-poc.test.js
       - name: Prepare static assets
         run: npm run prepare:static
       - name: Build Pages artifact without updating data
@@ -42,6 +45,10 @@ jobs:
         run: |
           test -s dist/index.html
           test -s dist/sw.js
+          test -s dist/vendor/reel-depth/v1/manifest.json
+          test -s dist/vendor/reel-depth/v1/runtime/transformers.min.js
+          test -s dist/vendor/reel-depth/v1/runtime/ort-wasm-simd-threaded.jsep.wasm
+          test -s dist/vendor/reel-depth/v1/models/depth-anything-v2-small/onnx/model_quantized.onnx
           test -s dist/vendor/mediabunny/1.66.5/mediabunny.min.mjs
           test -s dist/vendor/mediabunny/1.66.5/LICENSE
           node --check dist/vendor/mediabunny/1.66.5/mediabunny.min.mjs
