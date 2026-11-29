@@ -67,15 +67,26 @@ jobs:
           test -s dist/vendor/html2canvas/html2canvas.min.js
           git diff --exit-code HEAD -- public/data
           test -z "$(git status --porcelain --untracked-files=all -- public/data)"
+  live-audio-macos:
+    name: One-off live Pages audio probe / macOS
+    if: github.head_ref == 'spike/reel-live-audio-test'
+    runs-on: macos-15-intel
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Live Pages browser audio probe (synthetic media)
-        if: github.head_ref == 'spike/reel-live-audio-test'
-        timeout-minutes: 8
         run: |
-          command -v google-chrome
+          test -d "/Applications/Google Chrome.app"
           npm install --prefix "$RUNNER_TEMP/reel-browser" --no-audit --no-fund --ignore-scripts playwright@1.56.1 @ffmpeg-installer/ffmpeg@1.1.0 @ffprobe-installer/ffprobe@2.1.2
           mkdir -p "$RUNNER_TEMP/reel-browser/bin"
-          ln -sf "$(node -p "require('$RUNNER_TEMP/reel-browser/node_modules/@ffmpeg-installer/ffmpeg').path")" "$RUNNER_TEMP/reel-browser/bin/ffmpeg"
-          ln -sf "$(node -p "require('$RUNNER_TEMP/reel-browser/node_modules/@ffprobe-installer/ffprobe').path")" "$RUNNER_TEMP/reel-browser/bin/ffprobe"
+          FFMPEG="$(node -p "require('$RUNNER_TEMP/reel-browser/node_modules/@ffmpeg-installer/ffmpeg').path")"
+          FFPROBE="$(node -p "require('$RUNNER_TEMP/reel-browser/node_modules/@ffprobe-installer/ffprobe').path")"
+          chmod +x "$FFMPEG" "$FFPROBE"
+          ln -sf "$FFMPEG" "$RUNNER_TEMP/reel-browser/bin/ffmpeg"
+          ln -sf "$FFPROBE" "$RUNNER_TEMP/reel-browser/bin/ffprobe"
           export PATH="$RUNNER_TEMP/reel-browser/bin:$PATH"
           ffmpeg -version | head -n 1
           ffprobe -version | head -n 1
