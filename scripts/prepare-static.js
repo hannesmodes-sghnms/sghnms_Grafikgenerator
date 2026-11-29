@@ -20,3 +20,6 @@ const target = path.join(targetDir, "html2canvas.min.js");
 await fs.mkdir(targetDir, { recursive: true });
 await fs.copyFile(source, target);
 console.log(`html2canvas kopiert nach ${target}`);
+
+// Isolated PoC vendor, not loaded by the normal graphics application.
+await import("./prepare-reel-vendor.js");
