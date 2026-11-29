@@ -74,7 +74,7 @@ async function main() {
   const distFonts = path.join(DIST_DIR, "assets", "fonts");
   if (await exists(distFonts)) {
     for (const name of await fs.readdir(distFonts)) {
-      if (name === "BebasNeue-Bold.ttf") continue;
+      if (["BebasNeue-Bold.ttf", "OFL.txt", "About.txt"].includes(name)) continue;
       await fs.rm(path.join(distFonts, name), { recursive: true, force: true });
     }
   }
