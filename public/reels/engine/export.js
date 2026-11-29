@@ -1,0 +1,18 @@
+import {encodeDeterministic} from "../../reel-poc/encoding/deterministic.js";
+import {createRenderer,assertRenderable} from "./render.js";
+export async function exportVideo({project,canvas,loadOriginal,kind,signal,progress=()=>{},run={}}){
+ if(!["hevc","avc"].includes(kind))throw Error("Codec ausdrücklich auswählen.");
+ const {timeline}=assertRenderable(project,{exporting:true}),r=await createRenderer({project,canvas,loadOriginal,signal,exporting:true});
+ try{
+  Object.assign(run,{kind,workload:"foundation-v1",status:"running"});
+  const blob=await encodeDeterministic({canvas,kind,seconds:timeline.durationSeconds,run,draw:i=>r.draw(i),cancelled:()=>!!signal?.aborted,progress});
+  if(!run.trackValidated||r.metrics().drawnFrames!==timeline.totalFrames)throw Error("Exportvalidierung fehlgeschlagen.");
+  run.status="deterministic-output";return blob;
+ }catch(e){run.status=signal?.aborted?"cancelled":"failed";run.error=String(e?.message||e);throw e;}
+ finally{Object.assign(run,r.metrics());await r.dispose();}
+}
+export async function exportCover({project,canvas,loadOriginal,signal}){
+ const r=await createRenderer({project,canvas,loadOriginal,signal});
+ try{await r.draw(project.cover.frame);if(signal?.aborted)throw new DOMException("Abgebrochen","AbortError");return await new Promise((resolve,reject)=>canvas.toBlob(b=>b&&b.type==="image/png"?resolve(b):reject(Error("PNG-Export fehlgeschlagen.")),"image/png"));}
+ finally{await r.dispose();}
+}

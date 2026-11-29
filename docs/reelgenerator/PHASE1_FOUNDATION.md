@@ -19,3 +19,4 @@
 
 ## Progress
 #65 merged, CI 46308188818 (63 unit tests). #66 merged, CI 46308567857 (transactional storage incl quota rollback, multi-tab and offline IO). #67 candidate: exact opt-in application entry and basic local project/media/scene reference UI, actual decode and graphics regression CI pending.
+#67 merged; full QA/app/storage green. #68 candidate: shared renderer, frame preview/cover/standard MP4, CI pending.
