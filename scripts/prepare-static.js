@@ -43,3 +43,10 @@ try {
 // Isolated person-detection PoC. No runtime download on graphics route.
 try { await import("./prepare-reel-person.js"); }
 catch(error){await fs.rm(path.join(ROOT,"public","vendor","reel-person"),{recursive:true,force:true});console.warn("Reel person PoC unavailable; graphics build continues:",error.message);}
+
+// Edo is authorized by the project owner. Use the same isolated vendor path in dev and Pages.
+const reelFonts=path.join(ROOT,"public","vendor","reel-fonts","v1");
+try {
+  await fs.mkdir(reelFonts,{recursive:true});
+  for(const name of ["edo.ttf","1001fonts-edo-eula.txt"])await fs.copyFile(path.join(ROOT,"public","assets","fonts",name),path.join(reelFonts,name));
+}catch(error){await fs.rm(reelFonts,{recursive:true,force:true});console.warn("Reel font unavailable; graphics build continues:",error.message);}

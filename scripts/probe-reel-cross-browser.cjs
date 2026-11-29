@@ -21,7 +21,7 @@ async function main(){
     await p.setViewportSize({width:390,height:844});await p.locator("#mode").selectOption("single");
     const layout=await p.evaluate(()=>({viewport:innerWidth,scrollWidth:document.documentElement.scrollWidth}));
     assert.equal(layout.viewport,layout.scrollWidth);
-    const reel=requests.filter(u=>/\/reel-poc\/|\/vendor\/(mediabunny|reel-depth|reel-person)\//.test(u));assert.equal(reel.length,0);
+    const reel=requests.filter(u=>/\/reel-poc\/|\/vendor\/(mediabunny|reel-depth|reel-person|reel-fonts)\//.test(u));assert.equal(reel.length,0);
     return {...layout,reelRequests:reel.length};
    }finally{p.off("request",track);await p.setViewportSize({width:1280,height:900});}
   });
@@ -34,9 +34,19 @@ async function main(){
     let aac=false;try{aac=(await AudioEncoder.isConfigSupported({codec:"mp4a.40.2",sampleRate:48000,numberOfChannels:2,bitrate:128000})).supported;}catch{}
     return {userAgent:navigator.userAgent,secure:isSecureContext,videoEncoder:typeof VideoEncoder,videoDecoder:typeof VideoDecoder,audioEncoder:typeof AudioEncoder,aac,configs:v,webgl2:!!document.createElement("canvas").getContext("webgl2"),webgpu:!!navigator.gpu,serviceWorker:!!navigator.serviceWorker,indexedDB:!!indexedDB};
    });log("CAPABILITIES",cap);
-   const preview=await p.locator("#preview").evaluate(c=>c.toDataURL());await p.locator("#zone").selectOption("");assert.equal(await p.locator("#preview").evaluate(c=>c.toDataURL()),preview);
    const q=p.waitForEvent("download",{timeout:30000});await p.locator("#cover").click();const file=path.join(tmp,"cover.png");await(await q).saveAs(file);const bytes=fs.readFileSync(file);
    assert.equal(bytes.readUInt32BE(16),1080);assert.equal(bytes.readUInt32BE(20),1920);return {width:1080,height:1920,bytes:bytes.length};
+  });
+  await check("reference-overlay-pixels",async()=>{
+   await visit(base+"reel-poc/instagram/?reel=true");await p.locator("#lab").waitFor();
+   const digest=id=>p.locator(id).evaluate(async c=>{const d=c.getContext("2d").getImageData(0,0,c.width,c.height).data;return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",d)),x=>x.toString(16).padStart(2,"0")).join("");});
+   const before=await digest("#preview"),control=await digest("#preview"),overlayBefore=await digest("#overlay");
+   assert.equal(before,control,"Unchanged canvas pixel readback is not stable");
+   await p.locator("#zone").selectOption("");
+   const after=await digest("#preview"),overlayAfter=await digest("#overlay");
+   log("OVERLAY_PIXELS",{before,after,overlayBefore,overlayAfter});
+   assert.equal(after,before,"Preview pixels differ after zone toggle");assert.notEqual(overlayAfter,overlayBefore);
+   return {samePreviewPixels:true,overlayChanged:true};
   });
   for(const kind of ["hevc","avc"]){
    await check("reference-"+kind,async()=>{
