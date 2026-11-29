@@ -1,0 +1,32 @@
+name: Reel mixed media AV sync (evaluation only)
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  av-sync:
+    if: github.head_ref == 'spike/reel-av-sync'
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build static evaluation without data refresh
+        run: |
+          npm ci --no-audit --no-fund
+          npm run prepare:static
+          npm run prepare:pages
+          test ! -e dist/vendor/reel-heic
+          git diff --exit-code HEAD -- public/data
+      - name: Install pinned isolated probe tools
+        run: |
+          npm install --prefix "$RUNNER_TEMP/av-sync" --ignore-scripts --no-audit --no-fund playwright@1.56.1 @ffmpeg-installer/ffmpeg@1.1.0 @ffprobe-installer/ffprobe@2.1.2
+          node "$RUNNER_TEMP/av-sync/node_modules/playwright/cli.js" install webkit
+      - name: Verify actual mixed HEVC and AVC with AAC and decoded sync markers
+        run: |
+          node --check scripts/probe-reel-av-sync.cjs
+          export PROBE_ROOT="$RUNNER_TEMP/av-sync/node_modules"
+          node scripts/probe-reel-av-sync.cjs
