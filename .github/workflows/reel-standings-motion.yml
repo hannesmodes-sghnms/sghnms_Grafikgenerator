@@ -1,12 +1,13 @@
 name: Reel standings motion
 on:
+  workflow_dispatch:
   pull_request:
     branches: [main]
 permissions:
   contents: read
 jobs:
   standings-motion:
-    if: github.head_ref == 'spike/reel-standings-motion'
+    if: github.head_ref == 'spike/reel-standings-motion' || github.head_ref == 'spike/reel-phase0-integrated-ci' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

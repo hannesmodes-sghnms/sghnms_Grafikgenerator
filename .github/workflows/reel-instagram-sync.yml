@@ -1,12 +1,13 @@
 name: Reel Instagram synthetic AAC reference
 on:
+  workflow_dispatch:
   pull_request:
     branches: [main]
 permissions:
   contents: read
 jobs:
   instagram-aac:
-    if: github.head_ref == 'spike/reel-instagram-audio-acceptance'
+    if: github.head_ref == 'spike/reel-instagram-audio-acceptance' || github.head_ref == 'spike/reel-phase0-integrated-ci' || github.event_name == 'workflow_dispatch'
     runs-on: macos-15-intel
     timeout-minutes: 20
     steps:
