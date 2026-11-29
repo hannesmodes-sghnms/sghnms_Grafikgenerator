@@ -1,0 +1,6 @@
+Project commit: 7be069f50e0c91a1fdf66a5c2c11b2f8de0c61fe
+libheif: 12a259a5882dd99d45ec5fc77e296a3b620d1e2e
+libde265: ba62bf4cfb3242f3bf0a45617ff09e35236e4d82
+emsdk: e4fe26ef59168ff44f4c23c466e497bf60b3411e
+Emscripten SDK version: 4.0.20
+Evaluation package. Not an approved public runtime.

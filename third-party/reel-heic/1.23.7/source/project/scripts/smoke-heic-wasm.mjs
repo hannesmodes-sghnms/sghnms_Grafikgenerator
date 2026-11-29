@@ -1,0 +1,17 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+import {pathToFileURL} from "node:url";
+import assert from "node:assert/strict";
+const dir=path.resolve(process.argv[2]);
+const binary=await fs.readFile(path.join(dir,"decoder.wasm"));
+const compiled=await WebAssembly.compile(binary);
+const imports=WebAssembly.Module.imports(compiled);
+assert.ok(!imports.some(x=>x.name.includes("embind")));
+const {default:create}=await import(pathToFileURL(path.join(dir,"decoder.mjs")).href);
+const {decodePrimary,EXPECTED_VERSION}=await import(pathToFileURL(path.join(dir,"heic-abi.mjs")).href);
+const module=await create({wasmBinary:binary});
+assert.equal(module._reel_heif_version(),EXPECTED_VERSION);
+assert.ok(module.HEAPU8 instanceof Uint8Array);
+assert.ok(module.HEAPU32 instanceof Uint32Array);
+assert.throws(()=>decodePrimary(module,new Uint8Array([1,2,3])),/HEIC stage/);
+console.log("WASM_SMOKE passed",JSON.stringify({version:module._reel_heif_version(),imports:imports.length,bytes:binary.length}));
