@@ -25,9 +25,11 @@ self.addEventListener("activate",e=>e.waitUntil((async()=>{
  await self.clients.claim();
 })()));
 self.addEventListener("message",e=>{
- if(e.data?.type!=="status"||!e.ports[0])return;
+ if(!["status","repair"].includes(e.data?.type)||!e.ports[0])return;
  e.waitUntil((async()=>{
-  const c=await caches.open(CACHE),keys=await c.keys(),present=new Set(keys.map(k=>k.url));
+  const c=await caches.open(CACHE);
+  if(e.data.type==="repair"){try{for(const [url,a] of urls){if(await c.match(url))continue;const r=await fetch(url,{cache:"no-store",credentials:"omit"});if(!r.ok||r.redirected)throw Error("Offline repair HTTP "+r.status);const b=await r.clone().arrayBuffer();if(b.byteLength!==a.bytes||await digest(b)!==a.sha256)throw Error("Offline repair mismatch");await c.put(url,r);}}catch(error){e.ports[0].postMessage({error:String(error.message||error)});return;}}
+  const keys=await c.keys(),present=new Set(keys.map(k=>k.url));
   e.ports[0].postMessage({version:PACK.version,assets:urls.size,bytes:PACK.assets.reduce((n,a)=>n+a.bytes,0),complete:[...urls.keys()].every(u=>present.has(u))});
  })());
 });
