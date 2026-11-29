@@ -1,6 +1,7 @@
 import {flagEnabled} from "../encoding/core.js";
 import {reducedDimensions} from "../encoding/photo-core.js";
 import {cropGeometry,activityProfile,cropPlan,panAt} from "./crop-core.js";
+import {personPlan} from "./person-core.js";
 if(flagEnabled(location.search))init();
 function init(){
   const $=id=>document.getElementById(id);
@@ -33,22 +34,21 @@ function init(){
       const original={width:img.naturalWidth,height:img.naturalHeight};
       const dims=reducedDimensions(original.width,original.height);image=document.createElement("canvas");image.width=dims.width;image.height=dims.height;image.getContext("2d",{alpha:false}).drawImage(img,0,0,dims.width,dims.height);img.removeAttribute("src");
       const r=cropGeometry(image.width,image.height),axis=r.axis,fraction=axis==="x"?r.width/image.width:r.height/image.height;
-      let detector="unavailable";
-      if(typeof globalThis.FaceDetector==="function"){
-        try{
-          const detected=await new FaceDetector({fastMode:true,maxDetectedFaces:32}).detect(image);
-          faces=detected.map(v=>v.boundingBox).map(b=>({x:b.x,y:b.y,width:b.width,height:b.height}));
-          detector="native";
-        }catch{detector="failed";}
-      }
       const c=document.createElement("canvas"),scale=Math.min(1,128/Math.max(image.width,image.height));c.width=Math.max(2,Math.round(image.width*scale));c.height=Math.max(2,Math.round(image.height*scale));
       const ctx=c.getContext("2d",{willReadFrequently:true});ctx.drawImage(image,0,0,c.width,c.height);
       const profile=activityProfile(ctx.getImageData(0,0,c.width,c.height).data,c.width,c.height,axis);
-      const regions=faces.map(b=>axis==="x"?{start:Math.max(0,b.x/image.width),end:Math.min(1,(b.x+b.width)/image.width)}:{start:Math.max(0,b.y/image.height),end:Math.min(1,(b.y+b.height)/image.height)});
-      plan=cropPlan(profile,fraction,regions);
-      report={test:"smart-crop-v1",userAgent:navigator.userAgent,original,texture:dims,analysis:{width:c.width,height:c.height,detector,faceCount:faces.length,axis,...plan,ms:Math.round(performance.now()-started)}};
-      $("mode").value=plan.recommendation==="contain-or-pan"?"contain":"smart";$("position").value=String(Math.round(plan.position*1000));$("phase").value="0";$("rating").value="unrated";
-      $("recommendation").textContent=plan.recommendation==="contain-or-pan"?"Mehrere Gesichtsregionen passen nicht gleichzeitig ins Hochformat. Ganzes Bild oder Gruppen-Schwenk empfohlen.":"Automatischer Zuschnitt ist ein Vorschlag. Motiv und Bildränder visuell prüfen.";
+      const baseline=cropPlan(profile,fraction);
+      let detector="yolox-nano",detected=[],timing=null;
+      status("Lade lokale KI-Motivanalyse …");
+      try{
+        const {detectPersons}=await import("./person-client.js");
+        const result=await detectPersons(image);detected=result.boxes;timing={loadMs:result.loadMs,inferenceMs:result.inferenceMs};
+      }catch{detector="failed";}
+      faces=detected.map(b=>({x:b.x*image.width,y:b.y*image.height,width:b.width*image.width,height:b.height*image.height}));
+      plan=personPlan(detected,axis,fraction);
+      report={test:"smart-crop-v2",userAgent:navigator.userAgent,original,texture:dims,analysis:{detector,personCount:detected.length,axis,...plan,timing,baseline:{position:baseline.position,centerMass:baseline.centerMass,smartMass:baseline.smartMass},ms:Math.round(performance.now()-started)}};
+      $("mode").value=plan.recommendation==="cover"?"smart":"contain";$("position").value=String(Math.round(plan.position*1000));$("phase").value="0";$("rating").value="unrated";
+      $("recommendation").textContent=detector==="failed"?"KI-Analyse nicht verfügbar. Ganzes Bild oder manuell korrigieren.":plan.reason==="no-person"?"Keine Person sicher erkannt. Ganzes Bild empfohlen.":plan.overflow?"Erkannte Personen passen nicht gleichzeitig ins Hochformat. Ganzes Bild oder Gruppen-Schwenk empfohlen.":"Personenbasierter Zuschnitt. Motiv und Bildränder visuell prüfen.";
       $("results").hidden=false;draw();status("Analyse abgeschlossen.");
     }catch(e){clear();status("Bild konnte nicht analysiert werden: "+String(e.message||e));}
     finally{URL.revokeObjectURL(u);busy=false;controls();}
