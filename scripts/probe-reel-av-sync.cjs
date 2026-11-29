@@ -74,7 +74,7 @@ async function main(){
    const levels={intro:rms(pcm,.5,2.5),before:rms(pcm,5.7,5.9),tone:rms(pcm,6.2,6.8),after:rms(pcm,7.2,7.4),outro:rms(pcm,12.5,14.5)};
    for(const k of ["intro","before","after","outro"])assert.ok(levels[k]<.02,k+" not silent");assert.ok(levels.tone>.12,"Expected source tone absent");
    const before=pixel(output,5.9),after=pixel(output,6.1);assert.ok(before<35&&after>220,"Video event not at expected time");
-   const result={kind,status:"diagnostic",frames:450,duration:15,fullDecode:true,audio:"aac",expectedEventSeconds:6,videoBefore:before,videoAfter:after,rms:levels,events,originalValidation:r.audioValidated};
+   const result={kind,status:"diagnostic",frames:450,duration:15,fullDecode:true,audio:"aac",expectedEventSeconds:6,videoBefore:before,videoAfter:after,rms:levels,events,presentationValidation:r.audioValidated};
    console.log("SYNC",JSON.stringify(result));
    assert.ok(Math.abs(Number(a.duration)-15)<.06,"AAC stream duration outside original tolerance");
    assert.ok(Math.abs(eventTime-6)<=1/30+.001,"Video transition more than one frame from target");
@@ -83,7 +83,14 @@ async function main(){
     assert.ok(Math.abs(e.onset-eventTime)<=.04,mode+" audio onset more than 40ms from video transition");
     assert.ok(Math.abs(e.end-7)<=.04,mode+" tone end outside tolerance");
    }
-   assert.equal(r.audioValidated,true,"Original AAC timestamp validation still fails; diagnostic evidence collected");
+   assert.ok(Math.abs(Number(a.start_time))<=.002,"AAC presentation start not zero");
+   const rawStart=Number(packetData[0].pts_time),skip=packetData[0].side_data_list?.find(x=>x.side_data_type==="Skip Samples")?.skip_samples??0;
+   if(rawStart<-.002){
+    assert.ok(r.audioTrack.edit,"Negative AAC packet timestamp without MP4 edit");
+    assert.ok(Math.abs(rawStart+skip/Number(a.sample_rate))<=.002,"Demuxer priming skip mismatch");
+    assert.ok(Math.abs(r.audioTrack.edit.mediaTime/r.audioTrack.edit.mediaScale-skip/Number(a.sample_rate))<=.002,"MP4 edit and independent skip mismatch");
+   }
+   assert.equal(r.audioValidated,true,"AAC presentation validation failed");
    assert.equal(r.status,"deterministic-output");outcomes.push({...result,status:"passed"});
    }catch(e){outcomes.push({kind,status:"failed",error:String(e.message||e)});console.error("CASE_FAILED",kind,e);}
   }
