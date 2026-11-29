@@ -4,7 +4,7 @@ import {createHash} from "node:crypto";
 const sha=b=>createHash("sha256").update(b).digest("hex");
 // Explicit application closure, not the PoC models or private/local projects.
 export const APPLICATION_ASSETS=Object.freeze([
- "index.html","entry.js","app.js","app.css","offline.js",
+ "index.html","entry.js","mount.js","app.js","app.css","offline.js",
  "engine/project.js","engine/timeline.js","engine/render.js","engine/export.js","storage/projects.js","media/import.js",
  "../reel-poc/compat/compat-core.js","../reel-poc/shared/edo.js","../reel-poc/encoding/core.js","../reel-poc/encoding/deterministic.js","../reel-poc/encoding/deterministic-core.js","../reel-poc/mixed/audio-core.js",
  "../vendor/mediabunny/1.66.5/mediabunny.min.mjs","../vendor/mediabunny/1.66.5/LICENSE",
