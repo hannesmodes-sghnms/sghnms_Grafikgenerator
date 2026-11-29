@@ -31,23 +31,39 @@ async function main(){
   assert.equal(await p.locator("#clip-length").inputValue(),"270");assert.equal(await p.locator("#clip-start").inputValue(),"60");
   await p.locator("#original-audio").check();await p.locator("#audio-fade").selectOption("0");
   for(const kind of ["hevc","avc"]){
+   try{
    await p.locator("#"+kind).click();await p.waitForFunction(()=>!document.getElementById("avc").disabled,{},{timeout:180000});
    const r=(await read()).runs.at(-1);console.log("EXPORT",JSON.stringify(r));
    if(r.status==="failed"&&(r.supported===false||r.audioSupported===false)){assert.equal(await p.locator("#download").isVisible(),false);outcomes.push({kind,status:"unsupported",video:r.supported,audio:r.audioSupported});continue;}
-   assert.equal(r.status,"deterministic-output");assert.equal(r.track.packetCount,450);assert.equal(r.decodedRequests,270);assert.equal(r.audioValidated,true);
+   assert.ok(["deterministic-output","validation-warning"].includes(r.status),r.error||r.status);
+   assert.equal(r.track.packetCount,450);assert.equal(r.decodedRequests,270);
    const download=p.waitForEvent("download");await p.locator("#download").click();const output=path.join(tmp,kind+".mp4");await(await download).saveAs(output);
    const data=JSON.parse(run(ffprobe,["-v","error","-count_frames","-show_streams","-of","json",output]).toString());
    const v=data.streams.find(s=>s.codec_type==="video"),a=data.streams.find(s=>s.codec_type==="audio");assert.equal(data.streams.length,2);
-   assert.equal(v.codec_name,kind==="hevc"?"hevc":"h264");assert.equal(v.width,1080);assert.equal(v.height,1920);assert.equal(v.nb_read_frames,"450");assert.ok(Math.abs(Number(v.duration)-15)<.002);assert.equal(a.codec_name,"aac");assert.ok(Math.abs(Number(a.duration)-15)<.06);
+   const packetData=JSON.parse(run(ffprobe,["-v","error","-select_streams","a:0","-show_packets","-of","json",output]).toString()).packets;
+   console.log("AUDIO_TIMESTAMPS",JSON.stringify({kind,stream:a,first:packetData.slice(0,5),last:packetData.slice(-5),packetCount:packetData.length,videoStart:v.start_time,videoDuration:v.duration}));
+   assert.equal(v.codec_name,kind==="hevc"?"hevc":"h264");assert.equal(v.width,1080);assert.equal(v.height,1920);assert.equal(v.nb_read_frames,"450");assert.ok(Math.abs(Number(v.duration)-15)<.002);assert.equal(a.codec_name,"aac");
    ff(["-xerror","-i",output,"-map","0:v:0","-map","0:a:0","-f","null","-"]);
    const pcm=ff(["-i",output,"-map","0:a:0","-ac","1","-ar","48000","-f","s16le","-"]);
+   // Keep the container's presentation origin; inspect both default decode and
+   // timestamp-aligned PCM, including any leading AAC encoder delay.
+   const aligned=ff(["-copyts","-i",output,"-map","0:a:0","-af","aresample=48000:async=1:first_pts=0","-ac","1","-ar","48000","-f","s16le","-"]);
+   function event(buf){const windows=[];for(let i=550;i<750;i++){if(rms(buf,i/100,(i+1)/100)>.05)windows.push(i);}return {onset:windows.length?windows[0]/100:null,end:windows.length?(windows.at(-1)+1)/100:null,samples:buf.length/2};}
+   const events={defaultDecode:event(pcm),timestampAligned:event(aligned)};
+   const pixels=[];for(const t of [5.9,5.95,6,6.05,6.1])pixels.push({t,luma:pixel(output,t)});
+   console.log("DECODED_TIMING",JSON.stringify({kind,events,pixels}));
    const levels={intro:rms(pcm,.5,2.5),before:rms(pcm,5.7,5.9),tone:rms(pcm,6.2,6.8),after:rms(pcm,7.2,7.4),outro:rms(pcm,12.5,14.5)};
    for(const k of ["intro","before","after","outro"])assert.ok(levels[k]<.02,k+" not silent");assert.ok(levels.tone>.12,"Expected source tone absent");
    const before=pixel(output,5.9),after=pixel(output,6.1);assert.ok(before<35&&after>220,"Video event not at expected time");
-   const result={kind,status:"passed",frames:450,duration:15,fullDecode:true,audio:"aac",expectedEventSeconds:6,videoBefore:before,videoAfter:after,rms:levels};outcomes.push(result);console.log("SYNC",JSON.stringify(result));
+   const result={kind,status:"diagnostic",frames:450,duration:15,fullDecode:true,audio:"aac",expectedEventSeconds:6,videoBefore:before,videoAfter:after,rms:levels,events,originalValidation:r.audioValidated};
+   console.log("SYNC",JSON.stringify(result));
+   assert.ok(Math.abs(Number(a.duration)-15)<.06,"AAC stream duration outside original tolerance");
+   assert.equal(r.audioValidated,true,"Original AAC timestamp validation still fails; diagnostic evidence collected");
+   assert.equal(r.status,"deterministic-output");outcomes.push({...result,status:"passed"});
+   }catch(e){outcomes.push({kind,status:"failed",error:String(e.message||e)});console.error("CASE_FAILED",kind,e);}
   }
   assert.equal(errors.length,0);assert.equal(external.length,0);console.log("SUMMARY",JSON.stringify(outcomes));
-  assert.ok(outcomes.some(x=>x.status==="passed"),"No supported video+AAC export; gate remains open");await c.close();
+  assert.ok(outcomes.some(x=>x.status==="passed"),"No supported video+AAC export passed; gate remains open");assert.ok(!outcomes.some(x=>x.status==="failed"),"At least one supported codec failed; see diagnostic output");await c.close();
  }finally{await b.close();server.close();server.closeAllConnections?.();fs.rmSync(tmp,{recursive:true,force:true});}
 }
 main().catch(e=>{console.error("PROBE_FAILED",e);process.exitCode=1;server.close();server.closeAllConnections?.();fs.rmSync(tmp,{recursive:true,force:true});});
