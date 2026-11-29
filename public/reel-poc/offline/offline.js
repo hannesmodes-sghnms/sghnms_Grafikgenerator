@@ -11,7 +11,7 @@ import {saveProject,getProject,listProjects,deleteProject} from "./store.js";
 import {makeBackup,readBackup,MAX_BACKUP_BYTES} from "./backup.js";
 if(flagEnabled(location.search))loadEdo().then(init).catch(e=>{document.getElementById("locked").textContent="Edo nicht verfügbar: "+e.message;});
 function init(){
- const $=id=>document.getElementById(id),canvas=$("canvas"),ctx=canvas.getContext("2d",{alpha:false});
+ const $=id=>document.getElementById(id),canvas=$("canvas"),ctx=canvas.getContext("2d",{alpha:false,willReadFrequently:true}); // Stable CPU-backed compositing for repeated PNG readback in this small PoC.
  $("locked").hidden=true;$("lab").hidden=false;
  const version=document.querySelector('meta[name="reel-pack"]').content;
  let p=null,image=null,depth=null,motion=null,motionCanvas=null,busy=false,cancelled=false,videoUrl=null,matches=[],generatedAt=null;
@@ -44,7 +44,7 @@ function init(){
  function snapshotOption(){if(p.snapshot){const m=p.snapshot.match,id=m.id;if(![...$("result").options].some(o=>o.value===id))$("result").add(new Option(m.team+" · "+m.opponent+" "+m.own+":"+m.other+" (gespeichert)",id));$("result").value=id;}else $("result").value="";}
  function settings(){p.title=$("title").value;p.mode=$("mode").value;p.strength=Number($("strength").value);}
  function draw(phase){
-  if(!image)return;settings();const count=sceneCount(p),t=Math.min(.999999,Math.max(0,phase))*count;
+  if(!image)return;settings();ctx.resetTransform();ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";const count=sceneCount(p),t=Math.min(.999999,Math.max(0,phase))*count;
   if(t>=1&&p.snapshot){drawData(canvas,p.snapshot.match,null,t-1);drawEdo(ctx,"SG HANDBALL",540,440,64,800);return;}
   if(depth){if(!motion){motionCanvas=document.createElement("canvas");motionCanvas.width=1080;motionCanvas.height=1920;motion=createMotionRenderer(motionCanvas,image,depth);}motion.draw(t,p.mode,p.strength,true);ctx.drawImage(motionCanvas,0,0);}
   else{const r=fitRect(image.width,image.height,1080,1920,"contain");ctx.fillStyle="#20385b";ctx.fillRect(0,0,1080,1920);ctx.drawImage(image,r.x,r.y,r.w,r.h);}
