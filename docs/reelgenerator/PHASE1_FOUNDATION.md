@@ -7,7 +7,7 @@
 - Native HEVC preferred, explicit AVC only when supported/confirmed; otherwise clear failure. Canvas 2D/WebGL2, Mediabunny and local ORT candidates adopted for Foundation, further integration validated incrementally; no extra paid services.
 - License questions (HEIC, native codecs, design assets, audio rights) remain production release constraints. Edo cleared separately by owner. No full public Reel release.
 - Ranking Race per #27 deferred to Phase 4 Data to Reel / template development; actual opponent histories required before implementation.
-- Proceed only within Phase 1; owner releases subsequent phases separately.
+- Historical Phase 1 authorization; Phase 2 explicitly authorized 2026-11-29 (PHASE2_MVP.md).
 
 ## Foundation work sequence
 1. Versioned project/scene model and frame timeline; strict validation, unit tests.
@@ -18,6 +18,8 @@
 
 
 ## Progress
-#65 merged, CI 46308188818 (63 unit tests). #66 merged, CI 46308567857 (transactional storage incl quota rollback, multi-tab and offline IO). #67 candidate: exact opt-in application entry and basic local project/media/scene reference UI, actual decode and graphics regression CI pending.
+#65 merged, CI 46308188818 (63 unit tests). #66 merged, CI 46308567857 (transactional storage incl quota rollback, multi-tab and offline IO). #67 candidate: exact opt-in application entry and basic local project/media/scene reference UI, actual decode and graphics regression CI verified (see #69 evidence comment 7262938189).
 #67 merged; full QA/app/storage green. #68 candidate: shared renderer, frame preview/cover/standard MP4, CI pending.
 #68 merged with verified application render/export. #69 candidate revised by owner: one existing Social Generator PWA, common root worker and manifest, separate on-demand Reel resource cache. CI pending.
+
+Phase 1 technical acceptance and Phase 2 authorization explicitly granted 2026-11-29. Main deploy 46312540366 success. See PHASE2_MVP.md.

@@ -26,3 +26,6 @@ Documentation, CI, Codespaces and planning only. No UI, feature-flag implementat
 
 ## Shared application PWA (owner clarification)
 One installed SGHNMS Social Generator. Keep root manifest id/start/scope; no new installable Reel app or worker registration scope. Separate versioned Reel resource cache provisioned only on opt-in, separate IndexedDB. Common worker updates wait for all controlled Generator tabs to close; never interrupt production. The /reels/ internal route is transitional; final UI directly in the existing tab. PoC lab workers remain experiments. Any root worker change requires behavioral graphics regression and explicit rationale.
+
+
+Phase 2 explicitly authorized 2026-11-29. Root Reel tab now mounts the editor directly within the same page (isolated Shadow DOM). Exact opt-in, lazy loading, graphics default, one PWA; see PHASE2_MVP.md.
