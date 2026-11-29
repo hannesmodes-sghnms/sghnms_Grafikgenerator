@@ -1,0 +1,80 @@
+// Application Foundation v1: canonical JSON metadata, no media bytes or browser dependencies.
+export const SCHEMA_VERSION=1,FPS=30,MAX_FRAMES=90*FPS;
+export const TEMPLATE_IDS=Object.freeze(["dynamic-sports","documentary","photo-collage","cinematic-parallax"]);
+const fail=message=>{throw new Error(message);};
+const object=(v,keys,label)=>{if(!v||typeof v!=="object"||Array.isArray(v)||Object.getPrototypeOf(v)!==Object.prototype||Object.keys(v).some(k=>!keys.includes(k)))fail("Invalid "+label);return v;};
+const integer=(v,min,max,label)=>{if(!Number.isSafeInteger(v)||v<min||v>max)fail("Invalid "+label);return v;};
+const number=(v,min,max,label)=>{if(!Number.isFinite(v)||v<min||v>max)fail("Invalid "+label);return v;};
+const text=(v,max,label,empty=false)=>{if(typeof v!=="string"||v.length>max||(!empty&&!v.trim()))fail("Invalid "+label);return v;};
+const id=(v,label)=>{if(typeof v!=="string"||!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$/.test(v))fail("Invalid "+label);return v;};
+const choice=(v,choices,label)=>{if(!choices.includes(v))fail("Invalid "+label);return v;};
+const bool=(v,label)=>{if(typeof v!=="boolean")fail("Invalid "+label);return v;};
+const array=(v,max,label)=>{if(!Array.isArray(v)||v.length>max)fail("Invalid "+label);return v;};
+const unique=(v,label)=>{if(new Set(v).size!==v.length)fail("Duplicate "+label);return v;};
+export const mediaStorageKey=(projectId,mediaId)=>id(projectId,"project ID")+"/"+id(mediaId,"media ID");
+function readMedia(raw,projectId){
+ const m=object(raw,["id","storageKey","kind","mime","bytes","width","height","sourceFrames","hasAudio"],"media"),mid=id(m.id,"media ID"),kind=choice(m.kind,["image","video"],"media kind");
+ if(m.storageKey!==mediaStorageKey(projectId,mid))fail("Media storage key outside project");
+ const mime=choice(m.mime,kind==="image"?["image/jpeg","image/png","image/webp","image/heic","image/heif"]:["video/mp4","video/quicktime"],"media MIME");
+ const sourceFrames=kind==="video"?integer(m.sourceFrames,1,Number.MAX_SAFE_INTEGER,"source frames"):null;
+ if(kind==="image"&&(m.sourceFrames!==null||m.hasAudio!==false))fail("Image cannot have video timing/audio");
+ return {id:mid,storageKey:m.storageKey,kind,mime,bytes:integer(m.bytes,1,Number.MAX_SAFE_INTEGER,"media bytes"),width:integer(m.width,1,65536,"media width"),height:integer(m.height,1,65536,"media height"),sourceFrames,hasAudio:bool(m.hasAudio,"audio availability")};
+}
+function readScene(raw,media){
+ const s=object(raw,["id","durationFrames","enabled","locked","mediaRefs","layout","motion","transitionOut","trim","originalAudioEnabled","textOverlays","manualOverrides"],"scene");
+ const refs=unique(array(s.mediaRefs,4,"media references").map(x=>id(x,"media reference")),"scene media reference");
+ if(!refs.length||refs.some(x=>!media.has(x)))fail("Missing scene media reference");
+ const durationFrames=integer(s.durationFrames,1,MAX_FRAMES,"scene duration");
+ const assets=refs.map(x=>media.get(x)),video=assets.some(x=>x.kind==="video");
+ if(video&&(refs.length!==1||assets[0].kind!=="video"))fail("Video scene requires exactly one video");
+ const layout=object(s.layout,["type","focusX","focusY"],"layout"),layoutType=choice(layout.type,["contain","cover","collage"],"layout type");
+ if((layoutType==="collage")!==(refs.length>1))fail("Collage requires multiple images");
+ const motion=object(s.motion,["type","direction","intensity"],"motion"),motionType=choice(motion.type,["none","pan","zoom","parallax"],"motion type");
+ const direction=choice(motion.direction,["none","left-to-right","right-to-left","up","down","in","out","slide","crane","dolly"],"motion direction");
+ const compatible={none:["none"],pan:["left-to-right","right-to-left","up","down"],zoom:["in","out"],parallax:["slide","crane","dolly"]};
+ if(!compatible[motionType].includes(direction)||video&&motionType==="parallax"||motionType==="parallax"&&refs.length!==1)fail("Invalid motion for scene");
+ const transition=object(s.transitionOut,["type"],"transition");choice(transition.type,["cut"],"transition type");
+ let trim=null;
+ if(video){const v=object(s.trim,["startFrame","endFrameExclusive"],"trim"),startFrame=integer(v.startFrame,0,assets[0].sourceFrames-1,"trim start"),endFrameExclusive=integer(v.endFrameExclusive,startFrame+1,assets[0].sourceFrames,"trim end");if(endFrameExclusive-startFrame!==durationFrames)fail("Trim length must equal scene duration");trim={startFrame,endFrameExclusive};}
+ else if(s.trim!==null)fail("Image cannot have video trim");
+ const originalAudioEnabled=bool(s.originalAudioEnabled,"original audio");
+ if(originalAudioEnabled&&(!video||!assets[0].hasAudio))fail("No original audio available");
+ const overlays=array(s.textOverlays,20,"overlays").map(raw=>{
+  const o=object(raw,["id","text","font","x","y","size","fill","stroke"],"overlay");
+  const color=v=>{if(typeof v!=="string"||!/^#[0-9A-Fa-f]{6}$/.test(v))fail("Invalid overlay color");return v.toUpperCase();};
+  const font=choice(o.font,["Edo","Bebas Neue"],"overlay font"),fill=color(o.fill),stroke=color(o.stroke);
+  if(font==="Edo"&&(fill!=="#FFFFFF"||stroke!=="#000000"))fail("Edo overlay requires white fill and black stroke");
+  return {id:id(o.id,"overlay ID"),text:text(o.text,500,"overlay text"),font,x:number(o.x,0,1,"overlay x"),y:number(o.y,0,1,"overlay y"),size:number(o.size,.005,.5,"overlay size"),fill,stroke};
+ });
+ unique(overlays.map(o=>o.id),"overlay ID");
+ const overrides=unique(array(s.manualOverrides,8,"manual overrides").map(x=>choice(x,["duration","media","layout","motion","transition","trim","audio","text"],"manual override")),"override");
+ return {id:id(s.id,"scene ID"),durationFrames,enabled:bool(s.enabled,"enabled"),locked:bool(s.locked,"locked"),mediaRefs:refs,layout:{type:layoutType,focusX:number(layout.focusX,0,1,"focus x"),focusY:number(layout.focusY,0,1,"focus y")},motion:{type:motionType,direction,intensity:number(motion.intensity,0,1,"motion intensity")},transitionOut:{type:"cut"},trim,originalAudioEnabled,textOverlays:overlays,manualOverrides:overrides};
+}
+export function normalizeProject(raw){
+ if(raw?.schemaVersion!==SCHEMA_VERSION)fail("Unsupported project schema version");
+ const p=object(raw,["schemaVersion","projectId","title","template","seed","output","timingMode","fixedFrames","globalMotionIntensity","media","dataSnapshot","scenes","cover"],"project");
+ const projectId=id(p.projectId,"project ID"),template=object(p.template,["id","version"],"template"),output=object(p.output,["width","height","fps","codecPreference","quality"],"output");
+ if(output.width!==1080||output.height!==1920||output.fps!==FPS)fail("Foundation supports 1080x1920 at 30 fps only");
+ if(template.version!==1)fail("Unsupported template version");
+ const media=array(p.media,1000,"project media").map(m=>readMedia(m,projectId));unique(media.map(m=>m.id),"media ID");
+ const byId=new Map(media.map(m=>[m.id,m])),scenes=array(p.scenes,MAX_FRAMES,"scenes").map(s=>readScene(s,byId));unique(scenes.map(s=>s.id),"scene ID");
+ const total=scenes.reduce((n,s)=>n+(s.enabled?s.durationFrames:0),0);integer(total,0,MAX_FRAMES,"total duration");
+ const timingMode=choice(p.timingMode,["flexible","fixed"],"timing mode");
+ const fixedFrames=timingMode==="fixed"?integer(p.fixedFrames,1,MAX_FRAMES,"fixed duration"):null;
+ if(timingMode==="fixed"&&total!==fixedFrames)fail("Fixed duration conflicts with enabled scenes");
+ if(timingMode==="flexible"&&p.fixedFrames!==null)fail("Flexible duration cannot have fixed frame target");
+ if(p.dataSnapshot!==null)fail("Data snapshots not supported in Foundation schema v1 yet");
+ const cover=object(p.cover,["type","frame"],"cover");choice(cover.type,["frame"],"cover type");
+ if(total===0&&cover.frame!==null||total>0&&cover.frame===null)fail("Cover frame requires non-empty timeline");
+ if(total>0)integer(cover.frame,0,total-1,"cover frame");
+ return {schemaVersion:SCHEMA_VERSION,projectId,title:text(p.title,80,"project title"),template:{id:choice(template.id,TEMPLATE_IDS,"template ID"),version:1},seed:integer(p.seed,0,0xffffffff,"seed"),output:{width:1080,height:1920,fps:FPS,codecPreference:choice(output.codecPreference,["hevc","avc"],"codec preference"),quality:choice(output.quality,["compact","standard","high"],"quality")},timingMode,fixedFrames,globalMotionIntensity:number(p.globalMotionIntensity,0,1,"global motion intensity"),media,dataSnapshot:null,scenes,cover:{type:"frame",frame:cover.frame}};
+}
+export function createProject({projectId,title="Neues Reel",templateId="dynamic-sports",seed=0}){
+ return normalizeProject({schemaVersion:1,projectId,title,template:{id:templateId,version:1},seed,output:{width:1080,height:1920,fps:30,codecPreference:"hevc",quality:"standard"},timingMode:"flexible",fixedFrames:null,globalMotionIntensity:.65,media:[],dataSnapshot:null,scenes:[],cover:{type:"frame",frame:null}});
+}
+export function createScene({sceneId,mediaId,durationFrames=90,trim=null}){
+ return {id:sceneId,durationFrames,enabled:true,locked:false,mediaRefs:[mediaId],layout:{type:"contain",focusX:.5,focusY:.5},motion:{type:"none",direction:"none",intensity:1},transitionOut:{type:"cut"},trim,originalAudioEnabled:false,textOverlays:[],manualOverrides:[]};
+}
+// Unknown versions fail closed. No migration from experimental PoC databases.
+export const decodeProject=json=>normalizeProject(JSON.parse(json));
+export const encodeProject=project=>JSON.stringify(normalizeProject(project));
