@@ -1,0 +1,34 @@
+name: Reel 30-media stress (evaluation only)
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  media-stress:
+    if: github.head_ref == 'spike/reel-media-stress'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Static evaluation without data refresh
+        run: |
+          npm ci --no-audit --no-fund
+          npm run prepare:static
+          npm run prepare:pages
+          test ! -e dist/vendor/reel-heic
+          git diff --exit-code HEAD -- public/data
+      - name: Install isolated test tools
+        run: |
+          npm install --prefix "$RUNNER_TEMP/media-stress" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg; fi
+          ffmpeg -version
+          ffprobe -version
+      - name: Render 30 actual synthetic media files and independently decode 90s
+        run: |
+          node --check scripts/probe-reel-media-stress.cjs
+          export PLAYWRIGHT_PATH="$RUNNER_TEMP/media-stress/node_modules/playwright"
+          node scripts/probe-reel-media-stress.cjs
