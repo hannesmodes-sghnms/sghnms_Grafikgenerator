@@ -75,7 +75,7 @@ jobs:
           node --check public/reels/engine/render.js
           node --check public/reels/engine/export.js
           node --check public/reels/offline.js
-          node --check public/reels/sw.js
+          node --check public/sw.js
           node --check scripts/prepare-reel-application-offline.js
           node --test tests/reel-foundation-render.test.js tests/reel-foundation.test.js tests/reel-standings-poc.test.js tests/reel-reference-poc.test.js tests/reel-instagram-poc.test.js tests/reel-offline-poc.test.js tests/reel-data-poc.test.js tests/reel-person-poc.test.js tests/reel-crop-poc.test.js tests/reel-encoding-poc.test.js tests/reel-depth-poc.test.js tests/reel-mixed-poc.test.js tests/reel-compat-poc.test.js tests/reel-audio-poc.test.js
       - name: Prepare static assets
@@ -86,6 +86,10 @@ jobs:
         run: |
           test -s dist/index.html
           test -s dist/sw.js
+          test ! -e dist/reels/sw.js
+          test ! -e dist/reels/manifest.json
+          test -s dist/reels/pack.json
+          node --check dist/sw.js
           test -s dist/reel-poc/compat/index.html
           test -s dist/reel-poc/crop/index.html
           test -s dist/reel-poc/data/index.html
@@ -160,7 +164,7 @@ jobs:
         timeout-minutes: 10
         run: |
           git fetch --no-tags --depth=1 origin f9a1fced9fab232a1500d25263232a4fb73cdc4e
-          git diff --exit-code f9a1fced9fab232a1500d25263232a4fb73cdc4e HEAD -- public/app.js public/styles.css public/config.js public/match-utils.js public/single-match.js public/story-format.js public/pwa.js public/sw.js public/manifest.json public/slide.css public/slide-base.css public/single-slide.css public/assets public/data
+          git diff --exit-code f9a1fced9fab232a1500d25263232a4fb73cdc4e HEAD -- public/app.js public/styles.css public/config.js public/match-utils.js public/single-match.js public/story-format.js public/pwa.js public/manifest.json public/slide.css public/slide-base.css public/single-slide.css public/assets public/data
           npm install --prefix "$RUNNER_TEMP/graphics-probe" --ignore-scripts --no-audit --no-fund playwright@1.56.1
           export PLAYWRIGHT_PATH="$RUNNER_TEMP/graphics-probe/node_modules/playwright"
           node scripts/probe-graphics-regression.cjs
