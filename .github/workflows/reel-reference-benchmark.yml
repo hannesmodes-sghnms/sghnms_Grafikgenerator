@@ -1,0 +1,34 @@
+name: Reel integrated reference benchmark (evaluation only)
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  reference-benchmark:
+    if: github.head_ref == 'spike/reel-reference-benchmark'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Static evaluation without data refresh
+        run: |
+          npm ci --no-audit --no-fund
+          npm run prepare:static
+          npm run prepare:pages
+          test ! -e dist/vendor/reel-heic
+          git diff --exit-code HEAD -- public/data
+      - name: Install isolated test tools
+        run: |
+          npm install --prefix "$RUNNER_TEMP/reference" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg; fi
+          ffmpeg -version
+          ffprobe -version
+      - name: Offline 15s and 30s integrated reference benchmark
+        run: |
+          node --check scripts/probe-reel-reference.cjs
+          export PLAYWRIGHT_PATH="$RUNNER_TEMP/reference/node_modules/playwright"
+          node scripts/probe-reel-reference.cjs
