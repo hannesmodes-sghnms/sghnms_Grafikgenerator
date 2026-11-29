@@ -1,6 +1,6 @@
 import {flagEnabled,FPS} from "../encoding/core.js";
 import {encodeDeterministic} from "../encoding/deterministic.js";
-import {readMatches,readFlow} from "./data-core.js";
+import {resultCatalog,cacheCatalog,restoreCatalog,selectCatalog,DATA_CACHE_KEY,readFlow} from "./data-core.js";
 import {drawData} from "./data-render.js";
 if(flagEnabled(location.search))init();
 function init(){
@@ -9,42 +9,53 @@ function init(){
  // Both production Pages projects share the same origin. On localhost this explicit
  // public endpoint can be read with CORS if available; no proxy or private endpoint.
  const root=new URL("https://hannesmodes-sghnms.github.io/sghnms_analytics/data/");
- let payload=null,selected=null,frozen=null,busy=false,cancelled=false,raf=0,videoUrl=null,report=null;
+ let catalog=null,selected=null,frozen=null,busy=false,cancelled=false,raf=0,videoUrl=null,report=null,cached=false;
  const status=s=>$("status").textContent=s;
  const show=()=>{$("diagnostics").textContent=report?JSON.stringify(report,null,2):"";$("report").disabled=!report||busy;};
  function stop(){if(raf)cancelAnimationFrame(raf);raf=0;}
  function clearVideo(){if(videoUrl)URL.revokeObjectURL(videoUrl);videoUrl=null;$("video").removeAttribute("src");$("video").hidden=true;$("download").hidden=true;}
- function reset(){stop();clearVideo();frozen=null;report=null;canvas.getContext("2d").clearRect(0,0,canvas.width,canvas.height);show();controls();}
+ function reset(){stop();clearVideo();frozen=null;report=null;$("frozen").textContent="";canvas.getContext("2d").clearRect(0,0,canvas.width,canvas.height);show();controls();}
  function controls(){for(const id of ["refresh","scope","team","match","mode"])$(id).disabled=busy; $("preview").disabled=busy||!selected;for(const id of ["phase","play","hevc","avc"])$(id).disabled=busy||!frozen;$("cancel").disabled=!busy;show();}
  async function get(file){const r=await fetch(new URL(file,root),{cache:"no-store",credentials:"omit",signal:AbortSignal.timeout(20000)});if(!r.ok)throw Error("Öffentliche Daten HTTP "+r.status);return r.json();}
- function options(){
-  reset();const snapshot=readMatches(payload,$("scope").value),previous=$("team").value;
+ function options({preserve=false}={}){
+  const previousTeam=$("team").value,previousMatch=$("match").value,list=selectCatalog(catalog,$("scope").value);
   $("team").replaceChildren(new Option("Alle Mannschaften",""));
-  for(const [id,label] of [...new Map(snapshot.matches.map(m=>[m.teamId,m.team])).entries()].sort((a,b)=>a[1].localeCompare(b[1],"de")))$("team").add(new Option(label,id));
-  if([...$("team").options].some(o=>o.value===previous))$("team").value=previous;
-  const filtered=snapshot.matches.filter(m=>!$("team").value||m.teamId===$("team").value);
+  for(const [id,label] of [...new Map(list.map(m=>[m.teamId,m.team])).entries()].sort((a,b)=>a[1].localeCompare(b[1],"de")))$("team").add(new Option(label,id));
+  if([...$("team").options].some(o=>o.value===previousTeam))$("team").value=previousTeam;
+  const filtered=selectCatalog(catalog,$("scope").value,$("team").value);
   $("match").replaceChildren();for(const m of filtered)$("match").add(new Option(m.date+" · "+m.team+" – "+m.opponent+" ("+m.own+":"+m.other+")",m.id));
-  selected=filtered[0]||null;select();$("source").textContent="Datenstand: "+new Date(snapshot.generatedAt).toLocaleString("de-DE",{timeZone:"Europe/Berlin"})+" · "+snapshot.matches.length+" abgeschlossene Spiele im Filter";
+  if(filtered.some(m=>m.id===previousMatch))$("match").value=previousMatch;
+  select({preserve});$("source").textContent=(cached?"Lokaler letzter gültiger Datenstand · ":"Datenstand · ")+new Date(catalog.generatedAt).toLocaleString("de-DE",{timeZone:"Europe/Berlin"})+" · "+filtered.length+" abgeschlossene Spiele im Filter";
  }
- function select(){
-  reset();const list=readMatches(payload,$("scope").value).matches;selected=list.find(m=>m.id===$("match").value)||null;
+ function select({preserve=false}={}){
+  if(!preserve)reset();
+  selected=selectCatalog(catalog,$("scope").value,$("team").value).find(m=>m.id===$("match").value)||null;
   $("mode").querySelector('[value="flow"]').disabled=!selected?.flowAllowed;
   if(!selected?.flowAllowed)$("mode").value="result";
-  controls();status(selected?"Spiel ausgewählt. Animation vorbereiten.":"Keine abgeschlossenen Spiele im Filter.");
+  controls();status(preserve&&frozen?"Datenliste aktualisiert. Animation bleibt eingefroren.":selected?"Spiel ausgewählt. Animation vorbereiten.":"Keine abgeschlossenen Spiele im Filter.");
  }
+ function saveCatalog(value){try{localStorage.setItem(DATA_CACHE_KEY,JSON.stringify(cacheCatalog(value)));return true;}catch{return false;}}
+ function loadCatalog(){try{return restoreCatalog(JSON.parse(localStorage.getItem(DATA_CACHE_KEY)||"null"));}catch{return null;}}
  async function refresh(){
   if(busy)return;busy=true;cancelled=false;controls();status("Lade veröffentlichte Ergebnisse …");
-  try{const p=await get("matches.json");readMatches(p);if(cancelled)return;payload=p;options();}
-  catch(e){status("Daten nicht verfügbar: "+String(e.message||e)+(payload?" · Letzter geladener Stand bleibt erhalten.":""));}
-  finally{busy=false;controls();}
+  try{
+   if(!navigator.onLine){if(!catalog)catalog=loadCatalog();if(catalog){catalog=restoreCatalog(cacheCatalog(catalog));cached=true;options({preserve:!!frozen});}throw Error("Offline");}
+   const next=resultCatalog(await get("matches.json"));if(cancelled)return;
+   if(catalog&&Date.parse(next.generatedAt)<Date.parse(catalog.generatedAt))throw Error("Älterer Datenstand abgelehnt");
+   catalog=next;cached=false;const persisted=saveCatalog(next);options({preserve:!!frozen});
+   if(!persisted)status("Daten geladen; lokales Speichern nicht möglich."+(frozen?" Animation bleibt eingefroren.":""));
+  }catch(e){
+   if(!catalog){catalog=loadCatalog();if(catalog){cached=true;options();}}
+   status("Daten nicht verfügbar: "+String(e.message||e)+(catalog?" · Letzter gültiger Stand bleibt erhalten.":""));
+  }finally{busy=false;controls();}
  }
- $("refresh").onclick=refresh;$("scope").onchange=$("team").onchange=()=>{if(payload)options();};$("match").onchange=select;$("mode").onchange=reset;
+ $("refresh").onclick=refresh;$("scope").onchange=$("team").onchange=()=>{if(catalog)options();};$("match").onchange=()=>select();$("mode").onchange=reset;
  $("preview").onclick=async()=>{
   if(busy||!selected)return;reset();busy=true;cancelled=false;controls();
   try{
-   const match={...selected},mode=$("mode").value,generatedAt=payload.generatedAt;let flow=null;
+   const match={...selected},mode=$("mode").value,generatedAt=catalog.generatedAt;let flow=null;
    if(mode==="flow"){status("Prüfe freigegebenen Senioren-Torverlauf …");if(!match.flowAllowed)throw Error("Nicht freigegeben");flow=readFlow(match,await get("match-analytics/"+match.id+".json"));}
-   if(cancelled)return;frozen={match,flow,seconds:flow?10:6,generatedAt};report={test:"data-motion-v1",userAgent:navigator.userAgent,sourceGeneratedAt:generatedAt,matchId:match.id,scope:match.scope,mode,official:{own:match.own,other:match.other},goalCount:flow?.goals.length??null,duration:flow?.seconds??null,runs:[]};$("phase").value="1000";drawData(canvas,match,flow,1);status("Animation bereit. Datenstand eingefroren.");
+   if(cancelled)return;frozen={match,flow,seconds:flow?10:6,generatedAt};report={test:"data-motion-v1",userAgent:navigator.userAgent,sourceGeneratedAt:generatedAt,matchId:match.id,scope:match.scope,mode,official:{own:match.own,other:match.other},goalCount:flow?.goals.length??null,duration:flow?.seconds??null,runs:[]};$("frozen").textContent="Animation eingefroren · "+new Date(generatedAt).toLocaleString("de-DE",{timeZone:"Europe/Berlin"});$("phase").value="1000";drawData(canvas,match,flow,1);status("Animation bereit. Datenstand eingefroren.");
   }catch(e){status("Animation nicht verfügbar: "+String(e.message||e));}
   finally{busy=false;controls();}
  };
@@ -58,5 +69,5 @@ function init(){
  }
  $("hevc").onclick=()=>exportMp4("hevc");$("avc").onclick=()=>exportMp4("avc");$("cancel").onclick=()=>{cancelled=true;status("Abbruch angefordert …");};
  $("report").onclick=()=>{if(!report)return;const u=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:"application/json"})),a=document.createElement("a");a.href=u;a.download="sghnms-data-motion-report.json";a.click();setTimeout(()=>URL.revokeObjectURL(u),30000);};
- controls();refresh();
+ catalog=loadCatalog();if(catalog){cached=true;options();}controls();refresh();
 }

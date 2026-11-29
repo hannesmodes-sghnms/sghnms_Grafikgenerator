@@ -44,3 +44,26 @@ export function resultAt(match,flow,phase){
 }
 export const clock=s=>Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0");
 export const clubName=BRAND.clubName;
+
+export const DATA_CACHE_KEY="sghnms-reel-data-poc-v1";
+export function resultCatalog(payload){
+ const result=readMatches(payload,"all");
+ if(!result.matches.length)throw Error("Keine gültigen abgeschlossenen Ergebnisse; letzter Datenstand bleibt erhalten.");
+ return result;
+}
+export function cacheCatalog(catalog){
+ return {schema:1,generatedAt:catalog.generatedAt,matches:catalog.matches.map(m=>({id:m.id,date:m.date,teamId:m.teamId,team:m.team,opponent:m.opponent,own:m.own,other:m.other,home:m.home,competition:m.competition,scope:m.scope}))};
+}
+export function restoreCatalog(raw){
+ if(!raw||raw.schema!==1||!Number.isFinite(Date.parse(raw.generatedAt))||!Array.isArray(raw.matches)||!raw.matches.length||raw.matches.length>20000)throw Error("Ungültiger lokaler Datenstand");
+ const seen=new Set(),matches=[];
+ for(const m of raw.matches){
+  if(!m||typeof m.id!=="string"||!/^\d+$/.test(m.id)||seen.has(m.id)||!date(m.date)||typeof m.teamId!=="string"||!m.teamId||![m.own,m.other].every(int)||typeof m.home!=="boolean"||!["league","tournament"].includes(m.scope)||![m.team,m.opponent,m.competition].every(s=>typeof s==="string"&&s.length<=100)||!m.team||!m.opponent)throw Error("Ungültiges lokales Ergebnis");
+  seen.add(m.id);matches.push({...cacheCatalog({generatedAt:raw.generatedAt,matches:[m]}).matches[0],flowAllowed:false});
+ }
+ return {generatedAt:raw.generatedAt,matches};
+}
+export function selectCatalog(catalog,scope="league",teamId=""){
+ if(!["league","all","tournament"].includes(scope))throw Error("Ungültiger Wettbewerbsfilter");
+ return catalog.matches.filter(m=>(scope==="all"||scope===m.scope)&&(!teamId||m.teamId===teamId));
+}
