@@ -53,7 +53,11 @@ jobs:
           node --check public/reel-poc/data/data.js
           node --check public/reel-poc/data/data-core.js
           node --check public/reel-poc/data/data-render.js
-          node --test tests/reel-data-poc.test.js tests/reel-person-poc.test.js tests/reel-crop-poc.test.js tests/reel-encoding-poc.test.js tests/reel-depth-poc.test.js tests/reel-mixed-poc.test.js tests/reel-compat-poc.test.js tests/reel-audio-poc.test.js
+          node --check public/reel-poc/offline/offline.js
+          node --check public/reel-poc/offline/sw.js
+          node --check public/reel-poc/offline/store.js
+          node --check scripts/prepare-reel-offline.js
+          node --test tests/reel-offline-poc.test.js tests/reel-data-poc.test.js tests/reel-person-poc.test.js tests/reel-crop-poc.test.js tests/reel-encoding-poc.test.js tests/reel-depth-poc.test.js tests/reel-mixed-poc.test.js tests/reel-compat-poc.test.js tests/reel-audio-poc.test.js
       - name: Prepare static assets
         run: npm run prepare:static
       - name: Build Pages artifact without updating data
@@ -65,6 +69,8 @@ jobs:
           test -s dist/reel-poc/compat/index.html
           test -s dist/reel-poc/crop/index.html
           test -s dist/reel-poc/data/index.html
+          test -s dist/reel-poc/offline/pack.json
+          node --check dist/reel-poc/offline/sw.js
           test -s dist/vendor/reel-person/v1/yolox_nano.onnx
           test -s dist/vendor/reel-person/v1/LICENSE
           test -s dist/vendor/reel-person/v1/NOTICE.md
@@ -95,3 +101,10 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/data-probe" --ignore-scripts --no-audit --no-fund playwright@1.56.1
           export PLAYWRIGHT_PATH="$RUNNER_TEMP/data-probe/node_modules/playwright"
           node scripts/probe-reel-data.cjs
+      - name: One-off offline browser probe
+        if: github.head_ref == 'spike/reel-offline'
+        timeout-minutes: 8
+        run: |
+          npm install --prefix "$RUNNER_TEMP/offline-probe" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          export PLAYWRIGHT_PATH="$RUNNER_TEMP/offline-probe/node_modules/playwright"
+          node scripts/probe-reel-offline.cjs
