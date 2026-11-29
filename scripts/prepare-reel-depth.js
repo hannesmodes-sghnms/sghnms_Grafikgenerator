@@ -35,6 +35,36 @@ async function retrieve(url,dest,expectedHash){
   await fs.mkdir(path.dirname(dest),{recursive:true});await fs.writeFile(dest,bytes);
 }
 const ortVersion="1.22.0";
+const ortCommit="f217402897f40ebba457e2421bc0a4702771968e";
+async function ortNotice(pkg,filename,dest,temp){
+  const found=pkg.files.find(f=>path.basename(f).toLowerCase()===filename.toLowerCase());
+  if(found){await copy(path.join(pkg.root,found),dest);return;}
+  const urls=[
+    "https://raw.githubusercontent.com/microsoft/onnxruntime/"+ortCommit+"/"+filename,
+    "https://raw.githubusercontent.com/microsoft/onnxruntime/v"+ortVersion+"/"+filename,
+    "https://github.com/microsoft/onnxruntime/raw/"+ortCommit+"/"+filename,
+    "https://cdn.jsdelivr.net/gh/microsoft/onnxruntime@"+ortCommit+"/"+filename
+  ];
+  const errors=[];
+  for(const url of urls){
+    try{
+      await retrieve(url,dest);
+      const content=await fs.readFile(dest,"utf8");
+      const valid=filename==="LICENSE"?content.includes("MIT License")&&content.includes("Microsoft Corporation"):content.includes("THIRD PARTY SOFTWARE NOTICES AND INFORMATION")&&content.length>10000;
+      if(!valid)throw Error("Unexpected notice contents");
+      console.log("ORT release notice: "+url);
+      return;
+    }catch(error){errors.push(error.message);}
+  }
+  // Exact same source revision, no unrelated version or substitute notice.
+  const archive=path.join(temp,"ort-source-"+filename+".tar.gz");
+  try{
+    await retrieve("https://codeload.github.com/microsoft/onnxruntime/tar.gz/"+ortCommit,archive);
+    const {stdout}=await exec("tar",["-xOzf",archive,"onnxruntime-"+ortCommit+"/"+filename],{timeout:60000,maxBuffer:4*1024*1024});
+    if(filename==="LICENSE"?!(stdout.includes("MIT License")&&stdout.includes("Microsoft Corporation")):!(stdout.includes("THIRD PARTY SOFTWARE NOTICES AND INFORMATION")&&stdout.length>10000))throw Error("Unexpected source notice contents");
+    await fs.mkdir(path.dirname(dest),{recursive:true});await fs.writeFile(dest,stdout);
+  }catch(error){throw Error("Unable to obtain ORT "+filename+" from exact release: "+[...errors,error.message].join(" | "));}
+}
 async function valid(){
   try{
     if(hash(await fs.readFile(weights))!==modelHash)return false;
@@ -52,11 +82,10 @@ if(!(await valid())){
     for(const f of ["ort.webgpu.bundle.min.mjs","ort-wasm-simd-threaded.jsep.mjs","ort-wasm-simd-threaded.jsep.wasm"]){
       await copy(path.join(ort.root,"dist",f),path.join(dir,"runtime",f));
     }
-    const noticesRoot="https://raw.githubusercontent.com/microsoft/onnxruntime/v"+ortVersion+"/";
     const modelRoot="https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/"+revision+"/";
     await Promise.all([
-      retrieve(noticesRoot+"LICENSE",path.join(dir,"licenses","onnxruntime-LICENSE")),
-      retrieve(noticesRoot+"ThirdPartyNotices.txt",path.join(dir,"licenses","onnxruntime-ThirdPartyNotices.txt")),
+      ortNotice(ort,"LICENSE",path.join(dir,"licenses","onnxruntime-LICENSE"),temp),
+      ortNotice(ort,"ThirdPartyNotices.txt",path.join(dir,"licenses","onnxruntime-ThirdPartyNotices.txt"),temp),
       retrieve("https://www.apache.org/licenses/LICENSE-2.0.txt",path.join(dir,"licenses","model-LICENSE")),
       ...["config.json","preprocessor_config.json","README.md","onnx/model_quantized.onnx"].map(f=>retrieve(modelRoot+f,path.join(modelDir,f),f.endsWith(".onnx")?modelHash:undefined))
     ]);
