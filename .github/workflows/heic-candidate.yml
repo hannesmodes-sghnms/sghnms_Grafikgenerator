@@ -14,14 +14,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Check shell syntax and export filter before compilation
+      - name: Check shell and JS syntax before compilation
         shell: bash
         run: |
           bash -n scripts/build-heic-candidate.sh
           node --check scripts/probe-heic-candidate.cjs
           node --check scripts/heic-candidate-worker.mjs
-          actual="$(printf '%s\n' 'heif_image.cc.o:' 'heif_context_alloc' 'heif_context_free' 'unrelated' | grep -E '^heif_[A-Za-z0-9_]+$' | sort -u | sed 's/^/_/' | paste -sd ',' -)"
-          test "$actual" = "_heif_context_alloc,_heif_context_free"
+          node --check scripts/heic-abi.mjs
       - name: Build exact upstream sources
         shell: bash
         run: |

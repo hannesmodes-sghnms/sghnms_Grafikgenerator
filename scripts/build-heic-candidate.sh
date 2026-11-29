@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 # Evaluation only. Run in a temporary directory, never in the published tree.
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 WORK="$(realpath "$1")"
 mkdir -p "$WORK"
 cd "$WORK"
@@ -30,11 +31,10 @@ emcmake cmake -S "$WORK/libheif" -B "$WORK/heif-build" -DCMAKE_BUILD_TYPE=Releas
 cmake --build "$WORK/heif-build" --parallel 4
 HEIF="$WORK/heif-build/libheif/libheif.a"
 test -s "$HEIF"
-"$EMSDK/upstream/bin/llvm-nm" --defined-only --format=just-symbols "$HEIF" > "$WORK/symbols.txt"
-EXPORTS="$(grep -E '^heif_[A-Za-z0-9_]+$' "$WORK/symbols.txt" | sort -u | sed 's/^/_/' | paste -sd ',' -)"
-test -n "$EXPORTS"
 mkdir -p "$WORK/decoder"
-emcc -Wl,--whole-archive "$HEIF" -Wl,--no-whole-archive "$DE265" -lembind --no-entry --post-js "$WORK/libheif/post.js" -O3 -sMODULARIZE=1 -sEXPORT_ES6=1 -sENVIRONMENT=worker -sDYNAMIC_EXECUTION=0 -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=536870912 -sEXPORTED_FUNCTIONS="$EXPORTS,_free,_malloc,_memcpy" -o "$WORK/decoder/decoder.mjs"
+# Explicitly export only the narrow C ABI and allocation helpers.
+em++ "$SCRIPT_DIR/heic-bridge.cpp" -I"$WORK/libheif/libheif/api" -I"$WORK/heif-build" "$HEIF" "$DE265" --no-entry -O3 -sMODULARIZE=1 -sEXPORT_ES6=1 -sENVIRONMENT=worker,node -sDYNAMIC_EXECUTION=0 -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=536870912 -sEXPORTED_FUNCTIONS=_reel_decode,_reel_heif_version,_malloc,_free -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAPU32 -o "$WORK/decoder/decoder.mjs"
+cp "$SCRIPT_DIR/heic-abi.mjs" "$WORK/decoder/heic-abi.mjs"
 cp "$WORK/libheif/COPYING" "$WORK/decoder/libheif-COPYING"
 cp "$WORK/libde265/COPYING" "$WORK/decoder/libde265-COPYING"
 sha256sum "$WORK/decoder/"*
