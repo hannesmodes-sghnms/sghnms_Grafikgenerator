@@ -2,6 +2,7 @@ import {createProject,createScene,MAX_FRAMES} from "./engine/project.js";
 import {compileTimeline} from "./engine/timeline.js";
 import {saveProject,getProject,listProjects,deleteProject,storageEstimate,getOriginal} from "./storage/projects.js";
 import {inspectMedia} from "./media/import.js";
+import {attachOffline} from "./offline.js";
 const $=id=>document.getElementById(id),uid=()=>crypto.randomUUID(),size=n=>new Intl.NumberFormat("de-DE",{maximumFractionDigits:2}).format(n/1048576)+" MiB";
 export async function start(){
  let current=null,busy=false,controller=null,downloadUrl=null;
@@ -75,5 +76,5 @@ export async function start(){
  $("export-hevc").onclick=()=>video("hevc");$("export-avc").onclick=()=>video("avc");
  $("files").onchange=()=>{const files=Array.from($("files").files);$("files").value="";void importFiles(files);};
  const zone=$("drop-zone");zone.ondragover=e=>{e.preventDefault();if(!busy&&current)zone.classList.add("drag");};zone.ondragleave=()=>zone.classList.remove("drag");zone.ondrop=e=>{e.preventDefault();zone.classList.remove("drag");void importFiles(Array.from(e.dataTransfer.files));};
- $("locked").hidden=true;$("workspace").hidden=false;render();await task(async()=>{await refresh();status("Bereit. Projekte bleiben in diesem Browser.");});
+ $("locked").hidden=true;$("workspace").hidden=false;render();await task(async()=>{await refresh();status("Bereit. Projekte bleiben in diesem Browser.");});attachOffline({task,status});
 }
