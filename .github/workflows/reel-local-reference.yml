@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   local-reference:
-    if: github.head_ref == 'spike/reel-reference-local' || github.head_ref == 'spike/reel-phase0-device-qa'
+    if: github.head_ref == 'spike/reel-reference-local' || github.head_ref == 'spike/reel-phase0-device-qa' || github.head_ref == 'fix/reel-android-clip-diagnostics'
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
