@@ -1,0 +1,29 @@
+name: HEIC candidate build (evaluation only)
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  heic:
+    if: github.head_ref == 'spike/reel-heic-1237'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build exact upstream sources
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/heic-candidate"
+          bash scripts/build-heic-candidate.sh "$RUNNER_TEMP/heic-candidate"
+      - name: Synthetic native HEIC fixtures and actual WASM browser test
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libheif-examples
+          npm install --prefix "$RUNNER_TEMP/heic-candidate" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          export HEIC_TEST_ROOT="$RUNNER_TEMP/heic-candidate"
+          node scripts/probe-heic-candidate.cjs
