@@ -30,3 +30,11 @@ try {
   console.warn("Reel PoC vendor unavailable; graphics build continues:", error.message);
   // PR QA separately requires the verified bundle and license in dist.
 }
+
+// Isolated depth PoC. Never fail the regular graphics deployment due to experimental assets.
+try {
+  await import("./prepare-reel-depth.js");
+} catch (error) {
+  await fs.rm(path.join(ROOT,"public","vendor","reel-depth"),{recursive:true,force:true});
+  console.warn("Reel depth PoC unavailable; graphics build continues:",error.message);
+}

@@ -1,0 +1,14 @@
+# POC-03: Depth estimation v1
+
+Status: implementation of isolated experiment, not yet validated on real devices. Issue #22.
+URL: /reel-poc/depth/?reel=true after successful deployment.
+
+Model: ONNX Community Depth Anything V2 Small, pinned revision 4472b7362082ad9968fee890ca0f1e5aca36b93d, q8 ONNX SHA-256 fcf51f1b230362b28690bb9d1809bf0431f29cad20534e3f589bd7285547f20d, Apache-2.0. Direct ONNX Runtime Web 1.22.0 stable. Transformers.js and its nightly ORT dependency removed because the source commit for missing notices is unavailable (HTTP 404). Official release LICENSE and ThirdPartyNotices are shipped. npm pack exact versions with npm registry integrity and no lifecycle scripts; model hash independently pinned, model config pinned by revision. Local manifest records asset digests. Source and licenses in vendor notice. No runtime external requests; worker fetch is restricted to local versioned assets . Document CSP restricts network to same origin. Photo pixels sent only to local dedicated worker. No image or depth persisted or sent in report.
+
+Test: select one real image, then WASM (single thread, no cross-origin isolation required) or WebGPU explicitly. Input longest edge <=768, aspect <=3:1. Native decode, no HEIC converter. Render normalized relative depth (not metric); bright = closer for Depth Anything V2 relative depth. Record worker/model initialization, inference and wall times, min/max, source dimensions, rating. Repeated run on same photo/device reuses session. Abort terminates worker. No automatic fallback. Test portrait, action, group and hall. Compare first vs repeat runs on actual desktop and mobile. Report contains no filenames, pixels or depth maps.
+
+No parallax mesh, inpainting, animation or export yet. No gate passed. Existing graphics runtime, SW and data unchanged. Static build adds optional depth vendor preparation; missing assets fail PR QA but regular graphics deployment continues. Runtime/model download budget and Pages artifact size must be evaluated before production; offline cache/project persistence is later POC-05. No changes to data pipeline or production workflow. 
+
+Direct ORT uses the pinned DPT preprocessor config (RGB normalization, 518 target, aspect preservation, multiple of 14). Canvas high-quality resize approximates bicubic; depth output normalized and resized to the preview dimensions. This is a new candidate requiring real inference/quality validation, not a claim of exact Transformers.js parity. No model or runtime download at ordinary graphics visits. CI remains strict on assets; no license checks skipped.
+
+Release notices are now vendored unmodified in third-party/onnxruntime/1.22.0, using the exact official v1.22.0 source commit f217402897f40ebba457e2421bc0a4702771968e retrieved through a fork. The build checks their original Git blob SHA-1 (including Git blob header) before copying. No network request for these notices. See PROVENANCE.md for source and blob IDs.
