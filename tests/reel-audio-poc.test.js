@@ -1,0 +1,8 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {audioLayout,audioSpan,envelope,copyAudioChunk,assessAudio} from "../public/reel-poc/mixed/audio-core.js";
+import {clipPlan} from "../public/reel-poc/mixed/mixed-core.js";
+test("PCM timeline includes silent photo scenes and negative source start",()=>{const p=clipPlan(-1,5,0,180),l=audioLayout(p,48000);assert.equal(l.length,576000);assert.equal(l.offset,144000);assert.equal(l.clipLength,288000);assert.deepEqual(audioSpan(l,-1-2/48000,5),{from:2,to:5,relative:-2});});
+test("sample trim and gain preserve silence outside clip",()=>{const l=audioLayout(clipPlan(0,3,0,90),44100),t=new Float32Array(l.length);assert.equal(copyAudioChunk(t,new Float32Array([1,1,1,1]),l,-2/44100,.5,0),2);assert.equal(t[l.offset-1],0);assert.equal(t[l.offset],.5);assert.equal(t[l.offset+1],.5);assert.equal(copyAudioChunk(t,new Float32Array([1,1,1]),l,3-1/44100,1,0),1);assert.equal(t[l.offset+l.clipLength-1],1);assert.equal(t[l.offset+l.clipLength],0);});
+test("fade envelope starts and ends at zero, no overshoot",()=>{assert.equal(envelope(0,48000,48000,.5,.15),0);assert.equal(envelope(24000,48000,48000,.5,.15),.5);assert.equal(envelope(47999,48000,48000,.5,.15),0);assert.equal(envelope(0,48000,48000,.5,0),.5);});
+test("AAC timeline tolerates bounded codec padding but rejects drift",()=>{const track={codec:"aac",channels:2,sampleRate:48000,firstTimestamp:-.021,endTimestamp:12.02,canDecode:true};assert.equal(assessAudio(track,12),true);assert.equal(assessAudio({...track,endTimestamp:12.2},12),false);assert.equal(assessAudio({...track,codec:"opus"},12),false);});

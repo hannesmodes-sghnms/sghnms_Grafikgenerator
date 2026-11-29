@@ -6,17 +6,19 @@ function init(){
   const $=id=>document.getElementById(id),canvas=$("canvas"),ctx=canvas.getContext("2d",{alpha:false});
   $("locked").hidden=true;$("lab").hidden=false;
   let busy=false,cancelled=false,project=null,previewUrl=null,mb=null;
-  const report={test:"mixed-media-v1",userAgent:navigator.userAgent,status:"ready",runs:[]};
+  const report={test:"mixed-media-v2",userAgent:navigator.userAgent,status:"ready",runs:[]};
   const status=s=>$("status").textContent=s;
   function show(){$("result").textContent=JSON.stringify(report,null,2);$("report").disabled=busy||report.status==="ready";}
   function controls(){
     for(const id of ["photo-a","photo-b","clip","inspect","clear"])$(id).disabled=busy;
-    for(const id of ["clip-length","clip-start","fit","preview","hevc","avc"])$(id).disabled=busy||!project;
+    for(const id of ["clip-length","clip-start","fit","original-audio","audio-volume","audio-fade","preview","hevc","avc"])$(id).disabled=busy||!project;
+    $("audio-volume").disabled=busy||!project||!$("original-audio").checked;
+    $("audio-fade").disabled=busy||!project||!$("original-audio").checked;
     $("cancel").disabled=!busy;$("rating").disabled=busy||!previewUrl;show();
   }
   function blank(){ctx.fillStyle="#20385b";ctx.fillRect(0,0,WIDTH,HEIGHT);}
   function clearVideo(){const v=$("video");v.pause();v.removeAttribute("src");v.load();v.hidden=true;$("download").hidden=true;if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=null;$("rating").value="unrated";}
-  function release(){if(project){for(const p of project.photos){p.image.width=1;p.image.height=1;}project=null;}$("trim").hidden=true;clearVideo();blank();}
+  function release(){if(project){for(const p of project.photos){p.image.width=1;p.image.height=1;}project=null;}$("trim").hidden=true;$("original-audio").checked=false;clearVideo();blank();}
   function resetReport(){for(const key of ["media","error","inspectionMs"])delete report[key];report.runs=[];report.status="ready";}
   function active(){if(cancelled)throw new DOMException("Abgebrochen","AbortError");}
   async function loadPhoto(file){
@@ -70,6 +72,8 @@ function init(){
   function drawClip(wrapped,fit){blank();const c=wrapped.canvas,r=fitRect(c.width,c.height,WIDTH,HEIGHT,fit);ctx.drawImage(c,r.x,r.y,r.w,r.h);}
   for(const id of ["photo-a","photo-b","clip"])$(id).onchange=()=>{release();resetReport();status("Medien geändert. Bitte erneut prüfen.");controls();};
   $("clear").onclick=()=>{release();resetReport();for(const id of ["photo-a","photo-b","clip"])$(id).value="";status("Medien entfernt.");controls();};
+  $("original-audio").onchange=controls;
+  $("audio-volume").oninput=()=>{$("audio-volume-value").value=$("audio-volume").value+" %";};
   $("clip-length").oninput=sync;$("clip-start").oninput=sync;
   $("inspect").onclick=async()=>{
     if(busy)return;release();resetReport();busy=true;cancelled=false;controls();
@@ -105,15 +109,23 @@ function init(){
     if(busy||!project)return;
     clearVideo();busy=true;cancelled=false;controls();
     const started=performance.now(),p=plan(),fit=$("fit").value;
-    const run={kind,workload:"photo-video-photo-v1",status:"running",plan:p,fit,decodedRequests:0,uniqueSourceFrames:0,maxSourceFrameAgeMs:0,rating:"unrated"};
+    const audioSettings={enabled:$("original-audio").checked,volume:Number($("audio-volume").value)/100,fadeSeconds:Number($("audio-fade").value)};
+    const run={kind,workload:"photo-video-photo-v2",audioSettings,status:"running",plan:p,fit,decodedRequests:0,uniqueSourceFrames:0,maxSourceFrameAgeMs:0,rating:"unrated"};
     report.runs.push(run);$("progress").value=0;
     let opened=null,iterator=null,previousTimestamp=null;
     try{
       status("Öffne Videospur …");opened=await openClip(project.file);active();
+      let audioBuffer=null;
+      if(audioSettings.enabled){
+        status("Bereite Originalton vor …");
+        const {prepareOriginalAudio}=await import("./original-audio.js");
+        const prepared=await prepareOriginalAudio(mb,opened.input,p,audioSettings,()=>cancelled);
+        audioBuffer=prepared.buffer;run.audioPreparation=prepared.diagnostics;active();
+      }
       const sink=sinkFor(opened.track,opened.info,fit);
       iterator=sink.canvasesAtTimestamps(clipTimestamps(p))[Symbol.asyncIterator]();
       const {encodeDeterministic}=await import("../encoding/deterministic.js");
-      const blob=await encodeDeterministic({canvas,kind,run,seconds:p.seconds,cancelled:()=>cancelled,
+      const blob=await encodeDeterministic({canvas,kind,run,seconds:p.seconds,audioBuffer,cancelled:()=>cancelled,
         draw:async index=>{
           const s=sceneAt(index,p);
           if(s.kind==="photo"){drawPhoto(project.photos[s.index].image,s.progress,s.index===1);return;}
@@ -130,7 +142,7 @@ function init(){
         progress:(n,elapsed)=>{$("progress").value=n;if(n%15===0||n===p.frames)status("Frames "+n+"/"+p.frames+" · "+Math.round(elapsed)+" ms");}
       });
       active();
-      run.status=run.trackValidated&&run.decodedRequests===p.clipFrames?"deterministic-output":"validation-warning";
+      run.status=run.trackValidated&&run.decodedRequests===p.clipFrames&&(!audioSettings.enabled||run.audioValidated)?"deterministic-output":"validation-warning";
       previewUrl=URL.createObjectURL(blob);$("video").src=previewUrl;$("video").hidden=false;$("download").href=previewUrl;$("download").download="sghnms-mixed-"+kind+".mp4";$("download").hidden=false;
       status(run.status==="deterministic-output"?"MP4 mit validierter Timeline erstellt – bitte abspielen.":"MP4 erstellt, aber Validierungswarnung.");
     }catch(e){run.status=cancelled?"cancelled":"failed";run.error=String(e.message||e);status(run.error);}
