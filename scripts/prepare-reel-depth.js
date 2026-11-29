@@ -24,9 +24,16 @@ async function pack(spec,where){
   const [algorithm,digest]=info.integrity.split("-");
   if(algorithm!=="sha512"||createHash("sha512").update(await fs.readFile(tarball)).digest("base64")!==digest)throw Error("npm integrity mismatch");
   await exec("tar",["-xzf",tarball,"-C",where],{timeout:30000});
-  return {root:path.join(where,"package"),integrity:info.integrity};
+  return {root:path.join(where,"package"),integrity:info.integrity,files:info.files.map(f=>f.path)};
 }
 async function copy(src,dst){await fs.mkdir(path.dirname(dst),{recursive:true});await fs.copyFile(src,dst);}
+async function copyNotice(pkg,kind,dest){
+  const pattern=kind==="license"?/^(license|licence)(\\.(txt|md))?$/i:/^third[ _-]?party[ _-]?notices?(\\.(txt|md))?$/i;
+  const matches=pkg.files.filter(f=>pattern.test(path.basename(f))).sort((a,b)=>a.split("/").length-b.split("/").length||a.localeCompare(b));
+  if(!matches.length)throw Error("Missing "+kind+" in "+pkg.root+"; available notice files: "+pkg.files.filter(f=>/license|notice|copyright/i.test(f)).join(", ")+"; root entries: "+pkg.files.filter(f=>!f.includes("/")).join(", "));
+  console.log("Using packaged "+kind+": "+matches[0]);
+  await copy(path.join(pkg.root,matches[0]),dest);
+}
 async function download(relative,dest){
   const res=await fetch("https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/"+revision+"/"+relative,{signal:AbortSignal.timeout(60000)});
   if(!res.ok)throw Error("Model asset "+relative+": HTTP "+res.status);
@@ -57,11 +64,11 @@ if(!(await valid())){
       const src=await fs.access(primary).then(()=>primary,()=>path.join(ort.root,"dist",f));
       await copy(src,path.join(dir,"runtime",f));
     }
-    await copy(path.join(tr.root,"LICENSE"),path.join(dir,"licenses","transformers-LICENSE"));
-    await copy(path.join(ort.root,"LICENSE"),path.join(dir,"licenses","onnxruntime-LICENSE"));
-    await copy(path.join(ort.root,"ThirdPartyNotices.txt"),path.join(dir,"licenses","onnxruntime-ThirdPartyNotices.txt"));
-    await copy(path.join(jinja.root,"LICENSE"),path.join(dir,"licenses","jinja-LICENSE"));
-    await copy(path.join(tr.root,"LICENSE"),path.join(dir,"licenses","model-LICENSE"));
+    await copyNotice(tr,"license",path.join(dir,"licenses","transformers-LICENSE"));
+    await copyNotice(ort,"license",path.join(dir,"licenses","onnxruntime-LICENSE"));
+    await copyNotice(ort,"notices",path.join(dir,"licenses","onnxruntime-ThirdPartyNotices.txt"));
+    await copyNotice(jinja,"license",path.join(dir,"licenses","jinja-LICENSE"));
+    await copy(path.join(dir,"licenses","transformers-LICENSE"),path.join(dir,"licenses","model-LICENSE"));
     await Promise.all(["config.json","preprocessor_config.json","README.md","onnx/model_quantized.onnx"].map(f=>download(f,path.join(modelDir,f))));
     const notice="Depth Anything V2 Small (Apache-2.0), ONNX Community conversion at "+revision+"; https://huggingface.co/onnx-community/depth-anything-v2-small/tree/"+revision+"\nTransformers.js 3.8.1 (Apache-2.0): https://github.com/huggingface/transformers.js/tree/3.8.1\nONNX Runtime Web 1.22.0-dev.20250409-89f8206ba4 (MIT and third-party notices): https://github.com/microsoft/onnxruntime\nHugging Face Jinja 0.5.3 (MIT): https://github.com/huggingface/huggingface.js\nUnmodified upstream distributable runtime and model. See licenses/ and model card.\n";
     await fs.writeFile(path.join(dir,"NOTICE.md"),notice);
