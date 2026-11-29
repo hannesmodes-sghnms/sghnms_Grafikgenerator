@@ -2,7 +2,8 @@ import {flagEnabled} from "../encoding/core.js";
 import {encodeDeterministic} from "../encoding/deterministic.js";
 import {DURATIONS,FPS,ZONES,within,containerFlags} from "./reference-core.js";
 import {drawReference,drawOverlay} from "./reference-render.js";
-if(flagEnabled(location.search))init();
+import {loadEdo} from "../shared/edo.js";
+if(flagEnabled(location.search))loadEdo().then(init).catch(e=>{document.getElementById("locked").textContent="Edo nicht verfügbar: "+e.message;});
 function init(){
  const $=id=>document.getElementById(id);
  $("locked").hidden=true;$("lab").hidden=false;
