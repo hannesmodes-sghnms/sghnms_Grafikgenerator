@@ -4,7 +4,7 @@ export function fitRect(sw,sh,dw,dh,mode="cover",position=.5,zoom=1){
   if(![sw,sh,dw,dh,zoom].every(n=>Number.isFinite(n)&&n>0))throw Error("Invalid dimensions");
   const scale=(mode==="contain"?Math.min(dw/sw,dh/sh):Math.max(dw/sw,dh/sh))*zoom;
   const w=sw*scale,h=sh*scale,p=Math.min(1,Math.max(0,position));
-  return {x:w>dw?(dw-w)*p:(dw-w)/2,y:(dh-h)/2,w,h};
+  return {x:w>dw?(p===0?0:(dw-w)*p):(dw-w)/2,y:(dh-h)/2,w,h};
 }
 export function photoScene(frame){
   if(!Number.isInteger(frame)||frame<0||frame>=450)throw Error("Invalid frame");
