@@ -30,7 +30,8 @@ function init(){
     if(busy)return;const f=$("photo").files[0];if(!f){status("Bitte Foto auswählen.");return;}clear();busy=true;controls();status("Analysiere Bild lokal …");const started=performance.now(),u=URL.createObjectURL(f);
     try{
       const img=new Image();img.src=u;await img.decode();
-      const dims=reducedDimensions(img.naturalWidth,img.naturalHeight);image=document.createElement("canvas");image.width=dims.width;image.height=dims.height;image.getContext("2d",{alpha:false}).drawImage(img,0,0,dims.width,dims.height);img.removeAttribute("src");
+      const original={width:img.naturalWidth,height:img.naturalHeight};
+      const dims=reducedDimensions(original.width,original.height);image=document.createElement("canvas");image.width=dims.width;image.height=dims.height;image.getContext("2d",{alpha:false}).drawImage(img,0,0,dims.width,dims.height);img.removeAttribute("src");
       const r=cropGeometry(image.width,image.height),axis=r.axis,fraction=axis==="x"?r.width/image.width:r.height/image.height;
       let detector="unavailable";
       if(typeof globalThis.FaceDetector==="function"){
@@ -45,7 +46,7 @@ function init(){
       const profile=activityProfile(ctx.getImageData(0,0,c.width,c.height).data,c.width,c.height,axis);
       const regions=faces.map(b=>axis==="x"?{start:Math.max(0,b.x/image.width),end:Math.min(1,(b.x+b.width)/image.width)}:{start:Math.max(0,b.y/image.height),end:Math.min(1,(b.y+b.height)/image.height)});
       plan=cropPlan(profile,fraction,regions);
-      report={test:"smart-crop-v1",userAgent:navigator.userAgent,original:{width:img.naturalWidth||dims.width,height:img.naturalHeight||dims.height},texture:dims,analysis:{width:c.width,height:c.height,detector,faceCount:faces.length,axis,...plan,ms:Math.round(performance.now()-started)}};
+      report={test:"smart-crop-v1",userAgent:navigator.userAgent,original,texture:dims,analysis:{width:c.width,height:c.height,detector,faceCount:faces.length,axis,...plan,ms:Math.round(performance.now()-started)}};
       $("mode").value=plan.recommendation==="contain-or-pan"?"contain":"smart";$("position").value=String(Math.round(plan.position*1000));$("phase").value="0";$("rating").value="unrated";
       $("recommendation").textContent=plan.recommendation==="contain-or-pan"?"Mehrere Gesichtsregionen passen nicht gleichzeitig ins Hochformat. Ganzes Bild oder Gruppen-Schwenk empfohlen.":"Automatischer Zuschnitt ist ein Vorschlag. Motiv und Bildränder visuell prüfen.";
       $("results").hidden=false;draw();status("Analyse abgeschlossen.");
