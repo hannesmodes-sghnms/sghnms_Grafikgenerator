@@ -53,6 +53,10 @@ jobs:
           node --check public/reel-poc/data/data.js
           node --check public/reel-poc/data/data-core.js
           node --check public/reel-poc/data/data-render.js
+          node --check public/reel-poc/data/standings-core.js
+          node --check public/reel-poc/data/standings-render.js
+          node --check public/reel-poc/data/standings.js
+          node --check public/reel-poc/offline/backup.js
           node --check public/reel-poc/offline/offline.js
           node --check public/reel-poc/offline/sw.js
           node --check public/reel-poc/offline/store.js
@@ -62,7 +66,7 @@ jobs:
           node --check public/reel-poc/instagram/reference-render.js
           node --check public/reel-poc/offline/reference.js
           node --check public/reel-poc/offline/reference-core.js
-          node --test tests/reel-reference-poc.test.js tests/reel-instagram-poc.test.js tests/reel-offline-poc.test.js tests/reel-data-poc.test.js tests/reel-person-poc.test.js tests/reel-crop-poc.test.js tests/reel-encoding-poc.test.js tests/reel-depth-poc.test.js tests/reel-mixed-poc.test.js tests/reel-compat-poc.test.js tests/reel-audio-poc.test.js
+          node --test tests/reel-standings-poc.test.js tests/reel-reference-poc.test.js tests/reel-instagram-poc.test.js tests/reel-offline-poc.test.js tests/reel-data-poc.test.js tests/reel-person-poc.test.js tests/reel-crop-poc.test.js tests/reel-encoding-poc.test.js tests/reel-depth-poc.test.js tests/reel-mixed-poc.test.js tests/reel-compat-poc.test.js tests/reel-audio-poc.test.js
       - name: Prepare static assets
         run: npm run prepare:static
       - name: Build Pages artifact without updating data
@@ -141,7 +145,7 @@ jobs:
           export PLAYWRIGHT_PATH="$RUNNER_TEMP/graphics-probe/node_modules/playwright"
           node scripts/probe-graphics-regression.cjs
       - name: Phase 0 entry isolation and full graphics regression
-        if: github.head_ref == 'spike/reel-phase0-device-qa'
+        if: github.head_ref == 'spike/reel-phase0-device-qa' || github.head_ref == 'spike/reel-phase0-integrated-ci'
         timeout-minutes: 10
         run: |
           git fetch --no-tags --depth=1 origin f9a1fced9fab232a1500d25263232a4fb73cdc4e

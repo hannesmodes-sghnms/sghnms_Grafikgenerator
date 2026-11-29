@@ -1,12 +1,13 @@
 name: Reel mixed media AV sync (evaluation only)
 on:
+  workflow_dispatch:
   pull_request:
     branches: [main]
 permissions:
   contents: read
 jobs:
   av-sync:
-    if: github.head_ref == 'spike/reel-av-sync' || github.head_ref == 'spike/reel-phase0-device-qa'
+    if: github.head_ref == 'spike/reel-av-sync' || github.head_ref == 'spike/reel-phase0-device-qa' || github.head_ref == 'spike/reel-phase0-integrated-ci' || github.event_name == 'workflow_dispatch'
     runs-on: macos-15-intel
     timeout-minutes: 15
     steps:
