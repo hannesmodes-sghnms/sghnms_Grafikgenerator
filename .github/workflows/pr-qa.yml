@@ -67,3 +67,18 @@ jobs:
           test -s dist/vendor/html2canvas/html2canvas.min.js
           git diff --exit-code HEAD -- public/data
           test -z "$(git status --porcelain --untracked-files=all -- public/data)"
+  heic-spike:
+    name: One-off HEIC decoder / macOS
+    if: github.head_ref == 'spike/reel-heic-decoder'
+    runs-on: macos-15-intel
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Evaluate pinned decoder in temporary browser test only
+        run: |
+          npm install --prefix "$RUNNER_TEMP/heic-spike" --ignore-scripts --no-audit --no-fund libheif-js@1.23.5 playwright@1.56.1
+          export HEIC_TEST_ROOT="$RUNNER_TEMP/heic-spike"
+          node scripts/probe-reel-heic.cjs
