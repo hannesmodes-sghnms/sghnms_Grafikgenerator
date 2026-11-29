@@ -72,7 +72,12 @@ jobs:
         timeout-minutes: 8
         run: |
           command -v google-chrome
-          command -v ffmpeg
-          npm install --prefix "$RUNNER_TEMP/reel-browser" --no-audit --no-fund --ignore-scripts playwright@1.56.1
+          npm install --prefix "$RUNNER_TEMP/reel-browser" --no-audit --no-fund --ignore-scripts playwright@1.56.1 @ffmpeg-installer/ffmpeg@1.1.0 @ffprobe-installer/ffprobe@2.1.2
+          mkdir -p "$RUNNER_TEMP/reel-browser/bin"
+          ln -sf "$(node -p "require('$RUNNER_TEMP/reel-browser/node_modules/@ffmpeg-installer/ffmpeg').path")" "$RUNNER_TEMP/reel-browser/bin/ffmpeg"
+          ln -sf "$(node -p "require('$RUNNER_TEMP/reel-browser/node_modules/@ffprobe-installer/ffprobe').path")" "$RUNNER_TEMP/reel-browser/bin/ffprobe"
+          export PATH="$RUNNER_TEMP/reel-browser/bin:$PATH"
+          ffmpeg -version | head -n 1
+          ffprobe -version | head -n 1
           export PLAYWRIGHT_PATH="$RUNNER_TEMP/reel-browser/node_modules/playwright"
           node scripts/probe-reel-live-audio.cjs
