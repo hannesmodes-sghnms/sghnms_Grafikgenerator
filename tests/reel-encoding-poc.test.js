@@ -42,3 +42,6 @@ test("five 90-frame scenes and bounded image size",()=>{
   assert.deepEqual(reducedDimensions(6000,4000),{width:2400,height:1600});
   assert.deepEqual(reducedDimensions(800,600),{width:800,height:600});
 });
+
+import {exportTiming} from "../public/reel-poc/encoding/deterministic-core.js";
+test("duration controls exact deterministic frame counts",()=>{for(const seconds of [2,3,5,8,15,90]){const {frames}=exportTiming(seconds,30);assert.equal(frames,seconds*30);assert.equal(expectedFramesMatch(Array.from({length:frames},(_,i)=>i/30),30,frames),true);assert.equal(assessTrack({codec:"hevc",width:1080,height:1920,duration:seconds,packetCount:frames,averagePacketRate:30,timestampsMatch:true},"hevc",{width:1080,height:1920,fps:30,seconds}),true);}assert.equal(exportTiming().frames,450);for(const seconds of [0,91,NaN,1.01])assert.throws(()=>exportTiming(seconds,30));});

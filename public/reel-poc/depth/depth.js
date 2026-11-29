@@ -1,5 +1,6 @@
-import {flagEnabled,FRAMES,SECONDS} from "../encoding/core.js";
+import {flagEnabled,FPS} from "../encoding/core.js";
 import {textureDimensions} from "./motion-core.js";
+import {exportTiming} from "../encoding/deterministic-core.js";
 import {inputDimensions} from "./depth-core.js";
 if(flagEnabled(location.search))init();
 function init(){
@@ -37,7 +38,7 @@ function init(){
     if(busy||!source)return;
     resetResult();busy=true;
     const start=performance.now(),device=$("device").value,token=++generation;
-    report={test:"depth-estimation-v1",model:"Depth Anything V2 Small q8",runtime:"ONNX Runtime Web 1.22.0 (direct)",userAgent:navigator.userAgent,device,source:{...source},status:"running",rating:"unrated"};
+    report={test:"depth-estimation-v2",model:"Depth Anything V2 Small q8",runtime:"ONNX Runtime Web 1.22.0 (direct)",userAgent:navigator.userAgent,device,source:{...source},status:"running",rating:"unrated"};
     controls();status("Starte lokalen Worker …");
     try{
       if(!worker)worker=new Worker(new URL("./depth-worker.js",import.meta.url),{type:"module"});
@@ -67,12 +68,12 @@ function init(){
   function releaseTexture(){if(photoTexture){photoTexture.width=1;photoTexture.height=1;photoTexture=null;}}
   function stopPreview(){if(raf)cancelAnimationFrame(raf);raf=0;$("motion-play").textContent="Vorschau abspielen";}
   function clearMotionVideo(){const v=$("motion-video");v.pause();v.removeAttribute("src");v.load();v.hidden=true;$("motion-download").hidden=true;if(motionUrl)URL.revokeObjectURL(motionUrl);motionUrl=null;}
-  function resetMotion(){stopPreview();if(motion){motion.dispose();motion=null;}clearMotionVideo();$("motion").hidden=true;$("motion-controls").hidden=true;$("motion-phase").value="0";$("motion-progress").value=0;$("motion-rating").value="unrated";}
+  function resetMotion(){stopPreview();if(motion){motion.dispose();motion=null;}clearMotionVideo();$("motion").hidden=true;$("motion-controls").hidden=true;$("motion-phase").value="0";$("motion-progress").value=0;$("motion-rating").value="unrated";$("preview-rating").value="unrated";}
   function motionControls(){
     $("motion-init").disabled=busy||!photoTexture||report?.status!=="success"||!!motion;
-    for(const id of ["motion-mode","motion-strength","motion-depth","motion-phase","motion-play","motion-hevc","motion-avc","motion-rating"])$(id).disabled=busy||!motion;
+    for(const id of ["motion-mode","motion-strength","motion-duration","preview-rating","motion-depth","motion-phase","motion-play","motion-hevc","motion-avc","motion-rating"])$(id).disabled=busy||!motion;
   }
-  const settings=()=>({mode:$("motion-mode").value,strength:Number($("motion-strength").value),depthEnabled:$("motion-depth").checked});
+  const settings=()=>({mode:$("motion-mode").value,strength:Number($("motion-strength").value),depthEnabled:$("motion-depth").checked,seconds:Number($("motion-duration").value)});
   function renderPhase(phase){if(!motion)return;const s=settings();motion.draw(phase,s.mode,s.strength,s.depthEnabled);}
   function updateMotion(){try{renderPhase(Number($("motion-phase").value)/1000);}catch(e){stopPreview();motionStatus(e.message);}}
   $("motion-init").onclick=async()=>{
@@ -86,16 +87,18 @@ function init(){
     }catch(e){if(token===generation){motionStatus(e.message);status("Bewegung konnte nicht vorbereitet werden: "+e.message);}}
     finally{if(token===generation){busy=false;controls();}}
   };
-  $("motion-strength").oninput=()=>{$("strength-value").value=$("motion-strength").value;updateMotion();};
+  function settingsChanged(){ $("preview-rating").value="unrated";updateMotion(); }
+  $("motion-strength").oninput=()=>{$("strength-value").value=$("motion-strength").value;settingsChanged();};
+  $("motion-duration").onchange=()=>{stopPreview();const {seconds,frames}=exportTiming(settings().seconds,FPS);$("motion-progress").max=frames;$("motion-progress").value=0;for(const [id,codec] of [["motion-hevc","H.265"],["motion-avc","H.264"]])$(id).textContent=seconds+" s "+codec+" exportieren";settingsChanged();};
   $("motion-phase").oninput=()=>{stopPreview();updateMotion();};
-  $("motion-mode").onchange=updateMotion;$("motion-depth").onchange=updateMotion;
+  $("motion-mode").onchange=settingsChanged;$("motion-depth").onchange=settingsChanged;
   $("motion-play").onclick=()=>{
     if(busy||!motion)return;
     if(raf){stopPreview();return;}
-    const start=performance.now();
+    const start=performance.now(),seconds=settings().seconds;
     const tick=now=>{
       try{
-        const phase=((now-start)/(SECONDS*1000))%1;
+        const phase=((now-start)/(seconds*1000))%1;
         $("motion-phase").value=String(Math.round(phase*1000));renderPhase(phase);
         raf=requestAnimationFrame(tick);
       }catch(e){stopPreview();motionStatus(e.message);}
@@ -105,13 +108,13 @@ function init(){
   async function exportMotion(kind){
     if(busy||!motion)return;
     stopPreview();clearMotionVideo();busy=true;exporting=true;cancelExport=false;controls();
-    const s=settings(),started=performance.now();
-    const run={kind,workload:"single-photo-depth-motion-v1",settings:s,texture:{width:photoTexture.width,height:photoTexture.height},status:"running",rating:"unrated"};
-    (report.motionRuns??=[]).push(run);$("motion-rating").value="unrated";$("motion-progress").value=0;
+    const s=settings(),started=performance.now(),{frames}=exportTiming(s.seconds,FPS);
+    const run={kind,workload:"single-photo-depth-motion-v2",settings:s,texture:{width:photoTexture.width,height:photoTexture.height},status:"running",rating:"unrated"};
+    (report.motionRuns??=[]).push(run);$("motion-rating").value="unrated";$("motion-progress").max=frames;$("motion-progress").value=0;
     try{
       const {encodeDeterministic}=await import("../encoding/deterministic.js");
       const canvas=$("motion-canvas");
-      const blob=await encodeDeterministic({canvas,kind,run,cancelled:()=>cancelExport,draw:i=>motion.draw(i/(FRAMES-1),s.mode,s.strength,s.depthEnabled),progress:(n,elapsed)=>{$("motion-progress").value=n;if(n%15===0||n===FRAMES)motionStatus("Frames "+n+"/"+FRAMES+" · "+Math.round(elapsed)+" ms");}});
+      const blob=await encodeDeterministic({canvas,kind,run,seconds:s.seconds,cancelled:()=>cancelExport,draw:i=>motion.draw(i/(frames-1),s.mode,s.strength,s.depthEnabled),progress:(n,elapsed)=>{$("motion-progress").value=n;if(n%15===0||n===frames)motionStatus("Frames "+n+"/"+frames+" · "+Math.round(elapsed)+" ms");}});
       if(cancelExport)throw new DOMException("Abgebrochen","AbortError");
       run.status=run.trackValidated?"deterministic-output":"validation-warning";
       motionUrl=URL.createObjectURL(blob);$("motion-video").src=motionUrl;$("motion-video").hidden=false;
@@ -121,6 +124,7 @@ function init(){
     finally{run.wallMs=Math.round(performance.now()-started);exporting=false;busy=false;controls();updateMotion();}
   }
   $("motion-hevc").onclick=()=>exportMotion("hevc");$("motion-avc").onclick=()=>exportMotion("avc");
+  $("preview-rating").onchange=()=>{if(report&&$("preview-rating").value!=="unrated"){(report.previewRatings??=[]).push({...settings(),rating:$("preview-rating").value});show();}};
   $("motion-rating").onchange=()=>{const last=report?.motionRuns?.at(-1);if(last){last.rating=$("motion-rating").value;show();}};
   $("report").onclick=()=>{if(!report)return;const u=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:"application/json"})),a=document.createElement("a");a.href=u;a.download="sghnms-depth-report.json";a.click();setTimeout(()=>URL.revokeObjectURL(u),30000);};
   controls();
