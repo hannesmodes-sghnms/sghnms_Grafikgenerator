@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   application:
-    if: github.head_ref == 'feat/reel-foundation-app'
+    if: startsWith(github.head_ref, 'feat/reel-foundation-')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -22,7 +22,8 @@ jobs:
           git diff --exit-code HEAD -- public/data
       - run: |
           npm install --prefix "$RUNNER_TEMP/foundation-app" --ignore-scripts --no-audit --no-fund playwright@1.56.1
-          if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg; fi
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg; fi
       - run: |
           export PLAYWRIGHT_PATH="$RUNNER_TEMP/foundation-app/node_modules/playwright"
+          export FOUNDATION_RENDER=1
           node scripts/probe-reel-foundation-app.cjs
