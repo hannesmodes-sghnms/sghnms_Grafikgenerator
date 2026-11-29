@@ -54,6 +54,11 @@ async function main(){
   await page.locator("#save").click();await page.waitForFunction(()=>document.getElementById("status").textContent==="Projekt lokal gespeichert."&&!document.getElementById("save").disabled);
   const id=await page.locator("#projects").inputValue();assert.ok(id);
   await c.setOffline(true);await page.close();
+  // DevTools offline mode can leave SW update/background requests on a separate target.
+  // Shut down the actual origin, including existing connections, before reopening.
+  await new Promise(resolve=>{server.close(resolve);server.closeAllConnections();});
+  await assert.rejects(fetch(origin+"/reel-poc/offline/index.html",{signal:AbortSignal.timeout(3000)}));
+  console.log("ORIGIN_UNREACHABLE",true);
   const before=hits.length;page=await c.newPage();track(page);
   await page.goto(url,{waitUntil:"domcontentloaded"});await page.locator("#projects option").nth(1).waitFor({state:"attached"});
   assert.equal(await page.evaluate(()=>navigator.onLine),false);
@@ -76,9 +81,9 @@ async function main(){
   console.log("SAVED",JSON.stringify(saved));assert.deepEqual(saved.score,[30,22]);
   await page.locator("#projects").selectOption(id);page.once("dialog",d=>d.accept());await page.locator("#delete").click();await page.waitForFunction(()=>document.getElementById("status").textContent==="Projekt gelöscht.");
   assert.equal(await page.locator("#projects option").count(),1);
-  console.log("OFFLINE_SERVER_HITS",hits.length-before);assert.equal(hits.length,before);
+  console.log("OFFLINE_SERVER_HITS",JSON.stringify(hits.slice(before)));assert.equal(hits.length,before);
   console.log("JS_ERRORS",JSON.stringify(errors));assert.equal(errors.length,0);
   console.log("FINAL_RESULT passed");
- }finally{await browser.close();server.close();}
+ }finally{await browser.close();if(server.listening)server.close();}
 }
-main().catch(e=>{console.error("PROBE_FAILED",e);process.exitCode=1;});
+main().catch(e=>{console.error("PROBE_FAILED",e);process.exitCode=1;if(server.listening)server.close();});
