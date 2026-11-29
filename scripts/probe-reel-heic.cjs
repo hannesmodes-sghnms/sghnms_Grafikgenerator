@@ -8,7 +8,8 @@ const pkg=JSON.parse(fs.readFileSync(path.join(lib,"package.json"),"utf8"));
 const lock=JSON.parse(fs.readFileSync(path.join(root,"package-lock.json"),"utf8"));
 if(pkg.version!=="1.23.5")throw Error("Unexpected decoder version");
 console.log("PACKAGE",JSON.stringify({version:pkg.version,license:pkg.license,integrity:lock.packages["node_modules/libheif-js"].integrity,bundleBytes:fs.statSync(bundle).size,bundleSha256:createHash("sha256").update(fs.readFileSync(bundle)).digest("hex"),licenseFiles:fs.readdirSync(lib).filter(s=>/license|copying/i.test(s)),wasmFiles:fs.readdirSync(path.dirname(bundle)).filter(s=>/license|copying/i.test(s))}));
-const worker=`import libheif from "/decoder.mjs";
+const worker=`import createLibheif from "/decoder.mjs";
+const libheif=await createLibheif();
 self.onmessage=async e=>{
  const started=performance.now();let images=[],decoder=null;
  try{
