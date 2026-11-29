@@ -22,4 +22,11 @@ await fs.copyFile(source, target);
 console.log(`html2canvas kopiert nach ${target}`);
 
 // Isolated PoC vendor, not loaded by the normal graphics application.
-await import("./prepare-reel-vendor.js");
+try {
+  await import("./prepare-reel-vendor.js");
+} catch (error) {
+  // A PoC-only dependency must never block the regular graphics deployment.
+  await fs.rm(path.join(ROOT, "public", "vendor", "mediabunny"), { recursive: true, force: true });
+  console.warn("Reel PoC vendor unavailable; graphics build continues:", error.message);
+  // PR QA separately requires the verified bundle and license in dist.
+}
