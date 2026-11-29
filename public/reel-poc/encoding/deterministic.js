@@ -27,7 +27,9 @@ export async function encodeDeterministic({canvas,draw,kind,cancelled,progress,r
     await output.start();
     for(let i=0;i<frames;i++){
       ensureActive();
-      draw(i);
+      const drawn=draw(i);
+      if(drawn&&typeof drawn.then==="function")await drawn;
+      ensureActive();
       await source.add(i/FPS,1/FPS,{keyFrame:i%(FPS*2)===0});
       run.framesSubmitted=i+1;
       progress(i+1,performance.now()-start);
