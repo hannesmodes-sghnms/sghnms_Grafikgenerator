@@ -1,10 +1,12 @@
-import {WIDTH,HEIGHT,FPS,SECONDS,FRAMES,CODECS,inspectMp4} from "./core.js";
-import {expectedFramesMatch,assessTrack} from "./deterministic-core.js";
+import {WIDTH,HEIGHT,FPS,SECONDS,CODECS,inspectMp4} from "./core.js";
+import {expectedFramesMatch,assessTrack,exportTiming} from "./deterministic-core.js";
 
 const VERSION="1.66.5";
 const yieldUi=()=>new Promise(resolve=>setTimeout(resolve,0));
 
-export async function encodeDeterministic({canvas,draw,kind,cancelled,progress,run}){
+export async function encodeDeterministic({canvas,draw,kind,cancelled,progress,run,seconds=SECONDS}){
+  const {frames}=exportTiming(seconds,FPS);
+  run.secondsTarget=seconds;run.framesTarget=frames;
   const mb=await import("../../vendor/mediabunny/1.66.5/mediabunny.min.mjs");
   const {Output,Mp4OutputFormat,BufferTarget,CanvasSource,Quality,canEncodeVideo,Input,BlobSource,ALL_FORMATS,EncodedPacketSink}=mb;
   run.library="Mediabunny "+VERSION;
@@ -23,7 +25,7 @@ export async function encodeDeterministic({canvas,draw,kind,cancelled,progress,r
   const start=performance.now();
   try{
     await output.start();
-    for(let i=0;i<FRAMES;i++){
+    for(let i=0;i<frames;i++){
       ensureActive();
       draw(i);
       await source.add(i/FPS,1/FPS,{keyFrame:i%(FPS*2)===0});
@@ -66,10 +68,10 @@ export async function encodeDeterministic({canvas,draw,kind,cancelled,progress,r
       packetCount:stats.packetCount,
       averagePacketRate:stats.averagePacketRate,
       averageBitrate:stats.averageBitrate,
-      timestampsMatch:expectedFramesMatch(timestamps,FPS,FRAMES),
+      timestampsMatch:expectedFramesMatch(timestamps,FPS,frames),
       canDecode:await track.canDecode()
     };
-    run.trackValidated=assessTrack(run.track,kind,{width:WIDTH,height:HEIGHT,fps:FPS,seconds:SECONDS});
+    run.trackValidated=assessTrack(run.track,kind,{width:WIDTH,height:HEIGHT,fps:FPS,seconds});
     run.validationMs=Math.round(performance.now()-validationStart);
     ensureActive();
     return blob;

@@ -10,3 +10,8 @@ export function assessTrack({codec,width,height,duration,packetCount,averagePack
     && Number.isFinite(averagePacketRate)&&Math.abs(averagePacketRate-fps)<=0.01
     && timestampsMatch===true;
 }
+
+export function exportTiming(seconds=15,fps=30){
+  if(!Number.isFinite(seconds)||seconds<1||seconds>90||!Number.isInteger(fps)||fps<=0||!Number.isInteger(seconds*fps))throw Error("Invalid export duration");
+  return {seconds,fps,frames:seconds*fps};
+}
