@@ -34,6 +34,21 @@ async function copyNotice(pkg,kind,dest){
   console.log("Using packaged "+kind+": "+matches[0]);
   await copy(path.join(pkg.root,matches[0]),dest);
 }
+async function ortNotice(pkg,filename,dest){
+  const wanted=filename.toLowerCase();
+  const match=pkg.files.find(f=>path.basename(f).toLowerCase()===wanted);
+  if(match){await copy(path.join(pkg.root,match),dest);return;}
+  const commitText=await fs.readFile(path.join(pkg.root,"__commit.txt"),"utf8");
+  const commit=commitText.match(/\\b[0-9a-f]{40}\\b/i)?.[0]??commitText.match(/\\b89f8206ba4[0-9a-f]*\\b/i)?.[0];
+  if(!commit||!commit.toLowerCase().startsWith("89f8206ba4"))throw Error("Cannot verify ORT source commit: "+commitText.slice(0,200));
+  const url="https://raw.githubusercontent.com/microsoft/onnxruntime/"+commit+"/"+filename;
+  const response=await fetch(url,{signal:AbortSignal.timeout(30000)});
+  if(!response.ok)throw Error("ORT "+filename+" at "+commit+": HTTP "+response.status);
+  const bytes=Buffer.from(await response.arrayBuffer());
+  if(!bytes.length)throw Error("Empty ORT notice "+filename);
+  await fs.mkdir(path.dirname(dest),{recursive:true});await fs.writeFile(dest,bytes);
+  console.log("Using ORT "+filename+" at "+commit);
+}
 async function download(relative,dest){
   const res=await fetch("https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/"+revision+"/"+relative,{signal:AbortSignal.timeout(60000)});
   if(!res.ok)throw Error("Model asset "+relative+": HTTP "+res.status);
@@ -65,8 +80,8 @@ if(!(await valid())){
       await copy(src,path.join(dir,"runtime",f));
     }
     await copyNotice(tr,"license",path.join(dir,"licenses","transformers-LICENSE"));
-    await copyNotice(ort,"license",path.join(dir,"licenses","onnxruntime-LICENSE"));
-    await copyNotice(ort,"notices",path.join(dir,"licenses","onnxruntime-ThirdPartyNotices.txt"));
+    await ortNotice(ort,"LICENSE",path.join(dir,"licenses","onnxruntime-LICENSE"));
+    await ortNotice(ort,"ThirdPartyNotices.txt",path.join(dir,"licenses","onnxruntime-ThirdPartyNotices.txt"));
     await copyNotice(jinja,"license",path.join(dir,"licenses","jinja-LICENSE"));
     await copy(path.join(dir,"licenses","transformers-LICENSE"),path.join(dir,"licenses","model-LICENSE"));
     await Promise.all(["config.json","preprocessor_config.json","README.md","onnx/model_quantized.onnx"].map(f=>download(f,path.join(modelDir,f))));
