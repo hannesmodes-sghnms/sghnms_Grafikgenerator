@@ -1,6 +1,6 @@
 # Phase 0 — CI evidence and manual acceptance run sheet
 
-Status: 2026-11-29. POC/PLAN-04/05, not a release. Base `f9a1fced9fab232a1500d25263232a4fb73cdc4e`. Tests from separate PRs; no merge or integrated code release. Review [specification](PRODUCT_SPECIFICATION.md), [register](PHASE0_ACCEPTANCE.md), [ADR](ADR_PHASE0.md) and [licenses](LICENSE_INVENTORY.md).
+Status: 2026-11-29. POC/PLAN-04/05, not a release. Base `f9a1fced9fab232a1500d25263232a4fb73cdc4e`. Historical separate CI evidence; #58/#59 merged for opt-in Pages QA, no Phase 1. Review [specification](PRODUCT_SPECIFICATION.md), [register](PHASE0_ACCEPTANCE.md), [ADR](ADR_PHASE0.md) and [licenses](LICENSE_INVENTORY.md).
 
 ## Verified automated evidence
 | PR | Tested head | Successful CI | Scope / key measurements |
@@ -22,16 +22,16 @@ RSS is process-tree sampling, may double-count shared pages and excludes reliabl
 ## Manual matrix — all open unless existing evidence explicitly applies
 | Device/browser | Native import incl orientation | HEVC / AVC actual output | AAC / sync | Crop / depth / motion | Offline install/export | 15s real reference |
 | --- | --- | --- | --- | --- | --- | --- |
-| macOS Chrome (prior partial tests) | open | partial | open | portrait partial | open | open |
+| macOS Chrome 157 | JPEG/PNG + AVC partial | HEVC 15/30s passed; AVC integrated open | open | both models passed; visual partial | open | 2.654s HEVC, tested workload passed |
 | macOS Safari | open | open | open | open | open | open |
 | Windows Chrome | open | VM partial | open | open | open | open |
 | Windows Edge | open | VM partial | open | open | open | open |
 | Desktop Firefox | open | VM unsupported | open | open | open | open |
-| iPhone Safari | open | open | open | open | open | open |
-| iPad Safari | open | open | open | open | open | open |
-| Android Chrome | open | open | open | open | open | open |
+| iPhone Safari | blocked: no device | blocked | blocked | blocked | blocked | blocked |
+| iPad Safari | blocked: no device confirmed | blocked | blocked | blocked | blocked | blocked |
+| Android Chrome 158 | JPEG/PNG + AVC partial | HEVC/AVC 30s browser validation passed, first source failure unresolved | open | both models passed; visual open | open | 30s only (10.321/9.427s) |
 
-### Run order for first manual session (Mac and iPhone)
+### Remaining manual sessions (Mac/Android; iOS deferred)
 1. Select original local JPEG/PNG, iPhone HEIC (including orientation, HDR and if available 48MP), ordinary AVC MP4, native iPhone MOV/HEVC with rotation and HDR, 25/30/60fps clips. Use compat lab, inspect actual decoded previews and color/orientation. Record unsupported explicitly, do not rename or silently convert.
 2. Encoding lab: native support probe and actual deterministic 15s HEVC export, separately explicit AVC; verify duration 15s, 450 frames, 1080x1920, actual codec and playback. Five-photo baseline is not integrated benchmark. Capture diagnostic JSON locally.
 3. Mixed lab on the combined branch (includes #52): photo/video/photo, original sound off by default; enable, trim known clip, verify audio, no audible drift and no audio in photo scenes. Use controlled synthetic/rights-cleared clip for Instagram. Record edit list warning separately from actual playback.
@@ -70,3 +70,6 @@ Result: passed / failed / blocked / not tested
 Evidence: local sanitized diagnostic or note, no private media
 Decision / follow-up:
 ```
+
+
+iPhone currently unavailable to owner; iPad availability unconfirmed. Keep physical iOS gates blocked, not failed or passed. Continue Instagram, native audio/import and offline tests on accessible Mac/Android. No implicit requirement waiver. For Instagram start with 15s synthetic silent and AAC sync variants; use controlled audience only; no SG footage required.

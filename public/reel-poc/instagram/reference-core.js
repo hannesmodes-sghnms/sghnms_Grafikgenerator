@@ -35,3 +35,12 @@ export function containerFlags(buffer){
  walk(0,v.byteLength,0);
  return {moovBeforeMdat:moov>=0&&mdat>=0&&moov<mdat,editList};
 }
+
+export const SYNC_START=6,SYNC_END=7,SYNC_RATE=48000;
+export function syncActive(i){return i>=SYNC_START*FPS&&i<SYNC_END*FPS;}
+export function syncSamples(seconds){
+ if(!DURATIONS.includes(seconds))throw Error("Invalid reference duration");
+ const data=new Float32Array(seconds*SYNC_RATE),start=SYNC_START*SYNC_RATE,end=SYNC_END*SYNC_RATE,ramp=240;
+ for(let i=start;i<end;i++){const n=i-start,gain=Math.min(1,n/ramp,(end-1-i)/ramp);data[i]=.35*gain*Math.sin(2*Math.PI*440*n/SYNC_RATE);}
+ return data;
+}
