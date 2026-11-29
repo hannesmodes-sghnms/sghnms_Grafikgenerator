@@ -56,14 +56,25 @@ async function ortNotice(pkg,filename,dest,temp){
       return;
     }catch(error){errors.push(error.message);}
   }
-  // Exact same source revision, no unrelated version or substitute notice.
-  const archive=path.join(temp,"ort-source-"+filename+".tar.gz");
-  try{
-    await retrieve("https://codeload.github.com/microsoft/onnxruntime/tar.gz/"+ortCommit,archive);
-    const {stdout}=await exec("tar",["-xOzf",archive,"onnxruntime-"+ortCommit+"/"+filename],{timeout:60000,maxBuffer:4*1024*1024});
-    if(filename==="LICENSE"?!(stdout.includes("MIT License")&&stdout.includes("Microsoft Corporation")):!(stdout.includes("THIRD PARTY SOFTWARE NOTICES AND INFORMATION")&&stdout.length>10000))throw Error("Unexpected source notice contents");
-    await fs.mkdir(path.dirname(dest),{recursive:true});await fs.writeFile(dest,stdout);
-  }catch(error){throw Error("Unable to obtain ORT "+filename+" from exact release: "+[...errors,error.message].join(" | "));}
+  // Try the same release's official source archive and packaged notices.
+  // Never publish the runtime without the actual notices.
+  const archives=[
+    ["https://github.com/microsoft/onnxruntime/archive/refs/tags/v"+ortVersion+".tar.gz","onnxruntime-"+ortVersion+"/"+filename],
+    ["https://github.com/microsoft/onnxruntime/releases/download/v"+ortVersion+"/onnxruntime-linux-x64-"+ortVersion+".tgz","onnxruntime-linux-x64-"+ortVersion+"/"+filename],
+    ["https://codeload.github.com/microsoft/onnxruntime/tar.gz/"+ortCommit,"onnxruntime-"+ortCommit+"/"+filename]
+  ];
+  for(const [url,member] of archives){
+    const archive=path.join(temp,"ort-source-"+filename+".tar.gz");
+    try{
+      await retrieve(url,archive);
+      const {stdout}=await exec("tar",["-xOzf",archive,member],{timeout:60000,maxBuffer:4*1024*1024});
+      if(filename==="LICENSE"?!(stdout.includes("MIT License")&&stdout.includes("Microsoft Corporation")):!(stdout.includes("THIRD PARTY SOFTWARE NOTICES AND INFORMATION")&&stdout.length>10000))throw Error("Unexpected packaged notice contents");
+      await fs.mkdir(path.dirname(dest),{recursive:true});await fs.writeFile(dest,stdout);
+      console.log("ORT release notice archive: "+url);
+      return;
+    }catch(error){errors.push(error.message);}
+  }
+  throw Error("Unable to obtain ORT "+filename+" from exact release: "+errors.join(" | "));
 }
 async function valid(){
   try{
