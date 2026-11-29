@@ -1,0 +1,52 @@
+name: HEIC candidate build (evaluation only)
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  heic:
+    if: github.head_ref == 'spike/reel-heic-1237'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check shell and JS syntax before compilation
+        shell: bash
+        run: |
+          bash -n scripts/build-heic-candidate.sh
+          node --check scripts/probe-heic-candidate.cjs
+          node --check scripts/heic-candidate-worker.mjs
+          node --check scripts/heic-abi.mjs
+          node --check scripts/smoke-heic-wasm.mjs
+      - name: Build exact upstream sources
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/heic-candidate"
+          bash scripts/build-heic-candidate.sh "$RUNNER_TEMP/heic-candidate"
+      - name: Instantiate linked WASM and reject invalid input
+        shell: bash
+        run: node scripts/smoke-heic-wasm.mjs "$RUNNER_TEMP/heic-candidate/decoder"
+      - name: Synthetic native HEIC fixtures and actual WASM browser test
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libheif-examples libheif-plugin-x265
+          npm install --prefix "$RUNNER_TEMP/heic-candidate" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          export HEIC_TEST_ROOT="$RUNNER_TEMP/heic-candidate"
+          node scripts/probe-heic-candidate.cjs
+      - name: Package exact tested binary and source snapshots
+        shell: bash
+        run: |
+          bash -n scripts/package-heic-candidate.sh
+          bash scripts/package-heic-candidate.sh "$RUNNER_TEMP/heic-candidate"
+      - name: Retain verified candidate artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: heic-1.23.7-de265-1.1.3-evaluation
+          path: ${{ runner.temp }}/heic-candidate/verified-package/
+          if-no-files-found: error
+          retention-days: 30
