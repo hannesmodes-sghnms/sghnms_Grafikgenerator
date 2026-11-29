@@ -31,7 +31,15 @@ cmake --build "$WORK/heif-build" --parallel 4
 HEIF="$WORK/heif-build/libheif/libheif.a"
 test -s "$HEIF"
 "$EMSDK/upstream/bin/llvm-nm" --defined-only --format=just-symbols "$HEIF" > "$WORK/symbols.txt"
-EXPORTS="$(grep '^heif_' "$WORK/symbols.txt" | sort -u | sed 's/^/_/' | paste -sd ',' -)"
+EXPORTS="$(grep -E '^heif_[A-Za-z0-9_]+ "$WORK/symbols.txt" | sort -u | sed 's/^/_/' | paste -sd ',' -)"
+test -n "$EXPORTS"
+mkdir -p "$WORK/decoder"
+emcc -Wl,--whole-archive "$HEIF" -Wl,--no-whole-archive "$DE265" -lembind --no-entry --post-js "$WORK/libheif/post.js" -O3 -sMODULARIZE=1 -sEXPORT_ES6=1 -sENVIRONMENT=worker -sDYNAMIC_EXECUTION=0 -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=536870912 -sEXPORTED_FUNCTIONS="$EXPORTS,_free,_malloc,_memcpy" -o "$WORK/decoder/decoder.mjs"
+cp "$WORK/libheif/COPYING" "$WORK/decoder/libheif-COPYING"
+cp "$WORK/libde265/COPYING" "$WORK/decoder/libde265-COPYING"
+sha256sum "$WORK/decoder/"*
+echo 'BUILD_RESULT libheif 1.23.7 / libde265 1.1.3 / Emscripten 4.0.20'
+ "$WORK/symbols.txt" | sort -u | sed 's/^/_/' | paste -sd ',' -)"
 test -n "$EXPORTS"
 mkdir -p "$WORK/decoder"
 emcc -Wl,--whole-archive "$HEIF" -Wl,--no-whole-archive "$DE265" -lembind --no-entry --post-js "$WORK/libheif/post.js" -O3 -sMODULARIZE=1 -sEXPORT_ES6=1 -sENVIRONMENT=worker -sDYNAMIC_EXECUTION=0 -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=536870912 -sEXPORTED_FUNCTIONS="$EXPORTS,_free,_malloc,_memcpy" -o "$WORK/decoder/decoder.mjs"

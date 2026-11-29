@@ -23,7 +23,7 @@ jobs:
         shell: bash
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libheif-examples
+          sudo apt-get install -y --no-install-recommends libheif-examples libheif-plugin-x265
           npm install --prefix "$RUNNER_TEMP/heic-candidate" --ignore-scripts --no-audit --no-fund playwright@1.56.1
           export HEIC_TEST_ROOT="$RUNNER_TEMP/heic-candidate"
           node scripts/probe-heic-candidate.cjs
