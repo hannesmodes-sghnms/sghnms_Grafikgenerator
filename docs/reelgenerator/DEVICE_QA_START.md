@@ -1,8 +1,12 @@
 # Phase 0 — device acceptance quick start
 
-Evaluation only. Branch `spike/reel-phase0-device-qa` combines exact #52 AAC presentation validation and #57 local reference UI, plus #56 evidence docs. #51 HEIC WASM intentionally excluded. No main merge, Pages deployment, new dependency or Phase 1. Separate CI suites rerun on this combined branch. Do not test before the combined checks are green.
+Evaluation only. Branch `spike/reel-phase0-device-qa` combines exact #52 AAC presentation validation and #57 local reference UI, plus #56 evidence docs. #51 HEIC WASM intentionally excluded. Owner authorized opt-in Pages deployment 2026-11-29, conditional on combined CI; no new dependency or Phase 1. Separate CI suites rerun on this combined branch. Do not test before the combined checks are green.
 
-## Mac (local checkout)
+## Existing Pages URL (preferred after successful deployment)
+
+https://hannesmodes-sghnms.github.io/sghnms_Grafikgenerator/?reel=true — graphics remains the initial tab, choose Reel, provision offline package and open reference benchmark. No flag: unchanged graphics; no Reel requests before deliberate lab navigation. This is a public opt-in, not authentication. HEIC WASM excluded. No full editor or manual gate approval.
+
+## Mac (optional local checkout)
 
 ```sh
 git clone --branch spike/reel-phase0-device-qa --single-branch https://github.com/hannesmodes-sghnms/sghnms_Grafikgenerator.git
