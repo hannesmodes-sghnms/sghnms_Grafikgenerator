@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {prepareOffline} from "./prepare-reel-offline.js";
+import {prepareReelApplicationOffline} from "./prepare-reel-application-offline.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -91,6 +92,7 @@ async function main() {
   }
 
   try { await prepareOffline(DIST_DIR); } catch(error) { await fs.rm(path.join(DIST_DIR,"reel-poc","offline"),{recursive:true,force:true}); console.warn("Reel offline PoC unavailable; graphics build continues:",error.message); }
+  try { await prepareReelApplicationOffline(DIST_DIR); } catch(error) { await fs.rm(path.join(DIST_DIR,"reels","pack.json"),{force:true}); console.warn("Reel application offline pack unavailable; graphics build continues:",error.message); }
   console.log(`Pages-Artefakt vorbereitet: ${DIST_DIR}`);
 }
 

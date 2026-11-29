@@ -21,13 +21,82 @@ const APP_SHELL = [
   "./assets/app/icon-512-maskable.png"
 ].map(scopedUrl);
 
+
+// Reel application resources share this worker but not the graphics cache.
+// The manifest is embedded at build time; a normal visit never downloads the pack.
+const REEL_PACK = null; // APPLICATION_PACK_MARKER
+const REEL_PREFIX="sghnms-reels-app-",rootScope=new URL(self.registration.scope);
+const reelRoot=new URL("reels/",rootScope),reelEntry=new URL("index.html",reelRoot).href;
+const reelCache=REEL_PACK?REEL_PREFIX+REEL_PACK.version:null;
+const reelUrls=new Map((REEL_PACK?.assets||[]).map(a=>[new URL(a.path,reelRoot).href,a]));
+const readyKey=new URL(".offline-ready",reelRoot).href;
+const exactReel=u=>{const f=u.searchParams.getAll("reel");return f.length===1&&f[0]==="true";};
+const isReelPage=u=>u.origin===rootScope.origin&&(u.pathname===reelRoot.pathname||u.pathname===reelRoot.pathname+"index.html");
+const digest=async b=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",b)),v=>v.toString(16).padStart(2,"0")).join("");
+async function verifiedReel(url,a){
+ const response=await fetch(url,{cache:"no-store",credentials:"omit"});
+ if(!response.ok||response.redirected)throw Error("Reel-Ressource HTTP "+response.status+" "+a.path);
+ const bytes=await response.clone().arrayBuffer();
+ if(bytes.byteLength!==a.bytes||await digest(bytes)!==a.sha256)throw Error("Reel-Ressource passt nicht zur Version: "+a.path);
+ return response;
+}
+async function reelStatus(){
+ if(!REEL_PACK)return {version:null,complete:false,provisioned:false,assets:0,bytes:0};
+ if(!await caches.has(reelCache))return {version:REEL_PACK.version,complete:false,provisioned:false,assets:reelUrls.size,bytes:REEL_PACK.assets.reduce((n,a)=>n+a.bytes,0)};
+ const c=await caches.open(reelCache),keys=new Set((await c.keys()).map(k=>k.url)),provisioned=keys.has(readyKey);
+ return {version:REEL_PACK.version,assets:reelUrls.size,bytes:REEL_PACK.assets.reduce((n,a)=>n+a.bytes,0),provisioned,complete:provisioned&&[...reelUrls.keys()].every(u=>keys.has(u))};
+}
+let provisioning=null;
+function provisionReel(){
+ if(!REEL_PACK)return Promise.reject(Error("Reel-Offline-Paket nicht gebaut."));
+ if(provisioning)return provisioning;
+ provisioning=(async()=>{
+  const existing=await reelStatus();if(existing.complete)return existing;
+  const c=await caches.open(reelCache);
+  try{
+   for(const [url,a] of reelUrls)if(!await c.match(url))await c.put(url,await verifiedReel(url,a));
+   await c.put(readyKey,new Response(REEL_PACK.version));
+   return await reelStatus();
+  }catch(e){if(!existing.provisioned)await caches.delete(reelCache);throw e;}
+ })().finally(()=>{provisioning=null;});
+ return provisioning;
+}
+async function previouslyProvisioned(){
+ for(const key of await caches.keys())if(key.startsWith(REEL_PREFIX)){
+  const c=await caches.open(key);if(await c.match(readyKey))return true;
+ }
+ return false;
+}
+self.addEventListener("message",e=>{
+ if(!e.ports[0]||!["reel-pack-status","reel-pack-provision"].includes(e.data?.type))return;
+ const u=e.source?.url?new URL(e.source.url):null;
+ if(!u||!isReelPage(u)||!exactReel(u))return;
+ e.waitUntil((async()=>{try{e.ports[0].postMessage(e.data.type==="reel-pack-provision"?await provisionReel():await reelStatus());}
+ catch(error){e.ports[0].postMessage({error:String(error.message||error)});}})());
+});
+const unavailable=()=>new Response("Reel-Ressource nicht verfügbar. Online neu öffnen oder Offline-Paket reparieren.",{status:503,headers:{"Content-Type":"text/plain; charset=utf-8"}});
+async function reelResponse(key){
+ const asset=reelUrls.get(key);if(!asset)return unavailable();
+ const s=await reelStatus();
+ if(s.provisioned){const c=await caches.open(reelCache);return await c.match(key)||unavailable();}
+ // Before opt-in provisioning, online use is allowed but never populate the Reel cache.
+ try{return await verifiedReel(key,asset);}catch{return unavailable();}
+}
+
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches
-      .open(APP_CACHE)
-      .then((cache) => cache.addAll(APP_SHELL))
-      .then(() => self.skipWaiting())
-  );
+  event.waitUntil((async()=>{
+    const existed=await caches.has(APP_CACHE);
+    try {
+      await (await caches.open(APP_CACHE)).addAll(APP_SHELL);
+      // Upgrade an explicitly provisioned pack as part of the same candidate.
+      // No new Reel downloads for graphics-only installations.
+      if(REEL_PACK&&await previouslyProvisioned())await provisionReel();
+    } catch(error) {
+      if(!existed)await caches.delete(APP_CACHE);
+      throw error;
+    }
+    // Shared worker: no forced activation or reload while any old controlled tab is open.
+  })());
 });
 
 self.addEventListener("activate", (event) => {
@@ -45,6 +114,7 @@ self.addEventListener("activate", (event) => {
             .map((key) => caches.delete(key))
         )
       )
+      .then(async()=>{if(REEL_PACK&&(await reelStatus()).complete){for(const key of await caches.keys())if(key.startsWith(REEL_PREFIX)&&key!==reelCache)await caches.delete(key);}})
       .then(() => self.clients.claim())
   );
 });
@@ -146,6 +216,20 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // Only application navigation or requests from that application use the Reel allowlist.
+  // Shared fonts/icons requested by graphics still use the original graphics caching path.
+  if (request.mode === "navigate" && isReelPage(url)) {
+    if(REEL_PACK){event.respondWith(reelResponse(reelEntry));return;}
+  }
+  if (REEL_PACK && reelUrls.has(url.href)) {
+    event.respondWith((async()=>{
+      const client=event.clientId?await self.clients.get(event.clientId):null;
+      const from=client?.url?new URL(client.url):null;
+      if(from&&isReelPage(from))return reelResponse(url.href);
+      return staleWhileRevalidate(request);
+    })());
+    return;
+  }
   if (
     request.mode === "navigate"
   ) {

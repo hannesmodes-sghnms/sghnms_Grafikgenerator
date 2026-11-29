@@ -22,3 +22,7 @@ Enable repository auto-merge and required check "QA / static build (no data refr
 ## Initial scope
 
 Documentation, CI, Codespaces and planning only. No UI, feature-flag implementation, libraries, runtime, data or production deployment changes. Existing Pages deploy may run normally when this PR is merged; no change to cadence. The first implementation milestone is Phase 0, not Foundation. See [PoC backlog](POC_BACKLOG.md).
+
+
+## Shared application PWA (owner clarification)
+One installed SGHNMS Social Generator. Keep root manifest id/start/scope; no new installable Reel app or worker registration scope. Separate versioned Reel resource cache provisioned only on opt-in, separate IndexedDB. Common worker updates wait for all controlled Generator tabs to close; never interrupt production. The /reels/ internal route is transitional; final UI directly in the existing tab. PoC lab workers remain experiments. Any root worker change requires behavioral graphics regression and explicit rationale.

@@ -12,3 +12,5 @@ Read [project specification](docs/reelgenerator/PRODUCT_SPECIFICATION.md), [deve
 - Never dispatch production Pages deployment from a non-main ref. Auto-merge only with configured mandatory checks and all applicable QA gates passed; until configured, inspect successful checks before any merge.
 
 - Phase 1 Foundation conditionally authorized on 2026-11-29: see docs/reelgenerator/PHASE1_FOUNDATION.md and SCENE_SCHEMA.md. No Phase 2 or public release. Keep PoC namespaces separate from application projects; native HEIC only, no shipped HEIC WASM; explicit native AVC fallback only. CI-first, external Instagram and physical device gates deferred to final QA, not passed.
+
+- Owner clarification: ONE existing Social Generator PWA, root manifest and root worker, no separate installable Reel app. Separate on-demand Reel cache and project database. Shared worker changes require full graphics and update/production regression. Transitional internal route only; final tab integration later.
