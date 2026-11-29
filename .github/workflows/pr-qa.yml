@@ -40,7 +40,9 @@ jobs:
           node --check public/reel-poc/depth/motion-renderer.js
           node --check public/reel-poc/mixed/mixed.js
           node --check public/reel-poc/mixed/mixed-core.js
-          node --test tests/reel-encoding-poc.test.js tests/reel-depth-poc.test.js tests/reel-mixed-poc.test.js
+          node --check public/reel-poc/compat/compat.js
+          node --check public/reel-poc/compat/compat-core.js
+          node --test tests/reel-encoding-poc.test.js tests/reel-depth-poc.test.js tests/reel-mixed-poc.test.js tests/reel-compat-poc.test.js
       - name: Prepare static assets
         run: npm run prepare:static
       - name: Build Pages artifact without updating data
@@ -49,6 +51,7 @@ jobs:
         run: |
           test -s dist/index.html
           test -s dist/sw.js
+          test -s dist/reel-poc/compat/index.html
           test -s dist/vendor/reel-depth/v1/manifest.json
           test -s dist/vendor/reel-depth/v1/runtime/ort.webgpu.bundle.min.mjs
           test -s dist/vendor/reel-depth/v1/runtime/ort-wasm-simd-threaded.jsep.wasm
