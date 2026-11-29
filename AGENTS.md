@@ -1,0 +1,12 @@
+# AGENTS.md — SGHNMS Social Generator
+
+Read [project specification](docs/reelgenerator/PRODUCT_SPECIFICATION.md), [development workflow](docs/reelgenerator/DEVELOPMENT_WORKFLOW.md) and [PoC backlog](docs/reelgenerator/POC_BACKLOG.md) before reel work.
+
+- main is the sole production branch. Use short-lived docs/, chore/, spike/, feat/, fix/ branches and PRs. Never push directly to main. No separate preview repository or deployment.
+- No production reel implementation before Phase 0 has explicit approval. Do not mark planned or blocked work as passed. Work independently only within released phases.
+- Existing graphics generator is default; preserve its appearance, functionality, export, styles, data and regular production update workflow. Before public release, enable Reel tab only for exact query parameter reel=true. No Reel runtime/worker/model/CSS/network requests on the normal route; load isolated modules only on deliberate entry. Feature flag is not auth. Do not persist the opt-in or make it public by default.
+- Keep existing data pipeline untouched. PR CI and Codespaces setup use checked-in data and existing QA only; no handball.net refresh, second dataset, changes to data contracts or generated data. The tracked empty match snapshots may warn under npm run qa; do not treat as proof of full match rendering. Existing scheduled/live deploy data refresh remains as is.
+- Use npm ci, npm run qa, npm run prepare:static, npm run prepare:pages for no-refresh checks; do not run npm run build or qa:deploy against empty snapshots in PR CI. Test graphics with actual existing published data read-only when needed, without committing it or triggering refresh.
+- No local/private media, tokens, private exports or sensitive data in GitHub/CI/logs; no external media uploads; no generative video, music library or audio uploads. Self-host versioned licensed dependencies. Check Edo license before adding font. HEVC preferred; any fallback needs confirmation.
+- Record requirement IDs, evidence, scope, limitations, and regression results in every PR. Real mobile/hardware/Instagram checks must be distinguished from headless tests. Only validated components may ship. Keep Reel storage/cache namespaces separate from existing graphics PWA. No automatic production phase approval.
+- Never dispatch production Pages deployment from a non-main ref. Auto-merge only with configured mandatory checks and all applicable QA gates passed; until configured, inspect successful checks before any merge.

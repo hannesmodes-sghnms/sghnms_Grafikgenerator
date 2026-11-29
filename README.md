@@ -8,6 +8,10 @@ Live-Version:
 https://hannesmodes-sghnms.github.io/sghnms_Grafikgenerator/
 ```
 
+## Reelgenerator (geplant)
+
+Die abgestimmte [Projektspezifikation](docs/reelgenerator/PRODUCT_SPECIFICATION.md), der [Entwicklungsworkflow](docs/reelgenerator/DEVELOPMENT_WORKFLOW.md) und der [PoC-Backlog](docs/reelgenerator/POC_BACKLOG.md) definieren die Erweiterung. Der Grafikgenerator bleibt unverändert Standard. Vor Freigabe wird der zusätzliche Reel-Tab nur über `?reel=true` eingeblendet (noch nicht implementiert). Kein separates Preview-Repository; Feature-PRs gegen `main`, Codespaces für Branch-Tests.
+
 ## Varianten
 
 Der Generator unterstützt sechs Modi:
@@ -164,12 +168,16 @@ Damit verwenden beide Layoutfamilien denselben Hintergrund und dieselben Grundpa
 
 ## QA
 
-Vor einem Merge oder nach Änderungen an Daten/Assets:
+Vor einem Merge (ohne Datenabruf):
 
 ```bash
-npm run update:data
+npm ci
 npm run qa
+npm run prepare:static
+npm run prepare:pages
 ```
+
+Die eingecheckten Match-JSONs können leere Platzhalter sein; `npm run qa` meldet dies als Warnung. Keine zusätzlichen Testdatensätze oder Datenaktualisierung in PR-QA. Der bestehende produktive Deployment-Workflow bleibt unverändert.
 
 Geprüft werden unter anderem:
 
@@ -190,10 +198,11 @@ npm run qa:deploy
 Voraussetzung: **Node.js 20+**
 
 ```bash
-npm install
-npm run update:data
+npm ci
 npm start
 ```
+
+Codespaces leitet Port 3000 weiter. Kein Datenabruf bei Setup/Start; bestehende veröffentlichte Daten bei Bedarf für lokale Tests nur lesend verwenden.
 
 Lokale URL:
 
