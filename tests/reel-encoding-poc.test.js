@@ -24,3 +24,21 @@ test("track validation requires actual codec, size, duration, count and timing",
   assert.equal(assessTrack(track,"hevc",target),true);
   for(const patch of [{codec:"avc"},{width:720},{duration:14.5},{packetCount:449},{averagePacketRate:29},{timestampsMatch:false}])assert.equal(assessTrack({...track,...patch},"hevc",target),false);
 });
+
+import {fitRect,photoScene,reducedDimensions} from "../public/reel-poc/encoding/photo-core.js";
+test("photo contain keeps the whole landscape image",()=>{
+  assert.deepEqual(fitRect(1920,1080,1080,1920,"contain"),{x:0,y:656.25,w:1080,h:607.5});
+});
+test("photo pan covers frame from left to right",()=>{
+  const left=fitRect(1920,1080,1080,1920,"cover",0),right=fitRect(1920,1080,1080,1920,"cover",1);
+  assert.equal(left.x,0);assert.ok(right.x<0);assert.ok(Math.abs(right.x+right.w-1080)<1e-8);
+});
+test("five 90-frame scenes and bounded image size",()=>{
+  assert.deepEqual(photoScene(0),{scene:0,progress:0});
+  assert.deepEqual(photoScene(89),{scene:0,progress:1});
+  assert.deepEqual(photoScene(90),{scene:1,progress:0});
+  assert.deepEqual(photoScene(449),{scene:4,progress:1});
+  assert.throws(()=>photoScene(450));
+  assert.deepEqual(reducedDimensions(6000,4000),{width:2400,height:1600});
+  assert.deepEqual(reducedDimensions(800,600),{width:800,height:600});
+});
