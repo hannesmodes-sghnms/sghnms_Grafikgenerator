@@ -57,21 +57,35 @@ async function main(){
     assert.equal(await page.locator("#generator-form").isVisible(),true);
     if(flag==="?reel=true"){
      assert.equal(await page.locator("#reel-panel").isVisible(),false);
+     assert.equal(requests.filter(u=>/\/reels\/|\/reel-poc\/|\/vendor\/(mediabunny|reel-depth|reel-person)\//.test(u)).length,0,"No Reel requests before deliberate tab entry");
      const original=await page.locator("#from").inputValue();
      await page.locator("#reel-tab").click();
      assert.equal(await page.locator("#generator-form").isVisible(),false);
      assert.equal(await page.locator("#reel-panel").isVisible(),true);
      assert.equal(await page.locator("#reel-panel ul a").count(),9);
-     assert.equal(await page.locator("#reel-panel a").count(),10);
-     assert.equal(await page.locator("#reel-app-link").getAttribute("href"),"./reels/?reel=true");
+     assert.equal(await page.locator("#reel-panel a").count(),9);
+     await page.locator("#reel-editor-host").locator("#create-project").waitFor();
+     assert.equal(await page.locator("#reel-editor-host").locator("#workspace").isVisible(),true);
+     assert.equal(new URL(page.url()).search,"?reel=true");
+     assert.equal(await page.locator("#reel-editor-host iframe").count(),0);
+     assert.equal(await page.locator("link[rel=manifest]").count(),1);
+     await page.locator("#reel-editor-host").locator("#new-title").fill("Tab CI "+viewport.width);
+     await page.locator("#reel-editor-host").locator("#create-project").click();
+     await page.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("project-title")?.textContent?.startsWith("Tab CI")&&!s.getElementById("create-project").disabled;});
+     assert.ok(!requests.some(u=>/\/vendor\/(mediabunny|reel-depth|reel-person)\//.test(u)));
      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-     assert.match(await page.getByRole("link",{name:/15-\/30-Sekunden-Referenzbenchmark/}).getAttribute("href"),/^\.\/reel-poc\/offline\/reference\.html\?reel=true$/);
+     assert.match(await page.locator('#reel-panel a[href="./reel-poc/offline/reference.html?reel=true"]').getAttribute("href"),/^\.\/reel-poc\/offline\/reference\.html\?reel=true$/);
      await page.locator("#graphics-tab").click();
      assert.equal(await page.locator("#generator-form").isVisible(),true);
      assert.equal(await page.locator("#from").inputValue(),original);
+     const n=requests.filter(u=>/\/reels\//.test(u)).length;
+     await page.locator("#reel-tab").click();await page.locator("#reel-editor-host").locator("#project-title").waitFor();
+     assert.equal(await page.locator("#reel-editor-host").locator("#project-title").textContent(),"Tab CI "+viewport.width);
+     assert.equal(requests.filter(u=>/\/reels\//.test(u)).length,n,"Editor not remounted");
+     await page.locator("#graphics-tab").click();
     }
    }
-   const reelRequests=requests.filter(u=>/\/reels\/|\/reel-poc\/|\/vendor\/(mediabunny|reel-depth|reel-person)\//.test(u));console.log("ISOLATION",JSON.stringify({viewport:viewport.width,reelRequests,errors,missing:[...new Set(missing)]}));assert.equal(reelRequests.length,0);assert.equal(errors.length,0);
+   const reelRequests=requests.filter(u=>/\/reels\/|\/reel-poc\/|\/vendor\/(mediabunny|reel-depth|reel-person)\//.test(u));console.log("ISOLATION",JSON.stringify({viewport:viewport.width,reelRequests,errors,missing:[...new Set(missing)]}));assert.ok(reelRequests.some(u=>u.includes("/reels/mount.js")));assert.ok(!reelRequests.some(u=>/\/reel-poc\/(offline|depth|crop|mixed|data|instagram)\/|\/vendor\/(mediabunny|reel-depth|reel-person)\//.test(u)));assert.equal(errors.length,0);
    await ctx.close();
   }
   console.log("FINAL_RESULT passed");

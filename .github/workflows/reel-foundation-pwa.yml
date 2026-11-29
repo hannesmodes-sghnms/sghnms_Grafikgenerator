@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   pwa:
-    if: github.head_ref == 'feat/reel-foundation-pwa' || github.event_name == 'workflow_dispatch'
+    if: github.head_ref == 'feat/reel-foundation-pwa' || startsWith(github.head_ref, 'feat/reel-mvp-') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:

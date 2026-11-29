@@ -71,6 +71,7 @@ jobs:
           node --check public/reels/storage/projects.js
           node --check public/reels/media/import.js
           node --check public/reels/entry.js
+          node --check public/reels/mount.js
           node --check public/reels/app.js
           node --check public/reels/engine/render.js
           node --check public/reels/engine/export.js
@@ -160,7 +161,7 @@ jobs:
           export PLAYWRIGHT_PATH="$RUNNER_TEMP/graphics-probe/node_modules/playwright"
           node scripts/probe-graphics-regression.cjs
       - name: Phase 0 entry isolation and full graphics regression
-        if: github.head_ref == 'spike/reel-phase0-device-qa' || github.head_ref == 'spike/reel-phase0-integrated-ci' || startsWith(github.head_ref, 'feat/reel-foundation-')
+        if: github.head_ref == 'spike/reel-phase0-device-qa' || github.head_ref == 'spike/reel-phase0-integrated-ci' || startsWith(github.head_ref, 'feat/reel-foundation-') || startsWith(github.head_ref, 'feat/reel-mvp-')
         timeout-minutes: 10
         run: |
           git fetch --no-tags --depth=1 origin f9a1fced9fab232a1500d25263232a4fb73cdc4e
