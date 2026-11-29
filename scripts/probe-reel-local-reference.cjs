@@ -36,16 +36,17 @@ async function main(){
   await p.locator("#scene").selectOption("4");const cover=p.waitForEvent("download");await p.locator("#cover").click();const dl=await cover;const png=fs.readFileSync(await dl.path());assert.equal(png.readUInt32BE(16),1080);assert.equal(png.readUInt32BE(20),1920);await p.waitForFunction(()=>!document.getElementById("cover").disabled);
   // Cancellation is explicit; no failed/aborted output exposed.
   await p.locator("#avc").click();await p.waitForFunction(()=>document.getElementById("progress").value>=8,{},{timeout:60000});await p.locator("#cancel").click();await p.waitForFunction(()=>!document.getElementById("avc").disabled,{},{timeout:60000});assert.equal((await read()).runs.at(-1).status,"cancelled");assert.equal(await p.locator("#download").isVisible(),false);
-  for(const seconds of [15,30]){
+  for(const [seconds,mode] of [[15,"stream"],[30,"stream"],[15,"staged"]]){
+   await p.locator("#video-mode").selectOption(mode);
    await p.locator("#seconds").selectOption(String(seconds));await p.locator("#avc").click();await p.waitForFunction(()=>!document.getElementById("avc").disabled,{},{timeout:240000});
-   const run=(await read()).runs.at(-1);console.log("LOCAL_REF_EXPORT",JSON.stringify(run));assert.equal(run.status,"deterministic-output");assert.equal(run.offline,true);assert.equal(run.track.packetCount,seconds*30);
+   const run=(await read()).runs.at(-1);console.log("LOCAL_REF_EXPORT",JSON.stringify(run));assert.equal(run.status,"deterministic-output");assert.equal(run.offline,true);assert.equal(run.track.packetCount,seconds*30);assert.equal(run.videoMode,mode);assert.equal(run.stage,"complete");if(mode==="staged"){assert.equal(run.predecode.frames,90);assert.ok(run.predecode.bytes>0&&run.predecode.bytes<=64*1024*1024);assert.ok(run.predecode.ms>0);}
    const download=p.waitForEvent("download");await p.locator("#download").click();const file=path.join(tmp,seconds+".mp4");await(await download).saveAs(file);
    const v=JSON.parse(execFileSync("ffprobe",["-v","error","-count_frames","-show_streams","-of","json",file],{encoding:"utf8",timeout:180000})).streams;assert.equal(v.length,1);assert.equal(v[0].codec_name,"h264");assert.equal(v[0].width,1080);assert.equal(v[0].height,1920);assert.equal(v[0].nb_read_frames,String(seconds*30));assert.ok(Math.abs(Number(v[0].duration)-seconds)<.002);ff(["-xerror","-i",file,"-map","0:v:0","-an","-f","null","-"]);
   }
-  const report=p.waitForEvent("download");await p.locator("#report").click();const reportText=fs.readFileSync(await(await report).path(),"utf8");assert.ok(!/private-name-|clip-[01]\.mp4|public-matches\.json/.test(reportText));assert.equal(JSON.parse(reportText).runs.length,3);
+  const report=p.waitForEvent("download");await p.locator("#report").click();const reportText=fs.readFileSync(await(await report).path(),"utf8");assert.ok(!/private-name-|clip-[01]\.mp4|public-matches\.json/.test(reportText));assert.equal(JSON.parse(reportText).runs.length,4);assert.equal(JSON.parse(reportText).runs[0].error.name,"AbortError");
   await p.locator("#clear").click();assert.equal(await p.locator("#media-1").inputValue(),"");assert.equal(await p.locator("#download").isVisible(),false);assert.equal(await p.locator("#avc").isDisabled(),true);
   assert.equal(hits.length,before);assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.deepEqual(posts,[]);
-  console.log("LOCAL_REF_RESULT",JSON.stringify({passed:true,pack,offlineHits:hits.length-before,pageErrors:errors.length,externalRequests:external.length,nonReadRequests:posts.length,decodedFrames:1350,abortVerified:true,cover:[1080,1920],browser:b.version(),platform:os.platform()}));
+  console.log("LOCAL_REF_RESULT",JSON.stringify({passed:true,pack,offlineHits:hits.length-before,pageErrors:errors.length,externalRequests:external.length,nonReadRequests:posts.length,decodedFrames:1800,abortVerified:true,cover:[1080,1920],browser:b.version(),platform:os.platform()}));
   await c.close();
  }finally{await b.close();if(server.listening){server.close();server.closeAllConnections();}fs.rmSync(tmp,{recursive:true,force:true});}
 }
