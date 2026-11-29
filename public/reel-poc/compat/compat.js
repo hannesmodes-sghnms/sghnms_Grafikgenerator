@@ -1,11 +1,12 @@
 import {flagEnabled} from "../encoding/core.js";
 import {fileBrands,identifyFile,sampleTimes} from "./compat-core.js";
+import {decodePhoto} from "../shared/photo-import.js";
 if(flagEnabled(location.search))init();
 function init(){
   const $=id=>document.getElementById(id),canvas=$("canvas");
   $("locked").hidden=true;$("lab").hidden=false;
   let busy=false;
-  const report={test:"media-compatibility-v1",userAgent:navigator.userAgent,results:[]};
+  const report={test:"media-compatibility-v2",userAgent:navigator.userAgent,results:[]};
   const status=s=>$("status").textContent=s;
   function show(){$("result").textContent=JSON.stringify(report,null,2);$("report").disabled=busy||!report.results.length;}
   function lock(v){busy=v;for(const id of ["photo","clip","audio","check-photo","check-video","clear"])$(id).disabled=v;show();}
@@ -27,30 +28,17 @@ function init(){
   $("check-photo").onclick=async()=>{
     const file=$("photo").files[0];if(busy||!file){if(!busy)status("Bitte Foto auswählen.");return;}
     lock(true);status("Prüfe Foto lokal …");
-    let r={kind:"photo",status:"running"},url=null,bitmap=null;const start=performance.now();
+    let r={kind:"photo",status:"running"};const start=performance.now();
     try{
       r=await base(file,"photo");const attempts=[];r.attempts=attempts;
-      url=URL.createObjectURL(file);const img=new Image();
-      try{
-        img.src=url;await img.decode();
-        display(img,img.naturalWidth,img.naturalHeight);
-        r.decoded={method:"HTMLImageElement",width:img.naturalWidth,height:img.naturalHeight};
-        attempts.push({method:"HTMLImageElement",success:true});
-      }catch(e){attempts.push({method:"HTMLImageElement",success:false,error:cleanError(e,file)});}
-      finally{img.removeAttribute("src");}
-      if(!r.decoded&&typeof createImageBitmap==="function"){
-        try{
-          bitmap=await createImageBitmap(file,{imageOrientation:"from-image"});
-          display(bitmap,bitmap.width,bitmap.height);
-          r.decoded={method:"createImageBitmap",width:bitmap.width,height:bitmap.height};
-          attempts.push({method:"createImageBitmap",success:true});
-        }catch(e){attempts.push({method:"createImageBitmap",success:false,error:cleanError(e,file)});}
-      }
+      const decoded=await decodePhoto(file,{limit:768,workerUrl:new URL("./heic-worker.js",import.meta.url),onAttempt:a=>attempts.push(a)});
+      display(decoded.canvas,decoded.canvas.width,decoded.canvas.height);
+      const {canvas:ignored,...metadata}=decoded;r.decoded=metadata;
       r.status=r.decoded?"decoded":"unsupported-or-invalid";
-      status(r.decoded?"Foto tatsächlich dekodiert. Bitte Ausrichtung prüfen.":"Native Bilddekodierung fehlgeschlagen. Kein automatischer Konverter aktiv.");
+      status(r.decoded?"Foto tatsächlich dekodiert. Bitte Ausrichtung prüfen.":"Bilddekodierung fehlgeschlagen.");
       $("canvas-label").textContent=r.decoded?"Dekodiertes Foto":"Keine neue Vorschau";
-    }catch(e){r.status="failed";r.error=cleanError(e,file);status(r.error);}
-    finally{bitmap?.close();if(url)URL.revokeObjectURL(url);r.wallMs=Math.round(performance.now()-start);report.results.push(r);lock(false);}
+    }catch(e){r.status="failed";r.error=cleanError(e,file);canvas.width=270;canvas.height=480;$("canvas-label").textContent="Keine neue Vorschau";status(r.error);}
+    finally{r.wallMs=Math.round(performance.now()-start);report.results.push(r);lock(false);}
   };
   $("check-video").onclick=async()=>{
     const file=$("clip").files[0];if(busy||!file){if(!busy)status("Bitte Videoclip auswählen.");return;}
