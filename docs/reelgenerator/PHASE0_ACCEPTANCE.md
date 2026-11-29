@@ -1,5 +1,5 @@
 # Phase 0 acceptance — evidence register
-As of 2026-11-29, tested main e47c82700005d57ca3f79e86f11824e8365832c7. #58 and #59 merged for opt-in device QA, no Phase 1. #51 and #53–55 remain separate evidence branches. No full gate marked passed where required evidence is missing.
+As of 2026-11-29, tested main 2be87a6ef60fdb484a6c1271204ab3e45204b54b. #58–60 merged for opt-in device QA, no Phase 1. #51 and #53–55 remain separate evidence branches. No full gate marked passed where required evidence is missing.
 
 | Gate | State | Evidence | Required before full gate approval |
 | --- | --- | --- | --- |
@@ -30,3 +30,7 @@ See [CI results and manual decisions](PHASE0_MANUAL_QA.md). Green individual job
 - Mac Chrome157: [#23 evidence](https://github.com/hannesmodes-sghnms/sghnms_Grafikgenerator/issues/23#issuecomment-7261192143); 15s HEVC 450 frames 2.654s, 30s 900 frames 4.991s. Preparation 6.697s; user rates technical output good, media not representative for editorial quality. 30s independent decode recorded. Online only; preview cadence not measured. No integrated AVC comparison.
 - Android Chrome158: [#23 evidence](https://github.com/hannesmodes-sghnms/sghnms_Grafikgenerator/issues/23#issuecomment-7261493697); initial first video transition failure 180/900 frames, no exact error available. Later 30s standard HEVC/AVC passed 900 packets each and 180 source video frames, 10.321/9.427s render, preparation 18.518s. Source clip 1 changed, so failure not reproduced and root cause unresolved. Report only; no independent MP4 decode or offline/audio/preview acceptance.
 - Owner states iPhone acceptance cannot be performed personally. iPhone/iPad physical gates deferred/blocked pending access to devices or explicit scope decision; macOS WebKit VM is not iOS proof. Continue other gates without marking these passed. No final Phase 0 approval.
+
+
+## CI-first acceptance decision (owner, 2026-11-29)
+Owner currently has no capacity for live device or Instagram testing. Continue technical Phase 0 work via automated browser/codec/visual/offline CI without requesting manual runs. #60 CI 46304687489: virtual macOS WebKit HEVC/AVC + AAC 15s, 450 frames each, independently decoded marker frames 180–209 and tone 6–7s; render 37.230/12.963s, both edit lists present. Actual Instagram upload/recompression remains unverified, deferred. Physical iOS, OS eviction, real-device format/quality checks not replaced by CI. Record limitations and obtain explicit phase/scope decision before Phase 1; CI-first is not full release approval. Roundtrip candidate adds binary local backup and corrupt input rejection plus offline rendered comparison; CI pending.

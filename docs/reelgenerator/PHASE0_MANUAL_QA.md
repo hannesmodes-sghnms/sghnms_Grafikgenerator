@@ -73,3 +73,7 @@ Decision / follow-up:
 
 
 iPhone currently unavailable to owner; iPad availability unconfirmed. Keep physical iOS gates blocked, not failed or passed. Continue Instagram, native audio/import and offline tests on accessible Mac/Android. No implicit requirement waiver. For Instagram start with 15s synthetic silent and AAC sync variants; use controlled audience only; no SG footage required.
+
+
+## CI-first operating decision (2026-11-29)
+Owner has no current capacity for live tests on any device or Instagram. All manual rows remain pending/deferred unless already supported by evidence; no new manual execution requested. Use CI real browser runs and independent validation, distinguish physical device evidence, virtual browser evidence and external acceptance. Defer external Instagram and iOS, no implied scope waiver. Continue technical PoC work; Phase 1 still requires explicit decision.
