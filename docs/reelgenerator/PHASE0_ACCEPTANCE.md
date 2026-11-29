@@ -40,3 +40,6 @@ Owner currently has no capacity for live device or Instagram testing. Continue t
 
 ## Integrated CI gate
 One branch-level integrated run re-executes six actual browser harnesses plus graphics regression/static QA at the same commit, rather than treating historical individual passes as integration evidence. Existing individual workflows remain opt-in for their original branches and can be dispatched manually; no recurring heavy jobs on ordinary PRs. All new work remains Phase 0. External and license gates are not resolved by the integrated run.
+
+## Phase 1 authorization (2026-11-29)
+Integrated #64 all seven scheduled jobs green; merged e172125509c741c8db355850f3bcb2798ded8038. Owner authorized Phase 1 on explicit conditional recommendation. See PHASE1_FOUNDATION.md. All external, physical and rights gates retain their actual partial/deferred status; no unconditional Phase 0 acceptance or public release.
