@@ -1,0 +1,98 @@
+import {normalizeProject,mediaStorageKey} from "../engine/project.js";
+export const DB_NAME="sghnms-reels-projects-v1",DB_VERSION=1;
+function conflict(){return new DOMException("Projekt wurde in einem anderen Vorgang geändert.","InvalidStateError");}
+function open(){
+ return new Promise((resolve,reject)=>{
+  const r=indexedDB.open(DB_NAME,DB_VERSION);let blocked=false;
+  r.onupgradeneeded=()=>{const db=r.result;db.createObjectStore("projects",{keyPath:"projectId"});db.createObjectStore("media",{keyPath:"storageKey"}).createIndex("projectId","projectId",{unique:false});};
+  r.onblocked=()=>{blocked=true;reject(new Error("Lokale Reel-Datenbank blockiert."));};
+  r.onerror=()=>reject(r.error);
+  r.onsuccess=()=>{const db=r.result;db.onversionchange=()=>db.close();if(blocked)db.close();else resolve(db);};
+ });
+}
+// Queue requests synchronously inside IDB callbacks, including on WebKit.
+// Resolve only on transaction completion, never on a single request's success.
+async function transaction(stores,mode,body){
+ const db=await open();
+ try{return await new Promise((resolve,reject)=>{
+  const tx=db.transaction(stores,mode);let value,reason;
+  const abort=e=>{reason=e;try{tx.abort();}catch{}};
+  const guard=fn=>{try{fn();}catch(e){abort(e);}};
+  const request=(r,fn=()=>{})=>{r.onsuccess=()=>guard(()=>fn(r.result));r.onerror=()=>{reason=r.error;};};
+  tx.oncomplete=()=>resolve(value);tx.onabort=()=>reject(reason||tx.error||new Error("Lokaler Vorgang abgebrochen."));
+  guard(()=>body({store:n=>tx.objectStore(n),request,finish:v=>{value=v;},abort}));
+ });}finally{db.close();}
+}
+function envelope(row){
+ if(!row)return null;
+ const project=normalizeProject(row.project);
+ if(row.projectId!==project.projectId||typeof row.revision!=="string"||!row.revision||!Number.isFinite(row.updatedAt)||!Number.isFinite(row.createdAt))throw Error("Ungültiger lokaler Projektdatensatz.");
+ return {project,revision:row.revision,createdAt:row.createdAt,updatedAt:row.updatedAt};
+}
+function blobMatches(blob,meta){
+ if(!(blob instanceof Blob)||blob.size!==meta.bytes||blob.type!==meta.mime)throw Error("Originalmedium stimmt nicht mit Medienmetadaten überein.");
+}
+function validateId(projectId){mediaStorageKey(projectId,"validation");return projectId;}
+export async function saveProject(raw,{expectedRevision=null,newMedia=new Map()}={}){
+ const project=normalizeProject(raw),projectId=project.projectId;
+ if(expectedRevision!==null&&(typeof expectedRevision!=="string"||!expectedRevision))throw Error("Ungültige Projektrevision.");
+ if(!(newMedia instanceof Map))throw Error("Neue Medien müssen als Map vorliegen.");
+ const incoming=new Map(newMedia),byId=new Map(project.media.map(m=>[m.id,m]));
+ for(const [id,blob] of incoming){const m=byId.get(id);if(!m)throw Error("Medium fehlt in Projekt.");blobMatches(blob,m);}
+ const revision=crypto.randomUUID();
+ return transaction(["projects","media"],"readwrite",({store,request,finish})=>{
+  const projects=store("projects"),media=store("media");
+  request(projects.get(projectId),row=>{
+   const old=envelope(row);if((old?.revision??null)!==expectedRevision)throw conflict();
+   const prior=new Map((old?.project.media||[]).map(m=>[m.id,m]));
+   for(const m of project.media){
+    if(prior.has(m.id)){
+     if(incoming.has(m.id)||JSON.stringify(prior.get(m.id))!==JSON.stringify(m))throw Error("Originalmedium ist unveränderlich; neue Medien-ID erforderlich.");
+     request(media.getKey(m.storageKey),key=>{if(key!==m.storageKey)throw Error("Gespeichertes Originalmedium fehlt.");});
+    }else{
+     if(!incoming.has(m.id))throw Error("Neues Originalmedium fehlt.");
+     request(media.add({storageKey:m.storageKey,projectId,mediaId:m.id,blob:incoming.get(m.id)}));
+    }
+   }
+   for(const m of prior.values())if(!byId.has(m.id))request(media.delete(m.storageKey));
+   const now=Date.now(),next={projectId,project,revision,createdAt:old?.createdAt??now,updatedAt:now};
+   request(projects.put(next));finish(envelope(next));
+  });
+ });
+}
+export async function getProject(projectId){
+ validateId(projectId);return transaction(["projects"],"readonly",({store,request,finish})=>request(store("projects").get(projectId),row=>finish(envelope(row))));
+}
+export async function listProjects(){
+ return transaction(["projects"],"readonly",({store,request,finish})=>request(store("projects").getAll(),rows=>{
+  const summaries=rows.map(row=>{const e=envelope(row),p=e.project;return {projectId:p.projectId,title:p.title,templateId:p.template.id,revision:e.revision,createdAt:e.createdAt,updatedAt:e.updatedAt,mediaCount:p.media.length,mediaBytes:p.media.reduce((n,m)=>n+m.bytes,0),sceneCount:p.scenes.length};});
+  finish(summaries.sort((a,b)=>b.updatedAt-a.updatedAt||a.projectId.localeCompare(b.projectId)));
+ }));
+}
+export async function getOriginal(projectId,mediaId,expectedRevision){
+ const key=mediaStorageKey(projectId,mediaId);
+ return transaction(["projects","media"],"readonly",({store,request,finish})=>{
+  request(store("projects").get(projectId),row=>{
+   const e=envelope(row);if(!e||e.revision!==expectedRevision)throw conflict();
+   const m=e.project.media.find(m=>m.id===mediaId);if(!m)throw Error("Medium nicht im Projekt.");
+   request(store("media").get(key),record=>{
+    if(!record||record.projectId!==projectId||record.mediaId!==mediaId||record.storageKey!==key)throw Error("Gespeichertes Originalmedium fehlt.");
+    blobMatches(record.blob,m);finish(record.blob);
+   });
+  });
+ });
+}
+export async function deleteProject(projectId,expectedRevision){
+ validateId(projectId);
+ return transaction(["projects","media"],"readwrite",({store,request,finish})=>{
+  const projects=store("projects"),media=store("media");
+  request(projects.get(projectId),row=>{
+   const e=envelope(row);if(!e||e.revision!==expectedRevision)throw conflict();
+   request(media.index("projectId").getAllKeys(IDBKeyRange.only(projectId)),keys=>{for(const key of keys)request(media.delete(key));request(projects.delete(projectId));finish(true);});
+  });
+ });
+}
+export async function storageEstimate(){
+ if(!navigator.storage?.estimate)return null;
+ const v=await navigator.storage.estimate();return {usage:v.usage??null,quota:v.quota??null,persisted:navigator.storage.persisted?await navigator.storage.persisted():null};
+}
