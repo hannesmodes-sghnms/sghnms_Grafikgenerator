@@ -1,0 +1,1 @@
+.stage{position:relative;width:min(100%,270px);margin:auto}.stage canvas{width:100%;height:auto}.stage #overlay{position:absolute;inset:0;background:transparent;pointer-events:none}#video{margin-top:12px}#zone-status{font-size:14px}#diagnostics{overflow-wrap:anywhere}
