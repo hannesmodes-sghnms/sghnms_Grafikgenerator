@@ -1,6 +1,6 @@
-import {frameState,ZONES,W,H} from "./reference-core.js";
+import {frameState,ZONES,W,H,syncActive} from "./reference-core.js";
 import {drawEdo} from "../shared/edo.js";
-export function drawReference(canvas,i,seconds,cover=false){
+export function drawReference(canvas,i,seconds,cover=false,audio=false){
  const s=frameState(i,seconds),c=canvas.getContext("2d",{alpha:false});
  c.save();c.scale(canvas.width/W,canvas.height/H);
  c.fillStyle="#20385b";c.fillRect(0,0,W,H);
@@ -18,6 +18,7 @@ export function drawReference(canvas,i,seconds,cover=false){
  label(cover?"9:16 · 30 FPS":"SZENE "+String(s.scene+1).padStart(2,"0"),980,48);
  label(cover?"TECHNISCHER TEST":"FRAME "+String(i+1).padStart(4,"0")+" / "+s.frames,1100,36);
  c.fillStyle="#ffffff33";c.fillRect(140,1160,800,12);c.fillStyle="#cf3d48";c.fillRect(140,1160,800*(cover?1:(i+1)/s.frames),12);
+ if(audio&&!cover){c.fillStyle=syncActive(i)?"#ffffff":"#000000";c.fillRect(470,868,140,80);}
  c.restore();
 }
 export function drawOverlay(canvas,zoneName){

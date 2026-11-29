@@ -1,0 +1,29 @@
+name: Reel Instagram synthetic AAC reference
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  instagram-aac:
+    if: github.head_ref == 'spike/reel-instagram-audio-acceptance'
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          npm ci --no-audit --no-fund
+          npm run prepare:static
+          npm run prepare:pages
+          test ! -e dist/vendor/reel-heic
+          git diff --exit-code HEAD -- public/data
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/ig-sync" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          node "$RUNNER_TEMP/ig-sync/node_modules/playwright/cli.js" install webkit
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then brew install ffmpeg; fi
+      - run: |
+          export PROBE_ROOT="$RUNNER_TEMP/ig-sync/node_modules"
+          node scripts/probe-reel-instagram-sync.cjs
