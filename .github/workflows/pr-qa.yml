@@ -72,6 +72,7 @@ jobs:
       - name: Verify static output and unchanged tracked data
         run: |
           test -s dist/index.html
+          test ! -e dist/vendor/reel-heic
           test -s dist/sw.js
           test -s dist/reel-poc/compat/index.html
           test -s dist/reel-poc/crop/index.html
@@ -246,6 +247,9 @@ jobs:
             cmp third-party/reel-heic/1.23.7/runtime/decoder.mjs dist/vendor/reel-heic/1.23.7/decoder.mjs
           fi
           test ! -e dist/third-party
+          (cd dist/vendor/reel-heic/1.23.7/corresponding-source && sha256sum --strict -c SHA256SUMS)
+          test -s dist/vendor/reel-heic/1.23.7/licenses.html
+          node -e 'const p=require("./dist/reel-poc/offline/pack.json");if(p.assets.some(a=>a.path.includes("corresponding-source")))process.exit(1)'
           git diff --exit-code HEAD -- public/data third-party
       - name: Native-first browser and offline HEIC import test
         run: |

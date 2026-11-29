@@ -13,6 +13,18 @@ async function main(){
   await p.goto(compat);assert.equal(await p.locator("#lab").isVisible(),false);assert.equal(decoderHits(),0);
   await p.goto(compat+"?reel=true");await p.locator("#lab").waitFor();assert.equal(decoderHits(),0);
   console.log("BROWSER",b.version());
+  // Verify same-origin source delivery separately from decoder runtime loading.
+  const sourceBase=origin+"/vendor/reel-heic/1.23.7/";
+  const notice=await fetch(sourceBase+"licenses.html");assert.equal(notice.status,200);assert.ok((await notice.text()).includes("libheif-Quellen"));
+  const shaFile=await fetch(sourceBase+"corresponding-source/SHA256SUMS");assert.equal(shaFile.status,200);
+  const sums=(await shaFile.text()).trim().split("\n");
+  for(const name of ["source/libheif-source.tar.gz","source/libde265-source.tar.gz","source/emsdk-source.tar.gz","source/emscripten-4.0.20-source.tar.gz","source/project/scripts/heic-bridge.cpp"]){
+   const expected=sums.find(l=>l.endsWith("  ./"+name))?.split(" ")[0];assert.ok(expected);
+   const response=await fetch(sourceBase+"corresponding-source/"+name);assert.equal(response.status,200);
+   const actual=require("node:crypto").createHash("sha256").update(Buffer.from(await response.arrayBuffer())).digest("hex");assert.equal(actual,expected);
+  }
+  hits.length=0; // source-delivery HTTP probe is not part of lazy decoder request accounting
+  console.log("SAME_ORIGIN_SOURCE verified");
   const png=path.join(tmp,"fixture.png"),heic=path.join(tmp,"fixture.heic");
   const encoded=await p.evaluate(()=>{const c=document.createElement("canvas");c.width=3024;c.height=4032;const x=c.getContext("2d");x.fillStyle="#dd2020";x.fillRect(0,0,1512,4032);x.fillStyle="#2038d0";x.fillRect(1512,0,1512,4032);x.fillStyle="#1fc04a";x.fillRect(0,0,3024,1008);return c.toDataURL("image/png").split(",")[1];});
   fs.writeFileSync(png,Buffer.from(encoded,"base64"));execFileSync("heif-enc",["-q","85","-o",heic,png],{timeout:120000,stdio:"ignore"});
