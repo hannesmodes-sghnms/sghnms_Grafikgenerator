@@ -418,3 +418,15 @@ body {
     width: 100%;
   }
 }
+/* Keep the single-match picker inside the mobile form; slide export CSS is independent. */
+@media (max-width: 560px) {
+  .controls.controls--single {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .controls.controls--single label,
+  .controls.controls--single input,
+  .controls.controls--single select {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
