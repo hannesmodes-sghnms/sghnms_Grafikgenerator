@@ -3,10 +3,10 @@ if(flagEnabled(location.search)){document.querySelector("#locked").hidden=true;d
 function init(){
   const $=id=>document.getElementById(id),canvas=$("canvas"),ctx=canvas.getContext("2d",{alpha:false});
   let busy=false,cancelled=false,stopCurrent=null,previewUrl=null;
-  const report={test:"native-browser-baseline-v1",width:WIDTH,height:HEIGHT,fpsTarget:FPS,durationTarget:SECONDS,secureContext:isSecureContext,userAgent:navigator.userAgent,probe:null,runs:[]};
+  const report={test:"encoding-comparison-v2",width:WIDTH,height:HEIGHT,fpsTarget:FPS,durationTarget:SECONDS,secureContext:isSecureContext,userAgent:navigator.userAgent,probe:null,runs:[]};
   const show=()=>{$("result").textContent=JSON.stringify(report,null,2);$("report").disabled=false;};
   const status=s=>$("status").textContent=s;
-  function lock(v){busy=v;for(const id of ["probe","hevc","avc"])$(id).disabled=v;$("abort").disabled=!v;}
+  function lock(v){busy=v;for(const id of ["probe","hevc","avc","det-hevc","det-avc"])$(id).disabled=v;$("abort").disabled=!v;}
   function draw(i){
     const t=i/FPS,phase=Math.min(4,Math.floor(t/3)),f=(t%3)/3;
     const g=ctx.createLinearGradient(0,0,WIDTH,HEIGHT);g.addColorStop(0,"#20385b");g.addColorStop(1,"#081528");ctx.fillStyle=g;ctx.fillRect(0,0,WIDTH,HEIGHT);
@@ -81,6 +81,36 @@ function init(){
       previewUrl=URL.createObjectURL(blob);$("video").src=previewUrl;$("video").hidden=false;$("download").href=previewUrl;$("download").download="sghnms-poc-"+kind+".mp4";$("download").hidden=false;$("progress").value=FRAMES;status("MP4 erstellt – bitte abspielen und extern prüfen");
     }catch(e){run.status=cancelled?"cancelled":"failed";run.error=String(e);status(run.error);}finally{clearTimeout(timer);cancelAnimationFrame(raf);stopCurrent=null;if(rec&&rec.state!=="inactive")rec.stop();stream?.getTracks().forEach(t=>t.stop());lock(false);show();}
   }
+  async function deterministic(kind){
+    if(busy)return;
+    lock(true);cancelled=false;$("progress").value=0;
+    $("download").hidden=true;$("video").hidden=true;$("video").removeAttribute("src");
+    if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=null;}
+    const run={kind,startedAt:new Date().toISOString(),method:"Mediabunny deterministic CanvasSource / WebCodecs",status:"running",targetBitrate:CODECS[kind].bitrate,framesSubmitted:0};
+    report.runs.push(run);
+    const started=performance.now();
+    try{
+      status("Lokales Mediabunny-Bundle laden …");
+      const {encodeDeterministic}=await import("./deterministic.js");
+      const blob=await encodeDeterministic({canvas,draw,kind,cancelled:()=>cancelled,run,progress:(n,elapsed)=>{
+        $("progress").value=n;
+        if(n%15===0||n===FRAMES){
+          const remaining=Math.max(0,elapsed/n*(FRAMES-n)/1000);
+          status("Frames "+n+"/"+FRAMES+" · Restzeit ca. "+Math.ceil(remaining)+" s");
+        }
+      }});
+      run.metadata=await meta(blob);
+      if(cancelled)throw new DOMException("Abgebrochen","AbortError");
+      const playbackMetadataOk=run.metadata.width===WIDTH&&run.metadata.height===HEIGHT&&Math.abs(run.metadata.duration-SECONDS)<=0.05;
+      run.status=run.trackValidated&&playbackMetadataOk?"deterministic-output":"validation-warning";
+      previewUrl=URL.createObjectURL(blob);$("video").src=previewUrl;$("video").hidden=false;
+      $("download").href=previewUrl;$("download").download="sghnms-poc-deterministic-"+kind+".mp4";$("download").hidden=false;
+      status(run.status==="deterministic-output"?"MP4 mit 450 Frames und exaktem Timing bestätigt – bitte abspielen":"MP4 erstellt, aber Validierungswarnung – Diagnose prüfen");
+    }catch(e){run.status=cancelled?"cancelled":"failed";run.error=String(e);status(run.error);}
+    finally{run.wallMs=Math.round(performance.now()-started);lock(false);show();}
+  }
+  $("det-hevc").onclick=()=>deterministic("hevc");
+  $("det-avc").onclick=()=>deterministic("avc");
   $("hevc").onclick=()=>record("hevc");$("avc").onclick=()=>record("avc");
   $("abort").onclick=()=>{cancelled=true;stopCurrent?.();status("Abbruch angefordert …");};
   $("report").onclick=()=>{const blob=new Blob([JSON.stringify(report,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="sghnms-encoding-report.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);};

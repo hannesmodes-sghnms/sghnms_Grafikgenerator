@@ -8,3 +8,19 @@ function mp4(codec){const h=Buffer.alloc(8);h.writeUInt32BE(1,4);return Buffer.c
 const ab=b=>b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength);
 test("sample entries distinguish actual codecs",()=>{assert.deepEqual(inspectMp4(ab(mp4("hvc1"))).videoCodecs,["hvc1"]);assert.deepEqual(inspectMp4(ab(mp4("avc1"))).videoCodecs,["avc1"]);});
 test("reject non MP4 and truncated boxes",()=>{assert.throws(()=>inspectMp4(ab(Buffer.from("not an mp4"))));assert.throws(()=>inspectMp4(ab(mp4("avc1").subarray(0,-1))));});
+
+import {expectedFramesMatch,assessTrack} from "../public/reel-poc/encoding/deterministic-core.js";
+test("deterministic timestamps detect gaps and duplicates",()=>{
+  const times=Array.from({length:450},(_,i)=>i/30);
+  assert.equal(expectedFramesMatch(times,30,450),true);
+  assert.equal(expectedFramesMatch([...times].reverse(),30,450),true);
+  assert.equal(expectedFramesMatch(times.slice(1),30,450),false);
+  const bad=[...times];bad[10]=bad[9];
+  assert.equal(expectedFramesMatch(bad,30,450),false);
+});
+test("track validation requires actual codec, size, duration, count and timing",()=>{
+  const target={width:1080,height:1920,fps:30,seconds:15};
+  const track={codec:"hevc",width:1080,height:1920,duration:15,packetCount:450,averagePacketRate:30,timestampsMatch:true};
+  assert.equal(assessTrack(track,"hevc",target),true);
+  for(const patch of [{codec:"avc"},{width:720},{duration:14.5},{packetCount:449},{averagePacketRate:29},{timestampsMatch:false}])assert.equal(assessTrack({...track,...patch},"hevc",target),false);
+});
