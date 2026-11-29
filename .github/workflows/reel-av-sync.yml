@@ -1,0 +1,37 @@
+name: Reel mixed media AV sync (evaluation only)
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  av-sync:
+    if: github.head_ref == 'spike/reel-av-sync' || github.head_ref == 'spike/reel-phase0-device-qa'
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build static evaluation without data refresh
+        run: |
+          npm ci --no-audit --no-fund
+          npm run prepare:static
+          npm run prepare:pages
+          test ! -e dist/vendor/reel-heic
+          git diff --exit-code HEAD -- public/data
+      - name: Install pinned browser and current independent decoder tools
+        run: |
+          npm install --prefix "$RUNNER_TEMP/av-sync" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          node "$RUNNER_TEMP/av-sync/node_modules/playwright/cli.js" install webkit
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then brew install ffmpeg; fi
+          ffmpeg -version
+          ffprobe -version
+          ffmpeg -version | awk 'NR==1 { split($3,v,"."); if (v[1]+0 < 6) exit 1 }'
+      - name: Verify actual mixed HEVC and AVC with AAC and decoded sync markers
+        run: |
+          node --check scripts/probe-reel-av-sync.cjs
+          export PROBE_ROOT="$RUNNER_TEMP/av-sync/node_modules"
+          export FFMPEG_PATH="$(command -v ffmpeg)" FFPROBE_PATH="$(command -v ffprobe)"
+          node scripts/probe-reel-av-sync.cjs

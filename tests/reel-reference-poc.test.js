@@ -1,0 +1,2 @@
+import test from "node:test";import assert from "node:assert/strict";import {SCENES,SHORT} from "../public/reel-poc/offline/reference-core.js";
+test("reference uses every source once in fixed 30s timeline, and fixed 15s subset",()=>{assert.equal(SCENES.length*3,30);assert.equal(SHORT.length*3,15);assert.deepEqual(SCENES.flatMap(s=>s.p||[]).sort((a,b)=>a-b),Array.from({length:12},(_,i)=>i));assert.deepEqual(SCENES.filter(s=>s.type==="video").map(s=>s.v),[0,1]);assert.deepEqual(SHORT.map(i=>SCENES[i].type),["collage","video","crop","depth","data"]);});
