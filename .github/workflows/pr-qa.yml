@@ -57,7 +57,10 @@ jobs:
           node --check public/reel-poc/offline/sw.js
           node --check public/reel-poc/offline/store.js
           node --check scripts/prepare-reel-offline.js
-          node --test tests/reel-offline-poc.test.js tests/reel-data-poc.test.js tests/reel-person-poc.test.js tests/reel-crop-poc.test.js tests/reel-encoding-poc.test.js tests/reel-depth-poc.test.js tests/reel-mixed-poc.test.js tests/reel-compat-poc.test.js tests/reel-audio-poc.test.js
+          node --check public/reel-poc/instagram/reference.js
+          node --check public/reel-poc/instagram/reference-core.js
+          node --check public/reel-poc/instagram/reference-render.js
+          node --test tests/reel-instagram-poc.test.js tests/reel-offline-poc.test.js tests/reel-data-poc.test.js tests/reel-person-poc.test.js tests/reel-crop-poc.test.js tests/reel-encoding-poc.test.js tests/reel-depth-poc.test.js tests/reel-mixed-poc.test.js tests/reel-compat-poc.test.js tests/reel-audio-poc.test.js
       - name: Prepare static assets
         run: npm run prepare:static
       - name: Build Pages artifact without updating data
@@ -70,6 +73,7 @@ jobs:
           test -s dist/reel-poc/crop/index.html
           test -s dist/reel-poc/data/index.html
           test -s dist/reel-poc/offline/pack.json
+          test -s dist/reel-poc/instagram/index.html
           node --check dist/reel-poc/offline/sw.js
           test -s dist/vendor/reel-person/v1/yolox_nano.onnx
           test -s dist/vendor/reel-person/v1/LICENSE
@@ -108,3 +112,10 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/offline-probe" --ignore-scripts --no-audit --no-fund playwright@1.56.1
           export PLAYWRIGHT_PATH="$RUNNER_TEMP/offline-probe/node_modules/playwright"
           node scripts/probe-reel-offline.cjs
+      - name: One-off reference length and independent MP4 probe
+        if: github.head_ref == 'spike/reel-instagram'
+        timeout-minutes: 10
+        run: |
+          npm install --prefix "$RUNNER_TEMP/instagram-probe" --ignore-scripts --no-audit --no-fund playwright@1.56.1 @ffmpeg-installer/ffmpeg@1.1.0 @ffprobe-installer/ffprobe@2.1.2
+          export PROBE_ROOT="$RUNNER_TEMP/instagram-probe/node_modules"
+          node scripts/probe-reel-instagram.cjs
