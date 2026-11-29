@@ -9,12 +9,20 @@ async function main(){
  await p.goto(base+"reel-poc/instagram/");assert.equal(await p.locator("#lab").isVisible(),false);assert.equal(hits.filter(x=>x.endsWith("/edo.ttf")).length,0);
  await p.goto(base+"reel-poc/instagram/?reel=true");await p.locator("#lab").waitFor();
  const r=await p.evaluate(async()=>{
-  const {drawEdo}=await import("/reel-poc/shared/edo.js"),faces=[...document.fonts].filter(f=>f.family==="SGHNMS Edo");
+  const {drawEdo,loadEdo}=await import("/reel-poc/shared/edo.js"),face=await loadEdo();
   const c=document.createElement("canvas");c.width=1080;c.height=1920;const x=c.getContext("2d");x.fillStyle="#20385b";x.fillRect(0,0,1080,1920);drawEdo(x,"SG HANDBALL",540,690,100,900);const d=x.getImageData(0,560,1080,260).data;let white=0,black=0;for(let i=0;i<d.length;i+=4){if(d[i]>250&&d[i+1]>250&&d[i+2]>250)white++;if(d[i]<5&&d[i+1]<5&&d[i+2]<5)black++;}
-  x.font='100px "SGHNMS Edo"';const edo=x.measureText("SG HANDBALL").width;x.font="100px Arial";const arial=x.measureText("SG HANDBALL").width;return {faces:faces.map(f=>f.status),white,black,edo,arial};
- });console.log("EDO",JSON.stringify(r));assert.deepEqual(r.faces,["loaded"]);assert.ok(r.white>1000&&r.black>1000&&Math.abs(r.edo-r.arial)>1);
+  x.font='100px "SGHNMS Edo"';const edo=x.measureText("SG HANDBALL").width;x.font="100px Arial";const arial=x.measureText("SG HANDBALL").width;return {family:face.family,fontStatus:face.status,registered:document.fonts.has(face),fontCheck:document.fonts.check('100px "SGHNMS Edo"'),white,black,edo,arial};
+ });console.log("EDO",JSON.stringify(r));assert.equal(r.fontStatus,"loaded");assert.equal(r.registered,true);assert.equal(r.fontCheck,true);assert.ok(hits.some(x=>x.endsWith("/edo.ttf")));assert.ok(r.white>1000&&r.black>1000&&Math.abs(r.edo-r.arial)>1);
  const q=p.waitForEvent("download");await p.locator("#cover").click();const dl=await q;const data=fs.readFileSync(await dl.path());assert.equal(data.readUInt32BE(16),1080);assert.equal(data.readUInt32BE(20),1920);console.log("COVER",data.length);
- const pack=JSON.parse(fs.readFileSync(path.join(root,"reel-poc/offline/pack.json")));const font=pack.assets.find(x=>x.path==="../shared/edo.ttf");assert.ok(font);assert.equal(font.sha256,createHash("sha256").update(fs.readFileSync(path.join(root,"reel-poc/shared/edo.ttf"))).digest("hex"));console.log("OFFLINE_FONT",JSON.stringify(font));assert.equal(errors.length,0);console.log("FINAL_RESULT passed");
- }finally{await b.close();s.close();}
+ const pack=JSON.parse(fs.readFileSync(path.join(root,"reel-poc/offline/pack.json")));const font=pack.assets.find(x=>x.path==="../shared/edo.ttf");assert.ok(font);assert.equal(font.sha256,createHash("sha256").update(fs.readFileSync(path.join(root,"reel-poc/shared/edo.ttf"))).digest("hex"));console.log("OFFLINE_FONT",JSON.stringify(font));
+ await p.locator("#avc").click();await p.waitForFunction(()=>!document.getElementById("avc").disabled,{},{timeout:120000});
+ const run=JSON.parse(await p.locator("#diagnostics").textContent()).runs.at(-1);console.log("EDO_EXPORT",JSON.stringify(run));assert.equal(run.status,"deterministic-output");assert.equal(run.track.packetCount,450);
+ await p.goto(base+"reel-poc/offline/?reel=true");await p.locator("#lab").waitFor();
+ await p.locator("#install").click();await p.waitForFunction(()=>document.getElementById("pack").textContent.startsWith("Offline-Paket vollständig")&&!document.getElementById("install").disabled,{},{timeout:150000});
+ const context=p.context();await context.setOffline(true);await p.close();
+ await new Promise(resolve=>{s.close(resolve);s.closeAllConnections();});await assert.rejects(fetch(base,{signal:AbortSignal.timeout(3000)}));
+ const off=await context.newPage();await off.goto(base+"reel-poc/offline/?reel=true");await off.locator("#lab").waitFor();
+ const f=await off.evaluate(async()=>{const {loadEdo}=await import("/reel-poc/shared/edo.js");const face=await loadEdo();return {online:navigator.onLine,status:face.status,registered:document.fonts.has(face)};});console.log("EDO_OFFLINE",JSON.stringify(f));assert.deepEqual(f,{online:false,status:"loaded",registered:true});assert.equal(errors.length,0);console.log("FINAL_RESULT passed");
+ }finally{await b.close();if(s.listening)s.close();}
 }
 main().catch(e=>{console.error(e);process.exitCode=1;s.close();});
