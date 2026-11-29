@@ -58,7 +58,7 @@ export async function encodeDeterministic({canvas,draw,kind,cancelled,progress,r
   if(!target.buffer)throw Error("Kein MP4-Buffer erzeugt");
   const buffer=target.buffer instanceof ArrayBuffer?target.buffer:target.buffer.buffer.slice(target.buffer.byteOffset,target.buffer.byteOffset+target.buffer.byteLength);
   run.bytes=buffer.byteLength;
-  run.inspection=inspectMp4(buffer);
+  run.inspection=inspectMp4(buffer,{audioEdit:!!audioBuffer});
   if(!run.inspection.videoCodecs.some(c=>CODECS[kind].prefixes.includes(c)))throw Error("MP4 enthält nicht den gewählten Codec");
   const blob=new Blob([buffer],{type:"video/mp4"});
   const validationStart=performance.now();
@@ -90,6 +90,7 @@ export async function encodeDeterministic({canvas,draw,kind,cancelled,progress,r
     if(audioBuffer){
       if(!audioTrack)throw Error("Erwartete AAC-Tonspur fehlt.");
       run.audioTrack={codec:await audioTrack.getCodec(),codecString:await audioTrack.getCodecParameterString(),channels:await audioTrack.getNumberOfChannels(),sampleRate:await audioTrack.getSampleRate(),firstTimestamp:await audioTrack.getFirstTimestamp(),endTimestamp:await audioTrack.computeDuration(),canDecode:await audioTrack.canDecode()};
+      run.audioTrack.edit=run.inspection.audioEdit;
       run.audioValidated=assessAudio(run.audioTrack,seconds);
     }else if(audioTrack)throw Error("Unerwartete Audiospur im stummen Export.");
     run.validationMs=Math.round(performance.now()-validationStart);

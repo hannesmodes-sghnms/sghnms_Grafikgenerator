@@ -60,7 +60,9 @@ jobs:
           node --check public/reel-poc/instagram/reference.js
           node --check public/reel-poc/instagram/reference-core.js
           node --check public/reel-poc/instagram/reference-render.js
-          node --test tests/reel-instagram-poc.test.js tests/reel-offline-poc.test.js tests/reel-data-poc.test.js tests/reel-person-poc.test.js tests/reel-crop-poc.test.js tests/reel-encoding-poc.test.js tests/reel-depth-poc.test.js tests/reel-mixed-poc.test.js tests/reel-compat-poc.test.js tests/reel-audio-poc.test.js
+          node --check public/reel-poc/offline/reference.js
+          node --check public/reel-poc/offline/reference-core.js
+          node --test tests/reel-reference-poc.test.js tests/reel-instagram-poc.test.js tests/reel-offline-poc.test.js tests/reel-data-poc.test.js tests/reel-person-poc.test.js tests/reel-crop-poc.test.js tests/reel-encoding-poc.test.js tests/reel-depth-poc.test.js tests/reel-mixed-poc.test.js tests/reel-compat-poc.test.js tests/reel-audio-poc.test.js
       - name: Prepare static assets
         run: npm run prepare:static
       - name: Build Pages artifact without updating data
@@ -73,6 +75,8 @@ jobs:
           test -s dist/reel-poc/crop/index.html
           test -s dist/reel-poc/data/index.html
           test -s dist/reel-poc/offline/pack.json
+          test -s dist/reel-poc/offline/reference.html
+          test ! -e dist/vendor/reel-heic
           test -s dist/reel-poc/instagram/index.html
           node --check dist/reel-poc/offline/sw.js
           test -s dist/vendor/reel-person/v1/yolox_nano.onnx
@@ -133,6 +137,15 @@ jobs:
         run: |
           git fetch --no-tags --depth=1 origin cbb46b6446ee406ef873b1fd41c3c8790c4d77e1
           git diff --exit-code cbb46b6446ee406ef873b1fd41c3c8790c4d77e1 HEAD -- public/index.html public/app.js public/config.js public/match-utils.js public/single-match.js public/story-format.js public/pwa.js public/sw.js public/manifest.json public/slide.css public/slide-base.css public/single-slide.css public/assets public/data
+          npm install --prefix "$RUNNER_TEMP/graphics-probe" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          export PLAYWRIGHT_PATH="$RUNNER_TEMP/graphics-probe/node_modules/playwright"
+          node scripts/probe-graphics-regression.cjs
+      - name: Phase 0 entry isolation and full graphics regression
+        if: github.head_ref == 'spike/reel-phase0-device-qa'
+        timeout-minutes: 10
+        run: |
+          git fetch --no-tags --depth=1 origin f9a1fced9fab232a1500d25263232a4fb73cdc4e
+          git diff --exit-code f9a1fced9fab232a1500d25263232a4fb73cdc4e HEAD -- public/app.js public/styles.css public/config.js public/match-utils.js public/single-match.js public/story-format.js public/pwa.js public/sw.js public/manifest.json public/slide.css public/slide-base.css public/single-slide.css public/assets public/data
           npm install --prefix "$RUNNER_TEMP/graphics-probe" --ignore-scripts --no-audit --no-fund playwright@1.56.1
           export PLAYWRIGHT_PATH="$RUNNER_TEMP/graphics-probe/node_modules/playwright"
           node scripts/probe-graphics-regression.cjs

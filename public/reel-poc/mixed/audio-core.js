@@ -22,9 +22,22 @@ export function copyAudioChunk(target,source,layout,timestamp,volume,fadeSeconds
   return to-from;
 }
 export function assessAudio(track,seconds){
-  // AAC access units are 1024 samples; allow up to two units for encoder priming/padding.
+  if(track.codec!=="aac"||![1,2].includes(track.channels)||![44100,48000].includes(track.sampleRate)
+    ||track.canDecode!==true||!Number.isFinite(seconds)||seconds<=0
+    ||!Number.isFinite(track.firstTimestamp)||!Number.isFinite(track.endTimestamp))return false;
+  // Retain the original end/padding tolerance. A negative raw packet PTS is
+  // not the presentation start if an explicit MP4 edit removes the priming.
   const tolerance=2*1024/track.sampleRate+.002;
-  return track.codec==="aac"&&[1,2].includes(track.channels)&&[44100,48000].includes(track.sampleRate)
-    &&Number.isFinite(track.firstTimestamp)&&Math.abs(track.firstTimestamp)<=tolerance
-    &&Number.isFinite(track.endTimestamp)&&Math.abs(track.endTimestamp-seconds)<=tolerance&&track.canDecode===true;
+  if(Math.abs(track.endTimestamp-seconds)>tolerance)return false;
+  const e=track.edit;
+  if(e==null)return Math.abs(track.firstTimestamp)<=.002;
+  if(![e.movieScale,e.mediaScale,e.mediaTime,e.duration].every(Number.isSafeInteger)
+    ||e.movieScale<=0||e.mediaScale<=0||e.mediaTime<0||e.duration<=0||e.rate!==1)return false;
+  const trim=e.mediaTime/e.mediaScale,presentationDuration=e.duration/e.movieScale;
+  // Bound accepted priming to four AAC access units, covering the independently
+  // measured 3136-sample encoder delay. No positive leading gap or arbitrary edit.
+  if(trim>4*1024/track.sampleRate||track.firstTimestamp>.002)return false;
+  if(Math.abs(track.firstTimestamp+trim)>.002)return false;
+  return Math.abs(presentationDuration-seconds)<=tolerance
+    &&Math.abs(presentationDuration-track.endTimestamp)<=.002+1/e.movieScale;
 }

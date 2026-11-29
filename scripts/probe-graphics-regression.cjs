@@ -50,7 +50,25 @@ async function main(){
     // One representative ZIP per viewport, inspect CRC and entries with Python stdlib.
     if(mode==="inclusion-results"&&format==="post"){const q=page.waitForEvent("download",{timeout:60000});await page.locator(".download-all").click();const zip=path.join(tmp,viewport.width+".zip");await(await q).saveAs(zip);console.log("ZIP",execFileSync("python3",["-c","import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; assert len(z.namelist())>=2; assert all(x.endswith('.png') for x in z.namelist()); print(len(z.namelist()))",zip],{encoding:"utf8"}).trim());}
    }
-   for(const flag of ["?reel=false","?reel=true&reel=true","?reel=true"]){await page.goto(origin+"/"+flag);await page.waitForFunction(()=>!document.querySelector("#generator-form button").disabled);assert.equal(await page.locator("#mode option").count(),6);}
+   for(const flag of ["","?reel=false","?reel=True","?reel=true&reel=true","?reel=true&reel=false","?reel=true"]){
+    await page.goto(origin+"/"+flag);await page.waitForFunction(()=>!document.querySelector("#generator-form button").disabled);
+    assert.equal(await page.locator("#mode option").count(),6);
+    assert.equal(await page.locator("#reel-entry").count(),flag==="?reel=true"?1:0);
+    assert.equal(await page.locator("#generator-form").isVisible(),true);
+    if(flag==="?reel=true"){
+     assert.equal(await page.locator("#reel-panel").isVisible(),false);
+     const original=await page.locator("#from").inputValue();
+     await page.locator("#reel-tab").click();
+     assert.equal(await page.locator("#generator-form").isVisible(),false);
+     assert.equal(await page.locator("#reel-panel").isVisible(),true);
+     assert.equal(await page.locator("#reel-panel a").count(),9);
+     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+     assert.match(await page.getByRole("link",{name:/15-\/30-Sekunden-Referenzbenchmark/}).getAttribute("href"),/^\.\/reel-poc\/offline\/reference\.html\?reel=true$/);
+     await page.locator("#graphics-tab").click();
+     assert.equal(await page.locator("#generator-form").isVisible(),true);
+     assert.equal(await page.locator("#from").inputValue(),original);
+    }
+   }
    const reelRequests=requests.filter(u=>/\/reel-poc\/|\/vendor\/(mediabunny|reel-depth|reel-person)\//.test(u));console.log("ISOLATION",JSON.stringify({viewport:viewport.width,reelRequests,errors,missing:[...new Set(missing)]}));assert.equal(reelRequests.length,0);assert.equal(errors.length,0);
    await ctx.close();
   }
