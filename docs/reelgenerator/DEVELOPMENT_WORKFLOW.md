@@ -1,0 +1,24 @@
+# Development and deployment workflow
+
+Status: agreed operating model, 2026-11-29. Supersedes any earlier suggestion of a second preview repository or a permanent preview deployment.
+
+## Branches and testing
+
+- Single source repository and existing production Pages URL. main deploys via the existing workflow.
+- Short-lived docs/chore/spike/feat/fix branches start at current main; PR back to main with mandatory checks. No long-lived preview branch necessary. Codespaces or local checkout for branch-level testing, no permanent hosted staging.
+- Phase 0 spikes are experimental; retain evidence in docs/PoC and only ship opt-in harnesses after QA if live browser testing is necessary. Do not publish unfinished application features by default.
+- During development use https://hannesmodes-sghnms.github.io/sghnms_Grafikgenerator/?reel=true to expose the future Reel tab and then select it. This is a proposed future interface, not currently implemented. Without that exact parameter graphics must be unchanged, including DOM/visual/export and network behavior apart from the smallest isolated bootstrap. No Reel CSS, libraries, models or service worker pre-cache on ordinary visits. No authentication is implied by this flag.
+- Use separate Reel storage and cache namespaces; keep normal PWA behavior and existing data refresh intact. Verify updates and offline navigation. Never store private media in Codespaces, repository or CI; import locally in browser only.
+- Codespaces: open desired PR branch, npm start (port 3000). Local browser performs actual client-side rendering. Use existing live data read-only for visual checks when necessary. No refresh in setup or PR QA.
+
+## QA and releases
+
+PR QA: npm ci; npm run qa; npm run prepare:static; npm run prepare:pages. No npm run update:data, no npm run build (includes refresh), no new test dataset. Existing repository match snapshots are empty placeholders; warnings are expected, not evidence of full rendering regression coverage. The existing production scheduled/deploy workflow is not modified.
+
+Future phase checks: unit, integration, visual regression, Playwright, actual device tests, actual MP4/PNG validation; add in increments after PoC. Record exact browser/device and commit for evidence. For UI changes compare graphics without flag on desktop/mobile and check no Reel resource loading; check flagged entry separately. Test all graphics modes against existing published data if required without changing it. Automated tests cannot substitute for HEVC hardware, iOS/Android and Instagram acceptance.
+
+Enable repository auto-merge and required check "QA / static build (no data refresh)" for main once the workflow has run; require PR, block force pushes/deletion, require branch up to date. No automatic merge that bypasses applicable manual QA. User releases phases separately. Squash feature PRs, delete merged short-lived branches. Keep PRs small and link requirement IDs. If a hidden feature affects ordinary graphics, revert PR promptly; no second deployment needed.
+
+## Initial scope
+
+Documentation, CI, Codespaces and planning only. No UI, feature-flag implementation, libraries, runtime, data or production deployment changes. Existing Pages deploy may run normally when this PR is merged; no change to cadence. The first implementation milestone is Phase 0, not Foundation. See [PoC backlog](POC_BACKLOG.md).
