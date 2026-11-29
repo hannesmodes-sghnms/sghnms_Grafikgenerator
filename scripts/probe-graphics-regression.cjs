@@ -61,7 +61,9 @@ async function main(){
      await page.locator("#reel-tab").click();
      assert.equal(await page.locator("#generator-form").isVisible(),false);
      assert.equal(await page.locator("#reel-panel").isVisible(),true);
-     assert.equal(await page.locator("#reel-panel a").count(),9);
+     assert.equal(await page.locator("#reel-panel ul a").count(),9);
+     assert.equal(await page.locator("#reel-panel a").count(),10);
+     assert.equal(await page.locator("#reel-app-link").getAttribute("href"),"./reels/?reel=true");
      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
      assert.match(await page.getByRole("link",{name:/15-\/30-Sekunden-Referenzbenchmark/}).getAttribute("href"),/^\.\/reel-poc\/offline\/reference\.html\?reel=true$/);
      await page.locator("#graphics-tab").click();
@@ -69,7 +71,7 @@ async function main(){
      assert.equal(await page.locator("#from").inputValue(),original);
     }
    }
-   const reelRequests=requests.filter(u=>/\/reel-poc\/|\/vendor\/(mediabunny|reel-depth|reel-person)\//.test(u));console.log("ISOLATION",JSON.stringify({viewport:viewport.width,reelRequests,errors,missing:[...new Set(missing)]}));assert.equal(reelRequests.length,0);assert.equal(errors.length,0);
+   const reelRequests=requests.filter(u=>/\/reels\/|\/reel-poc\/|\/vendor\/(mediabunny|reel-depth|reel-person)\//.test(u));console.log("ISOLATION",JSON.stringify({viewport:viewport.width,reelRequests,errors,missing:[...new Set(missing)]}));assert.equal(reelRequests.length,0);assert.equal(errors.length,0);
    await ctx.close();
   }
   console.log("FINAL_RESULT passed");

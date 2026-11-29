@@ -15,3 +15,7 @@
 3. Opt-in application entry and basic project/media UI; graphics default and isolated lazy resources.
 4. Shared frame renderer and preview/export foundation, offline packaging/lifecycle and end-to-end CI.
 5. Phase 1 acceptance and explicit Phase 2 decision. Full MVP workflows and design not claimed at Foundation.
+
+
+## Progress
+#65 merged, CI 46308188818 (63 unit tests). #66 merged, CI 46308567857 (transactional storage incl quota rollback, multi-tab and offline IO). #67 candidate: exact opt-in application entry and basic local project/media/scene reference UI, actual decode and graphics regression CI pending.
