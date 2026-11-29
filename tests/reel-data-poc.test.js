@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readMatches,readFlow,resultAt,clock} from "../public/reel-poc/data/data-core.js";
+import {readMatches,readFlow,resultAt,clock,resultCatalog,cacheCatalog,restoreCatalog,selectCatalog} from "../public/reel-poc/data/data-core.js";
 const m={id:1,date:"2026-11-29",ownTeamId:"86805",ownTeam:{label:"HERREN 1",ageGroup:"senior"},home:{id:99,name:"Gegner"},away:{id:86805,name:"SG"},result:{home:1,away:2},status:{finished:true,live:false},competitionScope:"league",statsRelevant:true,analyticsAvailable:true,analyticsPath:"match-analytics/1.json",quality:{analyticsEligible:true,eventScoreMatchesOfficial:true}};
 const payload=matches=>({generatedAt:"2026-11-29T12:00:00Z",matches});
 test("official score orientation, explicit scope and live exclusion",()=>{const p=payload([m,{...m,id:2,competitionScope:"nonLeague",statsRelevant:false},{...m,id:3,status:{finished:true,live:true}},{...m,id:4,result:{home:null,away:0}}]);const a=readMatches(p);assert.equal(a.matches.length,1);assert.deepEqual([a.matches[0].own,a.matches[0].other,a.matches[0].home],[2,1,false]);assert.equal(readMatches(p,"all").matches.length,2);assert.equal(readMatches(p,"tournament").matches.length,1);});
@@ -9,3 +9,10 @@ const detail={match:{id:1,ownTeamId:"86805",ownTeam:{ageGroup:"senior"}},quality
 test("flow preserves official sequence and discards individual fields",()=>{const a=readMatches(payload([m])).matches[0],f=readFlow(a,detail);assert.deepEqual(f.goals[0],{seconds:12,own:1,other:0});assert.equal(resultAt(a,f,0).own,0);assert.deepEqual([resultAt(a,f,1).own,resultAt(a,f,1).other],[2,1]);assert.equal(clock(90),"1:30");});
 test("flow rejects wrong score or backwards time",()=>{const a=readMatches(payload([m])).matches[0];assert.throws(()=>readFlow(a,{...detail,analytics:{...detail.analytics,matchFlow:[...detail.analytics.matchFlow].reverse()}}));assert.throws(()=>readFlow(a,{...detail,analytics:{...detail.analytics,score:{final:{own:3,opponent:1}}}}));assert.throws(()=>readFlow({...a,flowAllowed:false},detail));});
 test("count-up reaches exact end result without event claim",()=>{const a=readMatches(payload([m])).matches[0];assert.equal(resultAt(a,null,0).own,0);assert.deepEqual(resultAt(a,null,1),{own:2,other:1,seconds:null,progress:1});});
+
+test("cached catalog preserves only team results and refuses stale flow authority",()=>{
+ const catalog=resultCatalog(payload([m,{...m,id:2,competitionScope:"nonLeague",statsRelevant:false,ownTeam:{label:"Jugend",ageGroup:"E"},ownTeamId:"99",home:{id:99,name:"SG"},away:{id:86805,name:"Gegner"},players:["never retain"]}]));
+ const cached=cacheCatalog(catalog);assert.equal(cached.matches.length,2);assert.ok(!JSON.stringify(cached).includes("players"));assert.ok(!JSON.stringify(cached).includes("flowAllowed"));
+ const restored=restoreCatalog(cached);assert.ok(restored.matches.every(x=>x.flowAllowed===false));assert.equal(selectCatalog(restored,"league","86805").length,1);assert.equal(selectCatalog(restored,"all","99").length,1);assert.equal(selectCatalog(restored,"tournament","86805").length,0);
+ assert.throws(()=>resultCatalog(payload([])));assert.throws(()=>restoreCatalog({...cached,matches:[...cached.matches,cached.matches[0]]}));assert.throws(()=>restoreCatalog({...cached,schema:2}));
+});

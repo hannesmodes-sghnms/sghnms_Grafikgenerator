@@ -1,0 +1,29 @@
+name: Reel data catalog resilience
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  data-resilience:
+    if: github.head_ref == 'spike/reel-data-resilience'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          npm ci --no-audit --no-fund
+          node --test tests/reel-data-poc.test.js
+          npm run prepare:static
+          npm run prepare:pages
+          test ! -e dist/vendor/reel-heic
+          git diff --exit-code HEAD -- public/data
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/data-resilience" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg; fi
+      - run: |
+          export PLAYWRIGHT_PATH="$RUNNER_TEMP/data-resilience/node_modules/playwright"
+          node scripts/probe-reel-data-resilience.cjs
