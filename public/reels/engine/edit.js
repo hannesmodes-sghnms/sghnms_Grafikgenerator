@@ -1,6 +1,31 @@
 import {normalizeProject,MAX_FRAMES} from "./project.js";
 import {compileTimeline,frameAt} from "./timeline.js";
-function withScenes(project,scenes){
+import {templateProfile} from "./templates.js";
+// Fixed length: adjust only enabled, unlocked scenes without manual timing/trim.
+function rebalance(p,scenes,target,protectedIds=new Set()){
+ const total=scenes.reduce((n,s)=>n+(s.enabled?s.durationFrames:0),0);
+ if(total===target)return scenes;
+ const media=new Map(p.media.map(m=>[m.id,m]));
+ const rows=scenes.map((s,i)=>{
+  if(!s.enabled||s.locked||protectedIds.has(s.id)||s.manualOverrides.some(x=>x==="duration"||x==="trim"))return null;
+  const max=s.trim?Math.min(MAX_FRAMES,media.get(s.mediaRefs[0]).sourceFrames-s.trim.startFrame):MAX_FRAMES;
+  return {i,old:s.durationFrames,n:s.durationFrames,min:Math.min(15,s.durationFrames),max};
+ }).filter(Boolean);
+ let delta=target-total;
+ const capacity=rows.reduce((n,r)=>n+(delta>0?r.max-r.n:r.n-r.min),0);
+ if(Math.abs(delta)>capacity)throw Error("Feste Gesamtlänge nicht erreichbar: gesperrte oder manuell gesetzte Dauern und Videogrenzen bleiben erhalten.");
+ const direction=Math.sign(delta);
+ // Proportional changes with deterministic source-order tie break and exact integer total.
+ while(delta!==0){
+  let best=null,score=Infinity;
+  for(const r of rows){if(direction>0?r.n>=r.max:r.n<=r.min)continue;const cost=Math.abs(r.n+direction-r.old)/r.old;if(cost<score){score=cost;best=r;}}
+  if(!best)throw Error("Feste Gesamtlänge nicht erreichbar.");
+  best.n+=direction;delta-=direction;
+ }
+ const result=[...scenes];for(const r of rows){if(r.n===r.old)continue;const s=scenes[r.i];result[r.i]={...s,durationFrames:r.n,trim:s.trim?{startFrame:s.trim.startFrame,endFrameExclusive:s.trim.startFrame+r.n}:null};}return result;
+}
+function withScenes(project,scenes,{mode=project.timingMode,target=project.fixedFrames,protectedIds=new Set()}={}){
+ if(mode==="fixed")scenes=rebalance(project,scenes,target,protectedIds);
  const total=scenes.reduce((n,s)=>n+(s.enabled?s.durationFrames:0),0),old=compileTimeline(project);
  // Preserve selected cover's scene and local frame whenever that scene survives.
  let frame=total?Math.min(project.cover.frame??0,total-1):null;
@@ -8,18 +33,32 @@ function withScenes(project,scenes){
   const at=frameAt(old,project.cover.frame);let start=0;
   for(const s of scenes){if(!s.enabled)continue;if(s.id===at.sceneId){frame=start+Math.min(at.localFrame,s.durationFrames-1);break;}start+=s.durationFrames;}
  }
- return normalizeProject({...project,scenes,cover:{type:"frame",frame}});
+ return normalizeProject({...project,scenes,timingMode:mode,fixedFrames:mode==="fixed"?target:null,cover:{type:"frame",frame}});
 }
 export function editScene(raw,id,action){
  const p=normalizeProject(raw),i=p.scenes.findIndex(s=>s.id===id);
  if(i<0)throw Error("Szene nicht gefunden.");
- const scenes=[...p.scenes],s=scenes[i];
+ const scenes=[...p.scenes],s=scenes[i],protectedIds=new Set([id]);
  switch(action.type){
   case "move":{
    if(![-1,1].includes(action.delta))throw Error("Ungültige Sortierung.");
    const j=i+action.delta;if(j<0||j>=scenes.length)return p;[scenes[i],scenes[j]]=[scenes[j],scenes[i]];break;
   }
-  case "duplicate":scenes.splice(i+1,0,{...s,id:action.newId,locked:false});break;
+  case "move-to":{
+   const j=scenes.findIndex(x=>x.id===action.targetId);if(j<0)throw Error("Zielszene nicht gefunden.");if(i===j)return p;
+   scenes.splice(i,1);scenes.splice(j,0,s);break;
+  }
+  case "duplicate":scenes.splice(i+1,0,{...s,id:action.newId,locked:false});protectedIds.add(action.newId);break;
+  case "replace":{
+   const slot=action.slot,old=p.media.find(m=>m.id===s.mediaRefs[slot]),next=p.media.find(m=>m.id===action.mediaId);
+   if(!Number.isSafeInteger(slot)||!old||!next||old.kind!==next.kind)throw Error("Nur Medien desselben Typs können ausgetauscht werden.");
+   if(old.id===next.id)return p;
+   if(s.mediaRefs.includes(next.id))throw Error("Medium ist bereits in dieser Collage enthalten.");
+   if(s.trim&&s.trim.endFrameExclusive>next.sourceFrames)throw Error("Ersatzclip ist für den vorhandenen Ausschnitt zu kurz.");
+   if(s.originalAudioEnabled&&!next.hasAudio)throw Error("Ersatzclip besitzt keinen Originalton.");
+   const mediaRefs=[...s.mediaRefs];mediaRefs[slot]=next.id;
+   scenes[i]={...s,mediaRefs,manualOverrides:[...new Set([...s.manualOverrides,"media"])]};break;
+  }
   case "remove":scenes.splice(i,1);break;
   case "toggle":scenes[i]={...s,enabled:!s.enabled};break;
   case "lock":scenes[i]={...s,locked:!s.locked};break;
@@ -37,5 +76,33 @@ export function editScene(raw,id,action){
   }
   default:throw Error("Unbekannte Szenenaktion.");
  }
- return withScenes(p,scenes);
+ return withScenes(p,scenes,{protectedIds});
+}
+
+export function setTiming(raw,mode,target=null){
+ const p=normalizeProject(raw);
+ if(mode==="flexible")return withScenes(p,p.scenes,{mode,target:null});
+ if(mode!=="fixed"||!Number.isSafeInteger(target)||target<1||target>MAX_FRAMES)throw Error("Ungültige feste Gesamtlänge.");
+ return withScenes(p,p.scenes,{mode,target});
+}
+export function appendScene(raw,scene){
+ const p=normalizeProject(raw);
+ return withScenes(p,[...p.scenes,scene],{protectedIds:new Set([scene.id])});
+}
+// Regeneration changes only automatic motion fields. Locked, disabled and
+// manually overridden scenes are unchanged, including their other properties.
+export function regenerateMotion(raw,id=null){
+ const p=normalizeProject(raw),cfg=templateProfile(p.template.id,p.template.version),byId=new Map(p.media.map(m=>[m.id,m]));
+ if(id!==null&&!p.scenes.some(s=>s.id===id))throw Error("Szene nicht gefunden.");
+ let changed=0;
+ const scenes=p.scenes.map(s=>{
+  if((id!==null&&s.id!==id)||s.locked||!s.enabled||s.manualOverrides.includes("motion")||s.mediaRefs.some(m=>byId.get(m).kind==="video"))return s;
+  const options=cfg.motion.filter(([type])=>type!=="parallax"||s.mediaRefs.length===1);
+  if(!options.length)return s;
+  const i=options.findIndex(([type,direction])=>s.motion.type===type&&s.motion.direction===direction);
+  const [type,direction]=options[(i+1)%options.length],motion={type,direction,intensity:type==="none"?0:cfg.intensity};
+  if(JSON.stringify(motion)===JSON.stringify(s.motion))return s;
+  changed++;return {...s,motion};
+ });
+ return {project:withScenes(p,scenes),changed};
 }
