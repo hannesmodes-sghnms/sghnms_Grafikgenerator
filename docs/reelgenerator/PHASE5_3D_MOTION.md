@@ -70,3 +70,19 @@ A duration recommendation is shown only after the editor itself has selected a 3
 If WebGL2 is unavailable or the photo is technically unsuitable (including the existing >3:1 aspect-ratio gate), the editor offers a deterministic 2D alternative. Landscape photos get a conservative pan; portrait/square photos a conservative zoom. The editor must confirm the choice in a dialog, and even then only the unsaved fields change. “Szeneneinstellungen speichern” remains the sole scene mutation.
 
 The new pure guidance module is part of the one shared offline application pack. Tests cover percentile robustness, outliers, bounded duration, deterministic 2D choice, device-unavailable browser path, confirmation, unchanged stored project during guidance, reuse of the frozen depth artifact and no model reinference. CI pending.
+
+
+## 5D candidate — device-dependent frozen depth quality
+
+DEPTH-07 uses three local profiles:
+- **sparsam / economy:** depth artifact max side 384 px, depth-model target 322 px;
+- **ausgewogen / balanced:** max side 512 px, model target 420 px;
+- **hoch / high:** max side 768 px, model target 518 px.
+
+Selection uses only local coarse device capabilities: `navigator.deviceMemory` when available, `hardwareConcurrency`, and WebGL2 max texture size. Any clearly constrained metric selects economy. High is selected only when memory ≥ 8 GiB, concurrency ≥ 8 and max texture ≥ 8192 are all available; otherwise the conservative default is balanced. No capability data leaves the device or is stored as user tracking.
+
+New depth artifacts freeze their selected quality. Validation derives expected dimensions from that frozen quality. Legacy artifacts without a quality field are explicitly interpreted and validated as the previous high/768 contract. **Current device quality never invalidates an existing artifact.** Camera changes, editor reopen and moving a project to a different-capability browser therefore reuse the exact stored depth bytes unless the artifact is genuinely missing/corrupt.
+
+The worker still uses the same pinned local Depth Anything V2 model/runtime; only the aspect-preserving model input target changes in 14-pixel patch multiples. Existing PoC callers that omit a target retain 518/high semantics. The editor's depth report and 3D guidance expose the frozen quality label.
+
+Tests cover deterministic profile selection, monotonic artifact/model dimensions, invalid quality, real legacy-high validation, rejection of a low-resolution artifact masquerading as legacy high, and the actual application model path using the capability-selected profile. CI pending.
