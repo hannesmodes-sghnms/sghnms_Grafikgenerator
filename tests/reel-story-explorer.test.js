@@ -1,0 +1,45 @@
+import test from "node:test";import assert from "node:assert/strict";
+import {periodBounds,teamGroup} from "../public/reels/engine/data-periods.js";
+import {adaptCatalog,selectData,freezeData,normalizeDataSnapshot} from "../public/reels/engine/data-catalog.js";
+import {storySuggestions,adoptStory,readRotation,recordRotation} from "../public/reels/engine/story.js";
+import {prepareDataView} from "../public/reels/engine/data-motion.js";
+const generatedAt="2026-11-30T12:00:00Z";
+const match=(id,date,teamId,label,own,other)=>({id,date,ownTeamId:String(teamId),ownTeam:{label},home:{id:teamId,name:"SG"},away:{id:99,name:"Gegner"},result:{home:own,away:other},status:{finished:true,live:false},competitionScope:"league",statsRelevant:true});
+const rows=[match(1,"2026-11-01",1,"WJE 2",20,25),match(2,"2026-11-08",1,"WJE 2",20,25),match(3,"2026-11-15",1,"WJE 2",25,24),match(4,"2026-11-22",1,"WJE 2",35,30),match(5,"2026-11-01",2,"HERREN 1",5,15),match(6,"2026-11-15",2,"HERREN 1",7,12),match(7,"2026-11-29",2,"HERREN 1",10,11)];
+const catalog=adaptCatalog("results",{generatedAt,matches:rows});
+test("Berlin calendar presets use dates, Monday-Sunday weeks and Friday-Sunday weekends",()=>{
+ assert.deepEqual(periodBounds("weekend","2026-11-30"),{from:"2026-11-27",to:"2026-11-29"});
+ assert.deepEqual(periodBounds("weekend","2026-11-28"),{from:"2026-11-27",to:"2026-11-29"});
+ assert.deepEqual(periodBounds("week","2026-01-01"),{from:"2025-12-29",to:"2026-01-04"});
+ assert.deepEqual(periodBounds("month","2028-02-29"),{from:"2028-02-01",to:"2028-02-29"});
+ assert.deepEqual(periodBounds("quarter","2026-12-31"),{from:"2026-10-01",to:"2026-12-31"});
+ assert.deepEqual(periodBounds("year","2026-12-31"),{from:"2026-01-01",to:"2026-12-31"});
+ assert.deepEqual(periodBounds("season","2027-01-01"),{from:"2026-07-01",to:"2027-06-30"});
+ assert.throws(()=>periodBounds("month","2026-02-30"));
+});
+test("group and last-X filters are explicit and survive snapshot roundtrip",()=>{
+ assert.equal(teamGroup("WJE 2","E"),true);assert.equal(teamGroup("HERREN 1","youth"),false);
+ assert.equal(selectData(catalog,{group:"E"}).length,4);assert.equal(selectData(catalog,{group:"senior"}).length,3);
+ assert.deepEqual(selectData(catalog,{last:2}).map(r=>r.id),["7","4"]);
+ const snapshot=freezeData(catalog,{group:"youth",last:2});assert.deepEqual(snapshot.rows.map(r=>r.id),["4","3"]);assert.deepEqual(normalizeDataSnapshot(snapshot),snapshot);
+ assert.throws(()=>selectData(catalog,{last:501}));assert.throws(()=>selectData(catalog,{group:"bogus"}));
+});
+test("stories remain factual and round-robin includes a losing team before another topic for a winner",()=>{
+ const topics=storySuggestions(catalog);assert.equal(new Set(topics.slice(0,2).map(s=>s.teamId)).size,2);assert.ok(topics.some(s=>s.teamId==="2"&&s.rule==="close"));assert.ok(topics.some(s=>s.teamId==="1"&&s.rule==="wins"));assert.ok(topics.some(s=>s.teamId==="1"&&s.rule==="goals"));
+ const cut=storySuggestions(catalog,{to:"2026-11-15"});assert.ok(cut.some(s=>s.rule==="loss-end"));assert.ok(cut.some(s=>s.rule==="first-win"&&s.detail.includes("nicht zwingend der Saison")));
+ const ranked=storySuggestions(catalog,{},[{teamId:"1",count:2,last:10}]);assert.equal(ranked[0].teamId,"2");
+ const ambiguous=adaptCatalog("results",{generatedAt,matches:[...rows,match(8,"2026-11-22",1,"WJE 2",1,2)]});assert.ok(!storySuggestions(ambiguous,{teamId:"1",last:2}).some(s=>["wins","loss-end","first-win","goals"].includes(s.rule)));
+});
+test("manual adoption freezes only the selected evidence and never writes rotation until explicitly recorded",()=>{
+ const map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)};
+ const f={last:2},topics=storySuggestions(catalog,f,readRotation(storage)),item=topics.find(s=>s.teamId==="1");
+ const adopted=adoptStory(catalog,f,[],item.id);assert.deepEqual(adopted.snapshot.rows.map(r=>r.id),["4"]);assert.equal(adopted.snapshot.filter.last,2);assert.equal(prepareDataView(adopted.snapshot,adopted.view).title,item.headline);assert.deepEqual(readRotation(storage),[]);
+ assert.equal(recordRotation(item.teamId,storage,100),true);assert.deepEqual(readRotation(storage),[{teamId:"1",count:1,last:100}]);assert.equal(storySuggestions(catalog,f,readRotation(storage))[0].teamId,"2");assert.throws(()=>adoptStory(catalog,f,[],"unknown"));
+});
+test("standings stories use dated observations and never claim change from round-only history",()=>{
+ const current={round:3,position:2,played:2,points:4},p={phaseId:"1",phaseName:"Liga",competition:"Liga",competitionScope:"league",statsRelevant:true,teamCount:8,currentRound:3,current,history:[{round:1,position:5,played:1,points:2},current]};
+ const make=phase=>adaptCatalog("standings",{generatedAt,teams:[{teamId:"1",team:{label:"WJE 2"},phases:[phase]}]});
+ assert.deepEqual(storySuggestions(make(p)),[]);
+ const dated=make({...p,dateHistory:[{date:"2026-11-01",observedAt:"2026-11-01T10:00:00Z",position:5,played:1,points:2,teamCount:8},{date:"2026-11-30",observedAt:generatedAt,position:2,played:2,points:4,teamCount:8}]});
+ const s=storySuggestions(dated)[0];assert.match(s.headline,/Platz 5 → 2/);assert.equal(s.view.type,"standings-line");assert.equal(adoptStory(dated,{},[],s.id).snapshot.rows.length,1);
+});

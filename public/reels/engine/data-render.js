@@ -14,7 +14,7 @@ export function drawDataScene(ctx,model,phase){
  const label=model.standing?.team??model.match?.team??(model.filter.teamId?(model.bars?.[0]?.label??model.points?.[0]?.label??model.steps?.at(-1)?.bars?.[0]?.label??"MANNSCHAFT"):"GESAMTE SG");
  text("SG HANDBALL NEUMÜNSTER",72,250,42,MUTED);rect(72,296,936,12,RED);
  text(model.title.toUpperCase(),72,375,76);text(label,72,445,50,MUTED);
- const period=model.filter.from||model.filter.to?(model.filter.from||"…")+" – "+(model.filter.to||"…"):"Verfügbarer Datenstand";
+ const period=(model.filter.from||model.filter.to?(model.filter.from||"…")+" – "+(model.filter.to||"…"):"Verfügbarer Datenstand")+(model.filter.last?" · MAX. "+model.filter.last+" SPIELE":"");
  text(scopeLabel[model.scope]+" · "+period,72,1510,36,MUTED);
  text("QUELLE: SG ANALYTICS · "+new Intl.DateTimeFormat("de-DE",{timeZone:"Europe/Berlin"}).format(new Date(model.generatedAt)),72,1568,34,MUTED);
  if(type==="count-up"||type==="result"){

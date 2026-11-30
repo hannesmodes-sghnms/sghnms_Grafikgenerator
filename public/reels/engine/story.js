@@ -1,0 +1,62 @@
+// Rule-based editorial suggestions, no inferred event or season coverage.
+// Local rotation counts explicit adoption, never views or publication.
+import {freezeData,selectData,resultTotals,normalizeFilter} from "./data-catalog.js";
+const KEY="sghnms-reel-story-rotation-v1",MAX=500;
+const chronological=(a,b)=>a.date.localeCompare(b.date)||a.id.length-b.id.length||a.id.localeCompare(b.id);
+export function readRotation(storage=localStorage){
+ try{const rows=JSON.parse(storage.getItem(KEY)||"[]");return Array.isArray(rows)?rows.filter(r=>r&&typeof r.teamId==="string"&&/^\d{1,20}$/.test(r.teamId)&&Number.isSafeInteger(r.count)&&r.count>0&&Number.isFinite(r.last)).slice(0,MAX):[];}catch{return [];}
+}
+export function recordRotation(teamId,storage=localStorage,now=Date.now()){
+ if(!/^\d{1,20}$/.test(teamId)||!Number.isFinite(now))throw Error("Ungültige Themenhistorie.");
+ const rows=readRotation(storage),previous=rows.find(r=>r.teamId===teamId);
+ const next=[{teamId,count:Math.min(Number.MAX_SAFE_INTEGER,(previous?.count??0)+1),last:now},...rows.filter(r=>r.teamId!==teamId)].slice(0,MAX);
+ try{storage.setItem(KEY,JSON.stringify(next));return true;}catch{return false;}
+}
+export function storySuggestions(catalog,rawFilter={},rotation=[]){
+ if(!["results","standings"].includes(catalog?.kind))return [];
+ const filter=normalizeFilter(catalog.kind,rawFilter),selection=selectData(catalog,filter),groups=new Map(),history=new Map(rotation.map(r=>[r.teamId,r]));
+ for(const r of selection){const rows=groups.get(r.teamId)??[];rows.push(r);groups.set(r.teamId,rows);}
+ const buckets=[];
+ for(const [teamId,raw] of groups){
+  if(catalog.kind==="standings"){
+   const topics=[];
+   for(const phase of raw.filter(p=>p.dateHistory?.length)){
+    const first=phase.dateHistory[0],last=phase.dateHistory.at(-1),change=first.position-last.position;
+    topics.push({id:teamId+":standing:"+phase.phaseId,teamId,team:phase.team,rule:"standing",priority:change!==0?70:35,headline:phase.team+" · "+(change!==0?"Platz "+first.position+" → "+last.position:"Platz "+last.position),detail:phase.phaseName+" · "+first.date+" bis "+last.date+" · veröffentlichte Tabellenstände ("+phase.dateHistory.length+" Beobachtungen).",view:{type:change!==0?"standings-line":"standings-table",key:phase.key},rows:[phase],filter:{...filter,teamId},source:catalog.generatedAt});
+   }
+   if(topics.length){topics.sort((a,b)=>b.priority-a.priority||a.id.localeCompare(b.id));const h=history.get(teamId);buckets.push({teamId,team:topics[0].team,count:h?.count??0,last:h?.last??0,topics});}
+   continue;
+  }
+  const rows=[...raw].sort(chronological),latest=rows.at(-1),team=latest.team,totals=resultTotals(rows),topics=[];
+  const propose=(rule,priority,headline,detail,view)=>topics.push({id:teamId+":"+rule,teamId,team,rule,priority,headline,detail,view,rows,filter:{...filter,teamId},source:catalog.generatedAt});
+  const match=latest.own>latest.other?"Sieg":latest.own===latest.other?"Remis":"Niederlage";
+  propose("latest",30,team+": "+match,latest.date+" · "+latest.opponent+" · "+latest.own+":"+latest.other,{type:"result",key:latest.id});
+  if(rows.length>=2){
+   propose("balance",40,team+" · Bilanz der Auswahl",totals.games+" Spiele · "+totals.wins+" Siege · "+totals.draws+" Remis · "+totals.losses+" Niederlagen · "+totals.goalsFor+":"+totals.goalsAgainst,{type:"tiles",key:""});
+   let streak=0;for(let i=rows.length-1;i>=0&&rows[i].own>rows[i].other;i--)streak++;
+   // Same-day results without kickoff order cannot prove a sequence.
+   const eligible=selectData(catalog,{...filter,last:0,teamId}),distinctDates=new Set(rows.map(r=>r.date)).size===rows.length&&rows.every(r=>eligible.filter(x=>x.date===r.date).length===1);
+   if(distinctDates&&streak>=2)propose("wins",75,team+" · "+streak+" Siege in Folge","Letzte "+streak+" Spiele innerhalb der Auswahl gewonnen.",{type:streak<=12?"form":"tiles",key:""});
+   if(distinctDates&&latest.own>=latest.other){let losses=0;for(let i=rows.length-2;i>=0&&rows[i].own<rows[i].other;i--)losses++;
+    if(losses>=2)propose("loss-end",85,team+" · Niederlagenserie beendet",losses+" vorherige Niederlagen innerhalb der Auswahl; danach "+match.toLowerCase()+".",{type:losses<12?"form":"tiles",key:""});
+   }
+   if(distinctDates&&latest.own>latest.other&&totals.wins===1)propose("first-win",80,team+" · Erster Sieg der Auswahl","Erster belegter Sieg im gewählten Datenausschnitt, nicht zwingend der Saison.",{type:"result",key:latest.id});
+   const before=totals.goalsFor-latest.own,threshold=[100,250,500,1000,2000,3000,4000,5000].filter(n=>before<n&&totals.goalsFor>=n).at(-1);
+   if(distinctDates&&threshold)propose("goals",80,team+" · "+threshold+" Tore erreicht","Kumulierte Tore ausschließlich im gewählten Datenausschnitt: "+totals.goalsFor+".",{type:"count-up",key:""});
+  }
+  if(Math.abs(latest.own-latest.other)<=2)propose("close",60,team+" · Enges Spiel",latest.date+" · "+latest.opponent+" · "+latest.own+":"+latest.other+"; maximal zwei Tore Differenz.",{type:"result",key:latest.id});
+  topics.sort((a,b)=>b.priority-a.priority||a.rule.localeCompare(b.rule));
+  const h=history.get(teamId);buckets.push({teamId,team,count:h?.count??0,last:h?.last??0,topics});
+ }
+ // Round-robin: one candidate per team before any team's second topic.
+ // Relevance is a tie-breaker after rotation, not a league-position proxy.
+ buckets.sort((a,b)=>a.count-b.count||a.last-b.last||b.topics[0].priority-a.topics[0].priority||a.team.localeCompare(b.team,"de")||a.teamId.localeCompare(b.teamId));
+ const output=[];for(let i=0;i<Math.max(0,...buckets.map(b=>b.topics.length));i++)for(const b of buckets)if(b.topics[i])output.push(b.topics[i]);return output;
+}
+export function adoptStory(catalog,filter,rotation,id){
+ const story=storySuggestions(catalog,filter,rotation).find(s=>s.id===id);if(!story)throw Error("Thema nicht mehr verfügbar. Bitte erneut auswählen.");
+ // Freeze exactly the selected rows, not a new unfiltered query. A global
+ // last-X selection can contain fewer than X matches for the chosen team.
+ const snapshot=freezeData({...catalog,rows:story.rows},story.filter);
+ return {snapshot,view:{...story.view,headline:story.headline.slice(0,100)},teamId:story.teamId};
+}

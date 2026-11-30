@@ -12,7 +12,9 @@ import {attachOffline} from "./offline.js";
 import {sceneNeedsDepth} from "./engine/depth-artifact.js";
 import {makePreset,applyPreset} from "./engine/presets.js";
 import {DATA_VIEWS,dataViewOptions,dataViewKeys} from "./engine/data-motion.js";
-import {freezeData,selectData,resultTotals} from "./engine/data-catalog.js";
+import {GROUPS,periodBounds} from "./engine/data-periods.js";
+import {storySuggestions,adoptStory,readRotation,recordRotation} from "./engine/story.js";
+import {berlinDataDay,freezeData,selectData,resultTotals} from "./engine/data-catalog.js";
 import {loadDataCatalog,refreshDataCatalog} from "./engine/data-client.js";
 import {exportDiagnostic} from "./engine/diagnostics.js";
 const uid=()=>crypto.randomUUID(),size=n=>new Intl.NumberFormat("de-DE",{maximumFractionDigits:2}).format(n/1048576)+" MiB";
@@ -23,7 +25,37 @@ export async function start({root=document,packVersion=document.querySelector('m
  const status=s=>$("status").textContent=s;
  const error=e=>e?.name==="QuotaExceededError"?"Nicht genug lokaler Speicher. Projekt unverändert.":e?.name==="InvalidStateError"?"Projekt wurde in einem anderen Tab geändert. Bitte neu öffnen.":(e instanceof DOMException?e.name+": ":"")+String(e?.message||e).slice(0,300);
  const dataKind=()=>$("data-kind").value;
- function dataFilter(){return {scope:dataKind()==="standings"?"league":$("data-scope").value,teamId:$("data-team").value,from:dataKind()==="standings"?"":$("data-from").value,to:dataKind()==="standings"?"":$("data-to").value};}
+ function dataFilter(){const standings=dataKind()==="standings";if(!standings&&$("data-period").value==="last"&&(!Number.isInteger(Number($("data-last").value))||Number($("data-last").value)<1||Number($("data-last").value)>500))throw Error("Bitte 1 bis 500 Spiele wählen.");return {scope:standings?"league":$("data-scope").value,teamId:$("data-team").value,from:standings?"":$("data-from").value,to:standings?"":$("data-to").value,...($("data-group").value?{group:$("data-group").value}:{}),...(!standings&&$("data-period").value==="last"?{last:Number($("data-last").value)}:{})};}
+ function setPeriod(){const type=$("data-period").value;if(type==="free"||type==="last"){if(type==="last"){$("data-from").value="";$("data-to").value="";}return;}const anchor=$("data-anchor").value||berlinDataDay(catalogs.results?.generatedAt??new Date().toISOString());$("data-anchor").value=anchor;const {from,to}=periodBounds(type,anchor);$("data-from").value=from;$("data-to").value=to;}
+ for(const [value,label] of Object.entries(GROUPS))option($("data-group"),value,label);
+ $("data-period").onchange=$("data-anchor").onchange=()=>{try{setPeriod();dataDisplay();}catch(e){$("data-summary").textContent=error(e);dataControls();}};
+ $("data-last").oninput=$("data-last").onchange=()=>dataDisplay();
+ $("data-group").onchange=()=>dataDisplay({teams:true});
+ let stories=[];
+ function showStoryDetails(){const item=stories.find(s=>s.id===$("story-select").value);$("story-detail").textContent=item?item.detail:"Thema bewusst auswählen. Vorschläge erzeugen noch kein Reel.";dataControls();}
+ $("story-select").onchange=showStoryDetails;
+ function renderStories(){
+  const sel=$("story-select"),previous=stories.find(s=>s.id===sel.value);let next=[];
+  try{if(catalogs[dataKind()])next=storySuggestions(catalogs[dataKind()],dataFilter(),readRotation());}catch{}
+  // Input and subsequent change/blur may describe the same filter. Do not
+  // rebuild the select during a no-op event while the user is selecting.
+  if(sel.options.length&&JSON.stringify(next)===JSON.stringify(stories))return;
+  stories=next;
+  sel.replaceChildren();option(sel,"","Thema auswählen ("+stories.length+")");for(const s of stories)option(sel,s.id,s.headline+" · "+s.detail);
+  if(previous&&stories.some(s=>s.id===previous.id&&JSON.stringify(s)===JSON.stringify(previous)))sel.value=previous.id;
+  const item=stories.find(s=>s.id===sel.value);$("story-detail").textContent=item?item.detail:"Thema bewusst auswählen. Vorschläge erzeugen noch kein Reel.";
+ }
+ $("story-adopt").onclick=()=>task(async()=>{
+  if(dataBusy||current.project.scenes.some(s=>s.dataView))throw Error("Datenszenen schützen den vorhandenen Datenstand.");
+  const filter=dataFilter(),rotation=readRotation(),catalog=catalogs[dataKind()],selected=stories.find(s=>s.id===$("story-select").value);
+  const fresh=storySuggestions(catalog,filter,rotation).find(s=>s.id===selected?.id);
+  if(!selected||!fresh||JSON.stringify(fresh)!==JSON.stringify(selected)){renderStories();throw Error("Datenauswahl geändert. Bitte Thema erneut auswählen.");}
+  const item=adoptStory(catalog,filter,rotation,selected.id);
+  if(current.project.dataSnapshot&&!confirm("Vorhandenen Datenstand für dieses Thema ersetzen?"))return;
+  const next=appendScene({...current.project,dataSnapshot:item.snapshot},createDataScene({sceneId:uid(),dataView:item.view,durationFrames:180}));
+  await save(next);const persisted=recordRotation(item.teamId);$("story-select").value="";renderStories();showStoryDetails();status("Thema als Datenszene übernommen."+(persisted?"":" Themenhistorie konnte nicht gespeichert werden."));
+ });
+
  function viewSelect(prefix,{view=null}={}){
   const snapshot=current?.project.dataSnapshot,sel=$(prefix+"-view"),old=view?.type??sel.value;sel.replaceChildren();
   for(const item of dataViewOptions(snapshot))option(sel,item.type,item.label);
@@ -31,27 +63,29 @@ export async function start({root=document,packVersion=document.querySelector('m
   const keys=$(prefix+"-key"),prior=view?.key??keys.value;keys.replaceChildren();
   for(const item of dataViewKeys(snapshot,sel.value))option(keys,item.key,item.label);
   if([...keys.options].some(o=>o.value===prior))keys.value=prior;
+  if(view)$(prefix+"-headline").value=view.headline??"";
  }
- const dataSceneView=prefix=>({type:$(prefix+"-view").value,key:$(prefix+"-key").value});
+ const dataSceneView=prefix=>({type:$(prefix+"-view").value,key:$(prefix+"-key").value,...($(prefix+"-headline").value.trim()?{headline:$(prefix+"-headline").value.trim()}:{})});
  $("data-scene-view").onchange=()=>viewSelect("data-scene");
- $("scene-data-view").onchange=()=>viewSelect("scene-data");
+ $("scene-data-view").onchange=()=>{$("scene-data-headline").value="";viewSelect("scene-data");};$("scene-data-key").onchange=()=>{$("scene-data-headline").value="";};
  $("data-scene-add").onclick=()=>task(async()=>{if(!current.project.dataSnapshot)throw Error("Bitte zuerst einen Datenstand einfrieren.");const durationFrames=Number($("data-scene-frames").value);await save(appendScene(current.project,createDataScene({sceneId:uid(),dataView:dataSceneView("data-scene"),durationFrames})));status("Datenszene hinzugefügt.");});
  function dataControls(){
   const c=catalogs[dataKind()],standings=dataKind()==="standings";
   $("data-refresh").disabled=busy||dataBusy;$("data-scope").disabled=busy||standings;$("data-from").disabled=$("data-to").disabled=busy||standings;
-  $("data-team").disabled=busy||!c;let valid=false;try{valid=!!c&&selectData(c,dataFilter()).length>0;}catch{}
+  $("data-team").disabled=busy||!c;$("data-group").disabled=busy||!c;$("data-period").disabled=busy||standings;$("data-anchor").disabled=busy||standings||["free","last"].includes($("data-period").value);$("data-last").disabled=busy||standings||$("data-period").value!=="last";let valid=false;try{valid=!!c&&selectData(c,dataFilter()).length>0;}catch{}
   const used=!!current?.project.scenes.some(s=>s.dataView),snapshot=current?.project.dataSnapshot;
   $("data-freeze").disabled=busy||dataBusy||!current||!valid||used;$("data-clear").disabled=busy||!snapshot||used;
-  const available=dataViewOptions(snapshot).length>0;$("data-scene-add").disabled=busy||!available;for(const id of ["data-scene-view","data-scene-key","data-scene-frames"])$(id).disabled=busy||!available;
+  const available=dataViewOptions(snapshot).length>0;$("data-scene-add").disabled=busy||!available;for(const id of ["data-scene-view","data-scene-key","data-scene-frames","data-scene-headline"])$(id).disabled=busy||!available;
+  $("story-select").disabled=busy||dataBusy||!stories.length;$("story-adopt").disabled=busy||dataBusy||!current||used||!stories.some(s=>s.id===$("story-select").value);
   $("data-snapshot-lock").textContent=used?"Datenstand durch vorhandene Datenszenen geschützt. Erst diese Szenen entfernen, um die Quelle zu wechseln.":snapshot?.kind==="standings"&&!available?"Keine datierte Tabellenhistorie im Snapshot. Bitte aktualisieren und erneut einfrieren.":"";
  }
  function dataDisplay({teams=false}={}){
   const c=catalogs[dataKind()],sel=$("data-team"),previous=sel.value,standings=dataKind()==="standings";
-  if(teams){sel.replaceChildren();option(sel,"","Gesamte SG");if(c){const list=selectData(c,{scope:standings?"league":$("data-scope").value});for(const [id,label] of [...new Map(list.map(m=>[m.teamId,m.team])).entries()].sort((a,b)=>a[1].localeCompare(b[1],"de")))option(sel,id,label);}if([...sel.options].some(o=>o.value===previous))sel.value=previous;}
+  if(teams){sel.replaceChildren();option(sel,"","Gesamte SG");if(c){const list=selectData(c,{scope:standings?"league":$("data-scope").value,...($("data-group").value?{group:$("data-group").value}:{})});for(const [id,label] of [...new Map(list.map(m=>[m.teamId,m.team])).entries()].sort((a,b)=>a[1].localeCompare(b[1],"de")))option(sel,id,label);}if([...sel.options].some(o=>o.value===previous))sel.value=previous;}
   $("data-source").textContent=(dataBusy?"Aktualisiere veröffentlichte Daten …":catalogStates[dataKind()])+(c?" · "+new Date(c.generatedAt).toLocaleString("de-DE",{timeZone:"Europe/Berlin"}):" · Kein gültiger Datenstand");
   try{const rows=c?selectData(c,dataFilter()):[];if(standings)$("data-summary").textContent=rows.length+" Ligaphasen (ohne Turniere) · "+rows.filter(r=>r.dateHistory?.length).length+" mit datierter Historie";else{const t=resultTotals(rows);$("data-summary").textContent=t.games+" Spiele · "+t.wins+" S / "+t.draws+" U / "+t.losses+" N · "+t.goalsFor+":"+t.goalsAgainst+" Tore";}}catch(e){$("data-summary").textContent=String(e.message);}
-  const snap=current?.project.dataSnapshot;$("data-frozen").textContent=snap?"Projekt eingefroren: "+snap.source+" · "+new Date(snap.generatedAt).toLocaleString("de-DE",{timeZone:"Europe/Berlin"})+" · "+snap.rows.length+" Datensätze · "+snap.filter.scope+(snap.filter.teamId?" · Team "+snap.filter.teamId:"")+(snap.filter.from||snap.filter.to?" · "+(snap.filter.from||"…")+" bis "+(snap.filter.to||"…"):""):"Projekt ohne eingefrorenen Datenstand.";
-  viewSelect("data-scene");dataControls();
+  const snap=current?.project.dataSnapshot;$("data-frozen").textContent=snap?"Projekt eingefroren: "+snap.source+" · "+new Date(snap.generatedAt).toLocaleString("de-DE",{timeZone:"Europe/Berlin"})+" · "+snap.rows.length+" Datensätze · "+snap.filter.scope+(snap.filter.teamId?" · Team "+snap.filter.teamId:"")+(snap.filter.group?" · "+GROUPS[snap.filter.group]:"")+(snap.filter.last?" · max. "+snap.filter.last+" Spiele":"")+(snap.filter.from||snap.filter.to?" · "+(snap.filter.from||"…")+" bis "+(snap.filter.to||"…"):""):"Projekt ohne eingefrorenen Datenstand.";
+  renderStories();viewSelect("data-scene");dataControls();
  }
  async function refreshData(){
   if(dataBusy)return;dataBusy=true;dataDisplay();
@@ -60,7 +94,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  }
  $("data-refresh").onclick=()=>void refreshData();
  $("data-kind").onchange=$("data-scope").onchange=()=>dataDisplay({teams:true});
- $("data-team").onchange=$("data-from").onchange=$("data-to").onchange=()=>dataDisplay();
+ $("data-team").onchange=()=>dataDisplay();$("data-from").onchange=$("data-to").onchange=()=>{$("data-period").value="free";dataDisplay();};
  $("data-freeze").onclick=()=>task(async()=>{if(current.project.scenes.some(s=>s.dataView))throw Error("Datenszenen schützen den Datenstand.");if(current.project.dataSnapshot&&!confirm("Eingefrorenen Projekt-Datenstand ausdrücklich ersetzen?"))return;await save({...current.project,dataSnapshot:freezeData(catalogs[dataKind()],dataFilter())});status("Datenstand im Projekt eingefroren.");});
  $("data-clear").onclick=()=>task(async()=>{if(current.project.scenes.some(s=>s.dataView))throw Error("Datenszenen schützen den Datenstand.");if(!confirm("Eingefrorenen Datenstand aus dem Projekt entfernen?"))return;await save({...current.project,dataSnapshot:null});status("Projekt-Datenstand entfernt.");});
  function controls(){for(const e of $("workspace").querySelectorAll("button,input,select,textarea"))e.disabled=busy;const ready=!!current&&compileTimeline(current.project).totalFrames>0;for(const id of ["preview-frame","preview-show","preview-play","cover-frame","export-cover","export-hevc","export-avc"])$(id).disabled=busy||!ready;$("render-cancel").disabled=!controller;$("export-zip").disabled=busy||!ready;$("export-diagnostic").disabled=busy||!$("export-report").textContent;$("paste-zone").disabled=busy||!current;
