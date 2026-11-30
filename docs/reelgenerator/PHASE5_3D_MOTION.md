@@ -36,3 +36,10 @@ Scope is PRODUCT_SPECIFICATION Block 7 and Roadmap Phase 5 only. Existing graphi
 - Orbit/combined movement stays bounded and returns to a safe crop position; no invented background.
 - Depth disabled reference render keeps only base camera crop/zoom and removes differential depth movement.
 - Actual WebGL differential output plus AVC export must be tested before merge.
+
+
+## 5A candidate implementation
+
+Additive parallax directions: `dolly-in`, `dolly-out`, `orbit-clockwise`, `orbit-counterclockwise`, `combined`. Existing `slide`, `crane` and legacy `dolly` formulas are locked by unit tests. New orbit is a deliberately small two-axis path; combined movement layers bounded lateral/vertical displacement with a smaller dolly pulse. No hidden-pixel reconstruction, template default change or automatic recommendation is introduced.
+
+The editor exposes all new directions only for single still images. Project normalization accepts them without schema-version change. The existing real-depth browser probe is expanded to compare depth-enabled vs flat reference output for every old and new direction, save a `combined` scene, reopen it, display the unchanged frozen depth map and complete an AVC export/decode. CI pending.
