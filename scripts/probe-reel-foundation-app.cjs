@@ -280,6 +280,7 @@ async function main(){
  console.log("MVP_ZIP_IMPORT_RESULT",JSON.stringify({valid:2,rejected:1,clipboard:true,originalBytes:true}));
  console.log("MVP_DESIGN_RESULT",JSON.stringify({fonts:textPixels,animatedText:true,guideNotBurned:true,warnings:true,independentCover:true,previewCoverMatch:true,profiles,reopen:true}));
 
+ {
  // Media-first creation, order/template prior to draft, and scene-range playback.
  await p.locator("#new-title").fill("Media first CI");
  const red=Buffer.from(motionPhotos[0],"base64");
@@ -297,6 +298,7 @@ async function main(){
  await p.locator("#preview-frame").fill("59");await p.waitForFunction(()=>document.getElementById("status").textContent==="Direktvorschau bereit."&&!document.getElementById("preview-show").disabled&&document.getElementById("frame-label").textContent==="Frame 60 / 60");
  const lastPixel=await p.locator("#preview").evaluate(c=>Array.from(c.getContext("2d").getImageData(540,960,1,1).data));assert.deepEqual(lastPixel,[32,56,91,255]);assert.deepEqual(await read(),adopted);
  console.log("MVP_MEDIA_WORKFLOW_RESULT",JSON.stringify({mediaFirst:true,reordered:true,templateSwitch:true,protectedAfterAdoption:true,sceneLastFrame:59,scrubPixels:[firstPixel,lastPixel],projectUnchanged:true}));
+ }
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.deepEqual(nonRead,[]);
  console.log("FOUNDATION_APP_RESULT",JSON.stringify({browser:b.version(),flagIsolation:true,validImports:2,invalidRejected:1,originalHashesMatch:true,source25fpsSampledAt30:true,sceneFrames:[90,60],reopen:true,rename:true,scopedDelete:true,mobileWidth:390,externalRequests:0,nonReadRequests:0,pageErrors:0}));
  }finally{await b.close();server.close();server.closeAllConnections();fs.rmSync(tmp,{recursive:true,force:true});}}
