@@ -460,6 +460,46 @@ async function main(){
   await p.locator("#history-redo").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Änderung wiederhergestellt."&&!document.getElementById("history-undo").disabled);assert.deepEqual((await readData()).project,frozen.project);
   assert.ok(requests.filter(u=>u.includes("/sghnms_analytics/data/")).every(u=>/\/(matches|standings)\.json$/.test(u)));
   console.log("DATA_FOUNDATION_RESULT",JSON.stringify({autoRefresh:true,scope:true,period:true,standings:true,frozen:true,refreshIsolation:true,invalidRetained:true,reopen:true,undo:true,redo:true,teamOnly:true}));
+  // All nine chart variants are actually rasterized by the shared renderer.
+  // Two independent fixture snapshots; no extra backend calls or media.
+  const charts=await p.evaluate(async ({testResults,testStandings})=>{
+   const {adaptCatalog,freezeData}=await import("/reels/engine/data-catalog.js"),{dataViewOptions,dataViewKeys}=await import("/reels/engine/data-motion.js"),{createProject,createDataScene,normalizeProject}=await import("/reels/engine/project.js"),{createRenderer}=await import("/reels/engine/render.js");
+   const results={...testResults,matches:[...testResults.matches,{...testResults.matches[0],id:3,date:"2026-11-30",result:{home:4,away:5}}]};
+   const output=[];
+   for(const [kind,payload] of [["results",results],["standings",testStandings]]){
+    const snapshot=freezeData(adaptCatalog(kind,payload),{scope:kind==="results"?"all":"league"});
+    for(const {type} of dataViewOptions(snapshot)){
+     const scene=createDataScene({sceneId:"chart",dataView:{type,key:dataViewKeys(snapshot,type)[0].key},durationFrames:30}),project=normalizeProject({...createProject({projectId:"chart",templateId:"data-motion"}),dataSnapshot:snapshot,scenes:[scene],cover:{type:"frame",frame:29}});
+     const canvas=document.createElement("canvas");canvas.width=1080;canvas.height=1920;
+     const r=await createRenderer({project,canvas,loadOriginal:()=>{throw Error("Unexpected fake media");}});
+     const sample=async()=>{const ctx=canvas.getContext("2d"),bytes=ctx.getImageData(72,510,936,950).data;let hash=0,opaque=true,nonBackground=0;for(let i=0;i<bytes.length;i+=4){hash=(Math.imul(hash,31)+bytes[i]+3*bytes[i+1]+7*bytes[i+2])>>>0;if(bytes[i+3]!==255)opaque=false;if(bytes[i]!==32||bytes[i+1]!==56||bytes[i+2]!==91)nonBackground++;}return {hash,opaque,nonBackground,stripe:[...ctx.getImageData(100,300,1,1).data]};};
+     try{await r.draw(0);const first=await sample();await r.draw(29);const last=await sample();output.push({type,first,last});}finally{await r.dispose();}
+    }
+   }return output;
+  },{testResults,testStandings});
+  assert.equal(charts.length,9);for(const row of charts){assert.deepEqual(row.last.stripe,[207,61,72,255],row.type);assert.ok(row.first.opaque&&row.last.opaque&&row.last.nonBackground>1000,row.type);assert.notEqual(row.first.hash,row.last.hash,row.type);}
+  // Data-only project generated as a normal draft, adopted, edited and exported.
+  await p.locator("#draft-template").selectOption("data-motion");await p.locator("#draft-template-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Template für neue Entwürfe gespeichert."&&!document.getElementById("draft-generate").disabled);
+  await p.locator("#draft-seconds").fill("1");await p.locator("#draft-generate").click();await p.waitForFunction(()=>!document.getElementById("draft-apply").disabled);assert.equal(await p.locator("#draft-select option").count(),3);
+  await p.locator("#draft-show").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Entwurf: erstes Bild angezeigt."&&!document.getElementById("draft-apply").disabled);
+  await p.locator("#draft-apply").click();await p.waitForFunction(()=>document.querySelectorAll("#scenes li").length===1&&!document.getElementById("files").disabled);
+  assert.equal(await p.locator("#media li").count(),0);assert.equal(await p.locator("#data-freeze").isDisabled(),true);assert.equal(await p.locator("#data-clear").isDisabled(),true);
+  await p.locator("#scenes li").first().getByRole("button",{name:"Bearbeiten",exact:true}).click();await p.locator("#scene-data-view").selectOption("result");await p.locator("#scene-data-key").selectOption("2");await p.locator("#scene-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Szeneneinstellungen gespeichert."&&!document.getElementById("scene-save").disabled);
+  const pure=await readData();assert.deepEqual(pure.project.dataSnapshot,frozen.project.dataSnapshot);assert.deepEqual(pure.project.scenes[0].dataView,{type:"result",key:"2"});assert.deepEqual(pure.project.scenes[0].mediaRefs,[]);
+  const protectedSource=await p.evaluate(async()=>{const api=await import("/reels/storage/projects.js");const row=(await api.listProjects()).find(x=>x.title==="Data Foundation CI"),e=await api.getProject(row.projectId);try{await api.saveProject({...e.project,dataSnapshot:{...e.project.dataSnapshot,generatedAt:"2026-12-01T12:00:00Z"}},{expectedRevision:e.revision});return false;}catch(err){return /schützen/.test(err.message);}});assert.equal(protectedSource,true);
+  async function dataExport(name,frames,videoFrames){
+   await p.locator("#export-avc").click();await p.waitForFunction(()=>!document.getElementById("export-avc").disabled,{},{timeout:180000});
+   const run=JSON.parse(await p.locator("#export-report").textContent());assert.equal(run.status,"deterministic-output",run.error);assert.equal(run.track.packetCount,frames);assert.equal(run.videoFrames,videoFrames);
+   const download=p.waitForEvent("download");await p.locator("#export-download").click();const file=path.join(tmp,name+".mp4");await(await download).saveAs(file);const streams=JSON.parse(execFileSync("ffprobe",["-v","error","-count_frames","-show_streams","-of","json",file],{encoding:"utf8"})).streams;assert.equal(streams.length,1);assert.equal(streams[0].nb_read_frames,String(frames));assert.equal(streams[0].width,1080);assert.equal(streams[0].height,1920);execFileSync("ffmpeg",["-v","error","-xerror","-i",file,"-map","0:v:0","-f","null","-"],{timeout:120000});
+  }
+  await dataExport("data-only",30,0);
+  await p.locator("#files").setInputFiles([{name:"photo.png",mimeType:"image/png",buffer:png},{name:"clip.mp4",mimeType:"video/mp4",buffer:fs.readFileSync(clip)}]);await p.waitForFunction(()=>document.querySelectorAll("#media li").length===2&&!document.getElementById("files").disabled);
+  for(const i of [0,1]){await p.locator("#media li").nth(i).getByRole("button",{name:"Szene hinzufügen"}).click();await p.waitForFunction(n=>document.querySelectorAll("#scenes li").length===n&&!document.getElementById("files").disabled,i+2);await p.locator("#scenes li").nth(i+1).getByRole("button",{name:"Bearbeiten",exact:true}).click();await p.locator("#scene-frames").fill("15");await p.locator("#scene-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Szeneneinstellungen gespeichert."&&!document.getElementById("scene-save").disabled);}
+  const mixed=await readData();assert.deepEqual(mixed.project.dataSnapshot,frozen.project.dataSnapshot);assert.equal(mixed.project.scenes.length,3);assert.deepEqual(mixed.project.scenes.map(s=>s.durationFrames),[30,15,15]);
+  await dataExport("data-photo-video",60,15);
+  await p.reload();await p.locator("#projects li").filter({hasText:"Data Foundation CI"}).getByRole("button",{name:"Öffnen"}).click();await p.waitForFunction(()=>document.getElementById("project-title").textContent==="Data Foundation CI"&&!document.getElementById("files").disabled);assert.deepEqual(await readData(),mixed);
+  console.log("DATA_MOTION_RESULT",JSON.stringify({charts:charts.map(c=>c.type),opaque:true,animated:true,dataOnlyFrames:30,mixedFrames:60,videoFrames:15,fullDecode:true,sourceProtected:true,reopen:true}));
+
  }
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.deepEqual(nonRead,[]);
  console.log("FOUNDATION_APP_RESULT",JSON.stringify({browser:b.version(),flagIsolation:true,validImports:2,invalidRejected:1,originalHashesMatch:true,source25fpsSampledAt30:true,sceneFrames:[90,60],reopen:true,rename:true,scopedDelete:true,mobileWidth:390,externalRequests:0,nonReadRequests:0,pageErrors:0}));
