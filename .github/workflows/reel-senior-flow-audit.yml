@@ -1,0 +1,26 @@
+name: Reel senior flow audit
+on:
+  pull_request:
+    paths:
+      - 'scripts/audit-reel-senior-flows.js'
+      - 'tests/reel-senior-flow-audit.test.js'
+      - '.github/workflows/reel-senior-flow-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Synthetic audit checks
+        run: node --test tests/reel-senior-flow-audit.test.js
+      - name: Validate immutable published senior detail records
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha="$(git ls-remote https://github.com/hannesmodes-sghnms/sghnms_analytics.git refs/heads/main | cut -f1)"
+          node scripts/audit-reel-senior-flows.js "$sha"
