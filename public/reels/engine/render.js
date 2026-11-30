@@ -181,7 +181,13 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
    const amount=r.blurImages?Math.sin(Math.PI*at.phase):0,im=amount>=.75?r.blurImages[1]:amount>=.25?r.blurImages[0]:r.images[0];
    paint(im,box,{mode:s.layout.type,...transform,mask:s.layout.mask,phase:at.phase},x);
    if(x.isContextLost?.())throw Error("Kreativ-Canvas-Kontext verloren.");
-   ctx.drawImage(creativeCanvas,0,0,1080,1920);
+   // A Canvas-to-Canvas draw can retain a deferred dependency on the
+   // source surface. Preview disposes it immediately after draw(); CI
+   // observed a correct center but missing background on repeated reads.
+   // Commit a detached raster, in device pixels, before releasing/reusing
+   // any of the creative surfaces. putImageData ignores the logical transform.
+   const raster=x.getImageData(0,0,canvas.width,canvas.height);
+   ctx.putImageData(raster,0,0);
   }else paint(video||r.images[0],{x:0,y:0,w:1080,h:1920},{mode:s.layout.type,...transform});
   timings[r.parallax?"parallaxSubmitCompositeMs":"paint2dMs"]+=performance.now()-tick;tick=performance.now();
   for(const o of s.textOverlays)drawText(ctx,o,at.localFrame,s.durationFrames,{layout:layoutFor(o)});
@@ -198,6 +204,8 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
    }
    ctx.restore();transitionFrames++;
   }else if(transitionImage)clearTransition();
-  timings.transitionMs+=performance.now()-tick;tick=performance.now();brand();const card=titleCardState(p.bookends,frame,timeline.totalFrames);if(card){ctx.save();ctx.globalAlpha=card.alpha;ctx.fillStyle=SG_COLORS.navy;ctx.fillRect(0,0,1080,1920);ctx.fillStyle=SG_COLORS.red;ctx.fillRect(108,700,864,12);const o=cardOverlays.get(card.text);drawText(ctx,o,0,1,{staticFrame:true,layout:layoutFor(o)});ctx.restore();}timings.brandMs+=performance.now()-tick;assertCanvas();drawnFrames++;return at;
+  timings.transitionMs+=performance.now()-tick;tick=performance.now();brand();const card=titleCardState(p.bookends,frame,timeline.totalFrames);if(card){ctx.save();ctx.globalAlpha=card.alpha;ctx.fillStyle=SG_COLORS.navy;ctx.fillRect(0,0,1080,1920);ctx.fillStyle=SG_COLORS.red;ctx.fillRect(108,700,864,12);const o=cardOverlays.get(card.text);drawText(ctx,o,0,1,{staticFrame:true,layout:layoutFor(o)});ctx.restore();}timings.brandMs+=performance.now()-tick;
+  if(phase>0&&s.transitionOut.type==="motion-blur"){const commitStart=performance.now();ctx.putImageData(ctx.getImageData(0,0,canvas.width,canvas.height),0,0);timings.transitionMs+=performance.now()-commitStart;}
+  assertCanvas();drawnFrames++;return at;
  },drawCoverDesign(){assertCanvas();if(p.cover.type==="designed")for(const o of p.cover.overlays)drawText(ctx,o,0,1,{staticFrame:true,layout:layoutFor(o)});assertCanvas();},warnings:()=>[...warnings],metrics:()=>({drawnFrames,videoFrames,transitionFrames,parallaxFrames,rendererTiming:Object.fromEntries(Object.entries(timings).map(([k,v])=>[k,k==="sceneOpens"?v:Math.round(v)]))}),async dispose(){disposed=true;clearTransition();logo?.removeAttribute("src");try{await closeResident();}finally{if(creativeCanvas){creativeCanvas.width=1;creativeCanvas.height=1;creativeCanvas=null;creativeContext=null;}}}};
 }

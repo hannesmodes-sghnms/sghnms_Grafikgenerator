@@ -31,9 +31,20 @@ async function main(){
    const blob=await new Promise(resolve=>source.toBlob(resolve,"image/png"));const media=["a","b"].map(id=>({id,storageKey:"creative-ci/"+id,kind:"image",mime:"image/png",bytes:blob.size,width:360,height:640,sourceFrames:null,hasAudio:false}));
    const project=planTemplate(normalizeProject({...createProject({projectId:"creative-ci",templateId:"product-showcase",seed:42}),media}),{targetFrames:60}).project;
    const canvas=document.createElement("canvas");canvas.width=1080;canvas.height=1920;const report=[];
+   const sample=c=>{const ctx=c.getContext("2d");return {background:[...ctx.getImageData(20,20,1,1).data],center:[...ctx.getImageData(Math.floor(c.width/2),Math.floor(c.height/2),1,1).data]};};
+   // The original failure sequence reads ONLY after disposal, without a
+   // prior readback that could hide a deferred-source lifetime problem.
    for(const frame of [0,15,0,15,25,30,59,15]){
     const r=await createRenderer({project,canvas,loadOriginal:async()=>blob});try{await r.draw(frame);}finally{await r.dispose();}
-    const ctx=canvas.getContext("2d"),background=[...ctx.getImageData(20,20,1,1).data],center=[...ctx.getImageData(540,960,1,1).data];report.push({frame,background,center});
+    report.push({frame,stage:"after-dispose",...sample(canvas)});
+   }
+   // Additional independent lifetime/reuse check, with both full and
+   // adaptive-size output, using one resident renderer over several frames.
+   for(const [width,height] of [[1080,1920],[540,960]]){
+    const c=document.createElement("canvas");c.width=width;c.height=height;
+    const r=await createRenderer({project,canvas:c,loadOriginal:async()=>blob,playback:width!==1080});
+    try{for(const frame of [0,15,25,30,45,59,15]){await r.draw(frame);report.push({frame,width,stage:"resident",...sample(c)});}}finally{await r.dispose();}
+    report.push({frame:15,width,stage:"after-resident-dispose",...sample(c)});
    }return report;
   });
   for(const entry of creativeEarly){assert.deepEqual(entry.background,[237,241,245,255],JSON.stringify(creativeEarly));assert.equal(entry.center[3],255,JSON.stringify(creativeEarly));}
