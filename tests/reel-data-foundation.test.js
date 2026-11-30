@@ -1,0 +1,41 @@
+import test from "node:test";import assert from "node:assert/strict";
+import {adaptCatalog,normalizeCatalog,freezeData,normalizeDataSnapshot,resultTotals,selectData} from "../public/reels/engine/data-catalog.js";
+import {refreshDataCatalog,loadDataCatalog} from "../public/reels/engine/data-client.js";
+import {createProject,normalizeProject,encodeProject,decodeProject} from "../public/reels/engine/project.js";
+import {recordHistory,moveHistory} from "../public/reels/engine/history.js";
+const timestamp="2026-11-29T12:00:00Z";
+const match={id:1,date:"2026-11-29",ownTeamId:"86805",ownTeam:{label:"HERREN 1",ageGroup:"senior"},home:{id:99,name:"Gegner"},away:{id:86805,name:"SG"},result:{home:1,away:2},status:{finished:true,live:false},competitionScope:"league",statsRelevant:true,analyticsAvailable:true,players:[{name:"discard"}]};
+const payload=(matches=[match],generatedAt=timestamp)=>({generatedAt,matches});
+const point={round:3,position:2,played:2,points:4};
+const phase={phaseId:"1",phaseName:"Liga",competition:"Liga",competitionScope:"league",statsRelevant:true,teamCount:12,currentRound:3,current:point,history:[{round:1,position:3,played:1,points:2},point]};
+const tables={generatedAt:timestamp,teams:[{teamId:"86805",team:{label:"HERREN 1"},phases:[phase,{...phase,phaseId:"2",competitionScope:"nonLeague",statsRelevant:false}]}]};
+const catalog=()=>adaptCatalog("results",payload([match,{...match,id:2,date:"2026-11-28",competitionScope:"nonLeague",statsRelevant:false,result:{home:2,away:1}},{...match,id:3,date:"2026-11-20",result:{home:3,away:3}}]));
+test("official results, league default, tournaments and inclusive local dates; no individual fields",()=>{
+ const c=catalog();assert.equal(c.rows.length,3);assert.ok(!JSON.stringify(c).includes("players"));assert.ok(c.rows.every(r=>!("flowAllowed" in r)));
+ assert.deepEqual(resultTotals(selectData(c)),{games:2,wins:1,draws:1,losses:0,goalsFor:5,goalsAgainst:4,goalDifference:1});
+ assert.equal(selectData(c,{scope:"all"}).length,3);assert.equal(selectData(c,{scope:"tournament"}).length,1);assert.equal(selectData(c,{from:"2026-11-29",to:"2026-11-29"}).length,1);assert.equal(selectData(c,{teamId:"99"}).length,0);
+ assert.throws(()=>freezeData(c,{teamId:"99"}));assert.throws(()=>selectData(c,{from:"2026-02-30"}));assert.throws(()=>selectData(c,{from:"2026-11-30",to:"2026-11-29"}));
+ for(const p of [payload([]),payload([match,match]),payload([{...match,date:"2026-02-30"}]),payload([{...match,competitionScope:"unknown"}]),payload([{...match,result:{home:null,away:2}}])])assert.throws(()=>adaptCatalog("results",p));
+});
+test("standings preserve gaps and league-only filters, reject inconsistent history",()=>{
+ const c=adaptCatalog("standings",tables);assert.equal(c.rows.length,1);assert.deepEqual(c.rows[0].points.map(x=>x.round),[1,3]);assert.deepEqual(normalizeCatalog(c),c);
+ assert.throws(()=>selectData(c,{scope:"tournament"}));assert.throws(()=>selectData(c,{from:"2026-11-29"}));assert.throws(()=>adaptCatalog("standings",{...tables,teams:[{...tables.teams[0],phases:[{...phase,current:{...point,position:1}}]}]}));
+ const snap=freezeData(c);assert.equal(snap.source,"standings.json");assert.equal(snap.filter.scope,"league");assert.deepEqual(normalizeDataSnapshot(snap),snap);
+});
+test("frozen project snapshot persists across roundtrip and undo, separate from refresh",()=>{
+ const c=catalog(),snap=freezeData(c,{scope:"tournament"}),p=createProject({projectId:"p"}),q=normalizeProject({...p,dataSnapshot:snap});assert.deepEqual(decodeProject(encodeProject(q)),q);
+ const newer=adaptCatalog("results",payload([{...match,result:{home:2,away:8}}],"2026-11-30T00:00:00Z"));assert.notDeepEqual(freezeData(newer),q.dataSnapshot);assert.deepEqual(q.dataSnapshot,snap);
+ const h=recordHistory(p,q,null);assert.equal(h.past[0].label,"Eingefrorener Datenstand");const undone=moveHistory(q,h,"undo");assert.deepEqual(undone.project,p);assert.deepEqual(moveHistory(p,undone.history,"redo").project,q);
+ assert.throws(()=>normalizeDataSnapshot({...snap,filter:{...snap.filter,scope:"league"}}));assert.throws(()=>normalizeDataSnapshot({...snap,source:"players.json"}));assert.throws(()=>normalizeDataSnapshot({...snap,calculationVersion:2}));
+});
+test("last valid independent catalogs survive bad, empty, older, same-time changed, offline and quota failure",async()=>{
+ const map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)},calls=[];
+ const response=p=>async(url,options)=>{calls.push({url,options});return {ok:true,text:async()=>JSON.stringify(p)};};
+ const refresh=(p,options={})=>refreshDataCatalog("results",{storage,online:true,fetcher:response(p),...options});
+ const first=await refresh(payload());assert.equal(first.state,"fresh");assert.equal(calls[0].url,"/sghnms_analytics/data/matches.json");assert.equal(calls[0].options.credentials,"omit");assert.equal(calls[0].options.cache,"no-store");assert.equal(calls[0].options.redirect,"error");
+ const t=await refreshDataCatalog("standings",{storage,online:true,fetcher:response(tables)});assert.equal(t.state,"fresh");assert.equal(loadDataCatalog("standings",storage).kind,"standings");
+ for(const p of [payload([]),payload([match],"2026-11-28T00:00:00Z"),payload([{...match,result:{home:2,away:8}}])]){const r=await refresh(p);assert.equal(r.state,"cached");assert.deepEqual(r.catalog,first.catalog);}
+ const count=calls.length,offline=await refresh(payload(),{online:false});assert.equal(calls.length,count);assert.equal(offline.state,"cached");assert.deepEqual(offline.catalog,first.catalog);
+ const newer=payload([match],"2026-11-30T00:00:00Z"),volatile=await refresh(newer,{storage:{getItem:storage.getItem,setItem:()=>{throw Error("quota");}}});assert.equal(volatile.state,"volatile");assert.equal(loadDataCatalog("results",storage).generatedAt,timestamp);
+ const latest=await refresh(newer);assert.equal(latest.state,"fresh");assert.equal(loadDataCatalog("results",storage).generatedAt,newer.generatedAt);assert.deepEqual(loadDataCatalog("standings",storage),t.catalog);
+});

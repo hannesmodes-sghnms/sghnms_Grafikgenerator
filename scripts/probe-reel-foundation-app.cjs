@@ -1,6 +1,12 @@
 const {chromium}=require(process.env.PLAYWRIGHT_PATH),fs=require("node:fs"),path=require("node:path"),http=require("node:http"),os=require("node:os"),assert=require("node:assert/strict"),{execFileSync}=require("node:child_process"),{createHash}=require("node:crypto");
 const root=path.resolve("dist"),tmp=fs.mkdtempSync(path.join(os.tmpdir(),"reel-foundation-app-")),mime={".js":"text/javascript",".mjs":"text/javascript",".html":"text/html",".css":"text/css",".json":"application/json",".wasm":"application/wasm"};
-const server=http.createServer((req,res)=>{const u=new URL(req.url,"http://localhost"),f=path.resolve(root,"."+u.pathname+(u.pathname.endsWith("/")?"index.html":""));if(!f.startsWith(root+path.sep)||!fs.existsSync(f))return res.writeHead(404).end();res.setHeader("Content-Type",mime[path.extname(f)]||"application/octet-stream");fs.createReadStream(f).pipe(res);});
+const testMatch={id:1,date:"2026-11-29",ownTeamId:"86805",ownTeam:{label:"HERREN 1",ageGroup:"senior"},home:{id:99,name:"Gegner"},away:{id:86805,name:"SG"},result:{home:1,away:2},status:{finished:true,live:false},competitionScope:"league",statsRelevant:true};
+const testPoint={round:3,position:2,played:2,points:4};
+const testStandings={generatedAt:"2026-11-29T12:00:00Z",teams:[{teamId:"86805",team:{label:"HERREN 1"},phases:[{phaseId:"1",phaseName:"Liga",competition:"Liga",competitionScope:"league",statsRelevant:true,teamCount:12,currentRound:3,current:testPoint,history:[{round:1,position:3,played:1,points:2},testPoint]}]}]};
+const testResults={generatedAt:"2026-11-29T12:00:00Z",matches:[testMatch,{...testMatch,id:2,competitionScope:"nonLeague",statsRelevant:false,result:{home:2,away:1}}]};
+let dataResponse=testResults;
+function serveDataFixture(u,res){if(u.pathname==="/sghnms_analytics/data/matches.json"||u.pathname==="/sghnms_analytics/data/standings.json"){res.setHeader("Content-Type","application/json");res.setHeader("Cache-Control","no-store");res.end(JSON.stringify(u.pathname.endsWith("/matches.json")?dataResponse:testStandings));return true;}return false;}
+const server=http.createServer((req,res)=>{const u=new URL(req.url,"http://localhost");if(serveDataFixture(u,res))return;const f=path.resolve(root,"."+u.pathname+(u.pathname.endsWith("/")?"index.html":""));if(!f.startsWith(root+path.sep)||!fs.existsSync(f))return res.writeHead(404).end();res.setHeader("Content-Type",mime[path.extname(f)]||"application/octet-stream");fs.createReadStream(f).pipe(res);});
 
 async function cropFixture(){
  const r=await fetch("https://raw.githubusercontent.com/scikit-image/scikit-image/v0.25.2/skimage/data/astronaut.png",{signal:AbortSignal.timeout(30000)});
@@ -435,6 +441,25 @@ async function main(){
   await p.reload();await p.locator("#projects li").filter({hasText:"Preset Target CI"}).getByRole("button",{name:"Öffnen"}).click();await p.waitForFunction(()=>document.getElementById("project-title").textContent==="Preset Target CI"&&!document.getElementById("files").disabled);assert.deepEqual(await readCurrent(),annotatedScene);
   await p.locator("#history-undo").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Änderung rückgängig gemacht."&&!document.getElementById("history-redo").disabled);assert.deepEqual((await readCurrent()).project,annotated.project);
   console.log("MEDIA_ANNOTATION_RESULT",JSON.stringify({metadata:true,explicitOverlay:true,originalsUnchanged:true,lockedUnchanged:true,reopen:true,undo:true}));
+ }
+ if(process.env.FOUNDATION_RENDER==="1"){
+  await p.locator("#new-title").fill("Data Foundation CI");await p.locator("#template").selectOption("documentary");await p.locator("#create-project").click();await p.waitForFunction(()=>document.getElementById("project-title").textContent==="Data Foundation CI"&&!document.getElementById("files").disabled);
+  await p.waitForFunction(()=>document.getElementById("data-source").textContent.startsWith("Aktuell geladen")&&!document.getElementById("data-freeze").disabled);
+  assert.match(await p.locator("#data-summary").textContent(),/^1 Spiele · 1 S/);
+  await p.locator("#data-scope").selectOption("tournament");assert.match(await p.locator("#data-summary").textContent(),/^1 Spiele · 0 S/);
+  await p.locator("#data-team").selectOption("86805");await p.locator("#data-from").fill("2026-11-29");await p.locator("#data-to").fill("2026-11-29");
+  await p.locator("#data-freeze").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Datenstand im Projekt eingefroren."&&!document.getElementById("files").disabled);
+  const readData=()=>p.evaluate(async()=>{const api=await import("/reels/storage/projects.js");const row=(await api.listProjects()).find(x=>x.title==="Data Foundation CI");return api.getProject(row.projectId);});
+  const frozen=await readData();assert.equal(frozen.project.dataSnapshot.rows.length,1);assert.equal(frozen.project.dataSnapshot.rows[0].id,"2");assert.equal(frozen.project.dataSnapshot.filter.scope,"tournament");
+  dataResponse={generatedAt:"2026-11-30T12:00:00Z",matches:[testMatch,{...testResults.matches[1],result:{home:2,away:8}}]};
+  await p.locator("#data-refresh").click();await p.waitForFunction(()=>document.getElementById("data-source").textContent.startsWith("Aktuell geladen")&&!document.getElementById("data-refresh").disabled);assert.match(await p.locator("#data-summary").textContent(),/^1 Spiele · 1 S/);assert.deepEqual(await readData(),frozen);
+  dataResponse={generatedAt:"2026-12-01T12:00:00Z",matches:[]};await p.locator("#data-refresh").click();await p.waitForFunction(()=>document.getElementById("data-source").textContent.startsWith("Letzter gültiger Stand")&&!document.getElementById("data-refresh").disabled);assert.deepEqual(await readData(),frozen);assert.match(await p.locator("#data-summary").textContent(),/^1 Spiele · 1 S/);
+  await p.locator("#data-kind").selectOption("standings");assert.equal(await p.locator("#data-scope").isDisabled(),true);assert.equal(await p.locator("#data-from").isDisabled(),true);assert.match(await p.locator("#data-summary").textContent(),/^1 Ligaphasen/);
+  await p.reload();await p.locator("#projects li").filter({hasText:"Data Foundation CI"}).getByRole("button",{name:"Öffnen"}).click();await p.waitForFunction(()=>document.getElementById("project-title").textContent==="Data Foundation CI"&&!document.getElementById("files").disabled);assert.deepEqual(await readData(),frozen);
+  await p.locator("#history-undo").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Änderung rückgängig gemacht."&&!document.getElementById("history-redo").disabled);assert.equal((await readData()).project.dataSnapshot,null);
+  await p.locator("#history-redo").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Änderung wiederhergestellt."&&!document.getElementById("history-undo").disabled);assert.deepEqual((await readData()).project,frozen.project);
+  assert.ok(requests.filter(u=>u.includes("/sghnms_analytics/data/")).every(u=>/\/(matches|standings)\.json$/.test(u)));
+  console.log("DATA_FOUNDATION_RESULT",JSON.stringify({autoRefresh:true,scope:true,period:true,standings:true,frozen:true,refreshIsolation:true,invalidRetained:true,reopen:true,undo:true,redo:true,teamOnly:true}));
  }
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.deepEqual(nonRead,[]);
  console.log("FOUNDATION_APP_RESULT",JSON.stringify({browser:b.version(),flagIsolation:true,validImports:2,invalidRejected:1,originalHashesMatch:true,source25fpsSampledAt30:true,sceneFrames:[90,60],reopen:true,rename:true,scopedDelete:true,mobileWidth:390,externalRequests:0,nonReadRequests:0,pageErrors:0}));
