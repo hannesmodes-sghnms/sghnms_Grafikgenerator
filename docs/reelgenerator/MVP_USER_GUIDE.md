@@ -76,3 +76,7 @@ Erstelle zunächst Datenszenen mit einem eingefrorenen Projekt-Datenstand. Wähl
 
 ### Zusätzliche Themenvorschläge (Kandidat)
 Die Story Engine schlägt direkte Gegnerbilanzen ab zwei Begegnungen innerhalb des gewählten Filters vor. Sie verwendet exakte Mannschafts-IDs. Bereits im aktuellen Projekt eingefrorene geprüfte Torverläufe können als Aufholsiege, aufgeholte Unentschieden oder Spiele mit mindestens zwei Führungswechseln vorgeschlagen werden. Dafür wird kein neuer Detailabruf gestartet. Die ausgewogene Mannschaftsrotation und manuelle Übernahme bleiben erhalten. Bei geschütztem gemeinsamem Datenstand zunächst Datenszenen unabhängig einfrieren.
+
+
+### Automatische Mannschafts-Gegnerprofile (Kandidat)
+Der Reelgenerator aktualisiert beim Öffnen neben den vier bestehenden aggregierten Quellen auch upcoming-team-matches.json. Manuelle Aktualisierung bleibt möglich. Bei fehlender oder fehlerhafter Quelle bleibt der letzte gültige lokale Datenstand verfügbar; ohne lokalen Stand wird die Quelle als nicht verfügbar angezeigt. Kein Rückgriff auf den bisherigen Netzwerkexport mit individuellen Torschützen. Bereits eingefrorene Szenen behalten ihre ursprüngliche Quelle. Die Umstellung wird erst nach Veröffentlichung des Backend-Vertrags freigegeben.
