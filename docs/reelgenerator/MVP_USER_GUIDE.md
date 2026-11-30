@@ -72,3 +72,7 @@ Wähle unter SG-Daten „Offizielle Ergebnisse“, den gewünschten Wettbewerbs-
 
 ### Mehrere Datenstände pro Reel (Kandidat)
 Erstelle zunächst Datenszenen mit einem eingefrorenen Projekt-Datenstand. Wähle anschließend „Datenszenen unabhängig einfrieren“ und bestätige. Jede bisherige Datenszene behält exakt ihre bisherige Quelle und ihren Filter. Jetzt kannst du unter SG-Daten einen anderen Ergebnisfilter, Tabellenstand oder geprüften Torverlauf übernehmen. Auch Stories, SG Wrapped und Overrides bleiben mit ihrem ursprünglichen Datenstand verbunden. Im Szeneneditor wird die eigene eingefrorene Quelle angezeigt. Die Trennung und Quellenwahl sind rückgängig machbar. Eine neue Torfolge benötigt weiterhin Online-Validierung; bestehende Szenen funktionieren offline. Die Summe der eingefrorenen offiziellen Datenstände ist auf 750.000 serialisierte Zeichen begrenzt; bei großen Auswahlen kleinere Zeiträume oder einzelne Mannschaften wählen.
+
+
+### Zusätzliche Themenvorschläge (Kandidat)
+Die Story Engine schlägt direkte Gegnerbilanzen ab zwei Begegnungen innerhalb des gewählten Filters vor. Sie verwendet exakte Mannschafts-IDs. Bereits im aktuellen Projekt eingefrorene geprüfte Torverläufe können als Aufholsiege, aufgeholte Unentschieden oder Spiele mit mindestens zwei Führungswechseln vorgeschlagen werden. Dafür wird kein neuer Detailabruf gestartet. Die ausgewogene Mannschaftsrotation und manuelle Übernahme bleiben erhalten. Bei geschütztem gemeinsamem Datenstand zunächst Datenszenen unabhängig einfrieren.

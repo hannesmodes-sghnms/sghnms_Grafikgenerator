@@ -37,11 +37,12 @@ export async function start({root=document,packVersion=document.querySelector('m
  $("data-last").oninput=$("data-last").onchange=()=>dataDisplay();
  $("data-group").onchange=()=>dataDisplay({teams:true});
  let stories=[];
+ const storyEvidence=()=>current?[current.project.dataSnapshot,...current.project.scenes.map(s=>s.dataView?.snapshot)].filter(Boolean):[];
  function showStoryDetails(){const item=stories.find(s=>s.id===$("story-select").value);$("story-detail").textContent=item?item.detail:"Thema bewusst auswählen. Vorschläge erzeugen noch kein Reel.";dataControls();}
  $("story-select").onchange=showStoryDetails;
  function renderStories(){
   const sel=$("story-select"),previous=stories.find(s=>s.id===sel.value);let next=[];
-  try{if(catalogs[dataKind()])next=storySuggestions(catalogs[dataKind()],dataFilter(),readRotation());}catch{}
+  try{if(catalogs[dataKind()])next=storySuggestions(catalogs[dataKind()],dataFilter(),readRotation(),storyEvidence());}catch{}
   // Input and subsequent change/blur may describe the same filter. Do not
   // rebuild the select during a no-op event while the user is selecting.
   if(sel.options.length&&JSON.stringify(next)===JSON.stringify(stories))return;
@@ -53,9 +54,9 @@ export async function start({root=document,packVersion=document.querySelector('m
  $("story-adopt").onclick=()=>task(async()=>{
   if(dataBusy||current.project.scenes.some(protectsData))throw Error("Datenszenen schützen den vorhandenen Datenstand.");
   const filter=dataFilter(),rotation=readRotation(),catalog=catalogs[dataKind()],selected=stories.find(s=>s.id===$("story-select").value);
-  const fresh=storySuggestions(catalog,filter,rotation).find(s=>s.id===selected?.id);
+  const fresh=storySuggestions(catalog,filter,rotation,storyEvidence()).find(s=>s.id===selected?.id);
   if(!selected||!fresh||JSON.stringify(fresh)!==JSON.stringify(selected)){renderStories();throw Error("Datenauswahl geändert. Bitte Thema erneut auswählen.");}
-  const item=adoptStory(catalog,filter,rotation,selected.id);
+  const item=adoptStory(catalog,filter,rotation,selected.id,storyEvidence());
   if(current.project.dataSnapshot&&!confirm("Vorhandenen Datenstand für dieses Thema ersetzen?"))return;
   const next=appendScene({...current.project,dataSnapshot:item.snapshot},createDataScene({sceneId:uid(),dataView:item.view,durationFrames:180}));
   await save(next);const persisted=recordRotation(item.teamId);$("story-select").value="";renderStories();showStoryDetails();status("Thema als Datenszene übernommen."+(persisted?"":" Themenhistorie konnte nicht gespeichert werden."));

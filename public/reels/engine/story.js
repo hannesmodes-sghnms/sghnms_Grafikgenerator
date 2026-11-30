@@ -1,6 +1,7 @@
 // Rule-based editorial suggestions, no inferred event or season coverage.
 // Local rotation counts explicit adoption, never views or publication.
-import {freezeData,selectData,resultTotals,normalizeFilter} from "./data-catalog.js";
+import {freezeData,selectData,resultTotals,normalizeFilter,normalizeDataSnapshot} from "./data-catalog.js";
+import {flowFacts} from "./match-flow.js";
 const KEY="sghnms-reel-story-rotation-v1",MAX=500;
 const chronological=(a,b)=>a.date.localeCompare(b.date)||a.id.length-b.id.length||a.id.localeCompare(b.id);
 export function readRotation(storage=localStorage){
@@ -12,11 +13,26 @@ export function recordRotation(teamId,storage=localStorage,now=Date.now()){
  const next=[{teamId,count:Math.min(Number.MAX_SAFE_INTEGER,(previous?.count??0)+1),last:now},...rows.filter(r=>r.teamId!==teamId)].slice(0,MAX);
  try{storage.setItem(KEY,JSON.stringify(next));return true;}catch{return false;}
 }
-export function storySuggestions(catalog,rawFilter={},rotation=[]){
+// Use only already verified and frozen project evidence. Never fetch detail
+// records in the automatic suggestion path or infer comebacks from results.
+function verifiedFlows(snapshots){
+ const byId=new Map(),conflicts=new Set();
+ for(const raw of snapshots){
+  if(!raw?.flow)continue;
+  try{
+   const snap=normalizeDataSnapshot(raw),id=snap.flow.matchId,prior=byId.get(id);
+   if(prior&&JSON.stringify(prior)!==JSON.stringify(snap))conflicts.add(id);
+   else byId.set(id,snap);
+  }catch{}
+ }
+ for(const id of conflicts)byId.delete(id);
+ return byId;
+}
+export function storySuggestions(catalog,rawFilter={},rotation=[],snapshots=[]){
  if(!["results","standings"].includes(catalog?.kind))return [];
  const filter=normalizeFilter(catalog.kind,rawFilter),selection=selectData(catalog,filter),groups=new Map(),history=new Map(rotation.map(r=>[r.teamId,r]));
  for(const r of selection){const rows=groups.get(r.teamId)??[];rows.push(r);groups.set(r.teamId,rows);}
- const buckets=[];
+ const buckets=[],flows=catalog.kind==="results"?verifiedFlows(snapshots):new Map();
  for(const [teamId,raw] of groups){
   if(catalog.kind==="standings"){
    const topics=[];
@@ -44,6 +60,23 @@ export function storySuggestions(catalog,rawFilter={},rotation=[]){
    const before=totals.goalsFor-latest.own,threshold=[100,250,500,1000,2000,3000,4000,5000].filter(n=>before<n&&totals.goalsFor>=n).at(-1);
    if(distinctDates&&threshold)propose("goals",80,team+" · "+threshold+" Tore erreicht","Kumulierte Tore ausschließlich im gewählten Datenausschnitt: "+totals.goalsFor+".",{type:"count-up",key:""});
   }
+  // Pair identities, not similar club names; no full-history claim.
+  const pairs=new Map();
+  for(const r of rows){if(!r.opponentId)continue;const group=pairs.get(r.opponentId)??[];group.push(r);pairs.set(r.opponentId,group);}
+  for(const [opponentId,pair] of pairs){
+   if(pair.length<2)continue;
+   const t=resultTotals(pair),opponent=pair.at(-1).opponent;
+   propose("opponent:"+opponentId,55,team+" · Bilanz gegen "+opponent,pair.length+" direkte Duelle innerhalb der Auswahl · "+t.wins+" Siege · "+t.draws+" Remis · "+t.losses+" Niederlagen · "+t.goalsFor+":"+t.goalsAgainst+" Tore.",{type:"opponent-check",key:teamId+":"+opponentId});
+  }
+  for(const r of rows){
+   const evidence=flows.get(r.id);
+   if(!evidence||JSON.stringify(evidence.rows[0])!==JSON.stringify(r))continue;
+   const facts=flowFacts(evidence.flow),drawRecovery=facts.maxDeficit>=3&&r.own===r.other;
+   const rule=facts.comeback?"comeback":drawRecovery?"draw-recovery":facts.leadChanges>=2?"lead-changes":null;
+   if(!rule)continue;
+   const headline=team+" · "+(facts.comeback?"Sieg nach "+facts.maxDeficit+" Toren Rückstand":drawRecovery?"Remis nach "+facts.maxDeficit+" Toren Rückstand":facts.leadChanges+" Führungswechsel");
+   topics.push({id:teamId+":"+rule+":"+r.id,teamId,team,rule,priority:rule==="lead-changes"?72:90,headline,detail:r.date+" · "+r.opponent+" · "+r.own+":"+r.other+" · geprüfter eingefrorener Torverlauf · maximaler Rückstand "+facts.maxDeficit+" · "+facts.leadChanges+" Führungswechsel"+(evidence.flow.quality==="warning"?" · weitere Datenwarnung":""),view:{type:"match-flow",key:r.id},rows:[r],filter:evidence.filter,source:evidence.generatedAt,evidence});
+  }
   if(Math.abs(latest.own-latest.other)<=2)propose("close",60,team+" · Enges Spiel",latest.date+" · "+latest.opponent+" · "+latest.own+":"+latest.other+"; maximal zwei Tore Differenz.",{type:"result",key:latest.id});
   topics.sort((a,b)=>b.priority-a.priority||a.rule.localeCompare(b.rule));
   const h=history.get(teamId);buckets.push({teamId,team,count:h?.count??0,last:h?.last??0,topics});
@@ -53,10 +86,10 @@ export function storySuggestions(catalog,rawFilter={},rotation=[]){
  buckets.sort((a,b)=>a.count-b.count||a.last-b.last||b.topics[0].priority-a.topics[0].priority||a.team.localeCompare(b.team,"de")||a.teamId.localeCompare(b.teamId));
  const output=[];for(let i=0;i<Math.max(0,...buckets.map(b=>b.topics.length));i++)for(const b of buckets)if(b.topics[i])output.push(b.topics[i]);return output;
 }
-export function adoptStory(catalog,filter,rotation,id){
- const story=storySuggestions(catalog,filter,rotation).find(s=>s.id===id);if(!story)throw Error("Thema nicht mehr verfügbar. Bitte erneut auswählen.");
+export function adoptStory(catalog,filter,rotation,id,snapshots=[]){
+ const story=storySuggestions(catalog,filter,rotation,snapshots).find(s=>s.id===id);if(!story)throw Error("Thema nicht mehr verfügbar. Bitte erneut auswählen.");
  // Freeze exactly the selected rows, not a new unfiltered query. A global
  // last-X selection can contain fewer than X matches for the chosen team.
- const snapshot=freezeData({...catalog,rows:story.rows},story.filter);
+ const snapshot=story.evidence??freezeData({...catalog,rows:story.rows},story.filter);
  return {snapshot,view:{...story.view,headline:story.headline.slice(0,100)},teamId:story.teamId};
 }
