@@ -1,6 +1,7 @@
 // Production adapter reuses the established result and standings PoC contracts.
 // Only public team-level aggregate fields are retained. No player/detail requests.
 import {resultCatalog,cacheCatalog,restoreCatalog} from "../../reel-poc/data/data-core.js";
+import {normalizeFrozenFlow} from "./match-flow.js";
 import {GROUPS,teamGroup} from "./data-periods.js";
 import {readStandings} from "../../reel-poc/data/standings-core.js";
 export const DATA_VERSION=1,DATA_LIMIT=500000;
@@ -90,10 +91,11 @@ export function freezeData(catalog,raw={}){
 }
 export function normalizeDataSnapshot(raw){
  if(raw===null)return null;
- if(!plain(raw,["schema","calculationVersion","kind","source","generatedAt","filter","quality","rows"])||raw.schema!==DATA_VERSION||raw.calculationVersion!==1||!kindOK(raw.kind)||raw.source!==DATA_FILES[raw.kind]||raw.quality!==(raw.kind==="results"?"official-results":"league-standings"))fail("Ungültiger eingefrorener Datenstand.");
+ if(!plain(raw,["schema","calculationVersion","kind","source","generatedAt","filter","quality","rows","flow"])||raw.schema!==DATA_VERSION||raw.calculationVersion!==1||!kindOK(raw.kind)||raw.source!==DATA_FILES[raw.kind]||raw.quality!==(raw.kind==="results"?"official-results":"league-standings"))fail("Ungültiger eingefrorener Datenstand.");
  const filter=normalizeFilter(raw.kind,raw.filter),rows=checkRows(raw.kind,raw.generatedAt,raw.rows);
  if(selectData({kind:raw.kind,rows},filter).length!==rows.length)fail("Datenstand widerspricht Filter.");
- const out={schema:DATA_VERSION,calculationVersion:1,kind:raw.kind,source:raw.source,generatedAt:raw.generatedAt,filter,quality:raw.quality,rows};
+ const flow=raw.flow===undefined?null:normalizeFrozenFlow(raw.flow,raw.kind==="results"&&rows.length===1?rows[0]:null,raw.generatedAt);
+ const out={schema:DATA_VERSION,calculationVersion:1,kind:raw.kind,source:raw.source,generatedAt:raw.generatedAt,filter,quality:raw.quality,rows,...(flow?{flow}:{})};
  if(JSON.stringify(out).length>DATA_LIMIT)fail("Datenstand zu groß. Bitte Zeitraum oder Mannschaft einschränken.");
  return out;
 }

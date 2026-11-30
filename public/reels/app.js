@@ -12,7 +12,9 @@ import {attachOffline} from "./offline.js";
 import {sceneNeedsDepth} from "./engine/depth-artifact.js";
 import {makePreset,applyPreset} from "./engine/presets.js";
 import {DATA_VIEWS,dataViewOptions,dataViewKeys} from "./engine/data-motion.js";
-import {GROUPS,periodBounds} from "./engine/data-periods.js";
+import {fetchVerifiedFlow} from "./engine/flow-client.js";
+import {flowFacts} from "./engine/match-flow.js";
+import {GROUPS,periodBounds,teamGroup} from "./engine/data-periods.js";
 import {storySuggestions,adoptStory,readRotation,recordRotation} from "./engine/story.js";
 import {berlinDataDay,freezeData,selectData,resultTotals} from "./engine/data-catalog.js";
 import {loadDataCatalog,refreshDataCatalog} from "./engine/data-client.js";
@@ -69,6 +71,26 @@ export async function start({root=document,packVersion=document.querySelector('m
  $("data-scene-view").onchange=()=>viewSelect("data-scene");
  $("scene-data-view").onchange=()=>{$("scene-data-headline").value="";viewSelect("scene-data");};$("scene-data-key").onchange=()=>{$("scene-data-headline").value="";};
  $("data-scene-add").onclick=()=>task(async()=>{if(!current.project.dataSnapshot)throw Error("Bitte zuerst einen Datenstand einfrieren.");const durationFrames=Number($("data-scene-frames").value);await save(appendScene(current.project,createDataScene({sceneId:uid(),dataView:dataSceneView("data-scene"),durationFrames})));status("Datenszene hinzugefügt.");});
+ let flowCandidates=[];
+ function flowOptions(){
+  const sel=$("flow-match"),previous=sel.value;let next=[];
+  try{if(dataKind()==="results"&&catalogs.results)next=selectData(catalogs.results,dataFilter()).filter(r=>teamGroup(r.team,"senior"));}catch{}
+  if(JSON.stringify(flowCandidates)===JSON.stringify(next)&&sel.options.length)return;
+  flowCandidates=next;sel.replaceChildren();option(sel,"","Seniorenspiel auswählen ("+next.length+")");
+  for(const row of next)option(sel,row.id,row.date+" · "+row.team+" – "+row.opponent+" · "+row.own+":"+row.other);
+  // A changed official row requires a fresh explicit selection.
+  if(next.some(r=>r.id===previous)&&!previous)sel.value="";
+ }
+ $("flow-match").onchange=()=>dataControls();
+ $("flow-add").onclick=()=>task(async()=>{
+  if(dataBusy||current.project.scenes.some(s=>s.dataView))throw Error("Datenszenen schützen den vorhandenen Datenstand.");
+  const row=flowCandidates.find(r=>r.id===$("flow-match").value);if(!row)throw Error("Bitte Seniorenspiel auswählen.");
+  if(current.project.dataSnapshot&&!confirm("Vorhandenen Datenstand durch dieses geprüfte Spiel ersetzen?"))return;
+  status("Prüfe offizielle Ereignisse und Spieluhr …");
+  const snapshot=await fetchVerifiedFlow(row),facts=flowFacts(snapshot.flow),view={type:"match-flow",key:row.id,...(facts.comeback?{headline:row.team+" · Aufholjagd nach "+facts.maxDeficit+" Toren Rückstand"}:{})};
+  await save(appendScene({...current.project,dataSnapshot:snapshot},createDataScene({sceneId:uid(),dataView:view,durationFrames:180})));
+  status("Verifizierten Torverlauf übernommen.");
+ });
  function dataControls(){
   const c=catalogs[dataKind()],standings=dataKind()==="standings";
   $("data-refresh").disabled=busy||dataBusy;$("data-scope").disabled=busy||standings;$("data-from").disabled=$("data-to").disabled=busy||standings;
@@ -76,6 +98,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   const used=!!current?.project.scenes.some(s=>s.dataView),snapshot=current?.project.dataSnapshot;
   $("data-freeze").disabled=busy||dataBusy||!current||!valid||used;$("data-clear").disabled=busy||!snapshot||used;
   const available=dataViewOptions(snapshot).length>0;$("data-scene-add").disabled=busy||!available;for(const id of ["data-scene-view","data-scene-key","data-scene-frames","data-scene-headline"])$(id).disabled=busy||!available;
+  $("flow-match").disabled=busy||dataBusy||!flowCandidates.length;$("flow-add").disabled=busy||dataBusy||!current||used||!navigator.onLine||!flowCandidates.some(r=>r.id===$("flow-match").value);
   $("story-select").disabled=busy||dataBusy||!stories.length;$("story-adopt").disabled=busy||dataBusy||!current||used||!stories.some(s=>s.id===$("story-select").value);
   $("data-snapshot-lock").textContent=used?"Datenstand durch vorhandene Datenszenen geschützt. Erst diese Szenen entfernen, um die Quelle zu wechseln.":snapshot?.kind==="standings"&&!available?"Keine datierte Tabellenhistorie im Snapshot. Bitte aktualisieren und erneut einfrieren.":"";
  }
@@ -85,14 +108,15 @@ export async function start({root=document,packVersion=document.querySelector('m
   $("data-source").textContent=(dataBusy?"Aktualisiere veröffentlichte Daten …":catalogStates[dataKind()])+(c?" · "+new Date(c.generatedAt).toLocaleString("de-DE",{timeZone:"Europe/Berlin"}):" · Kein gültiger Datenstand");
   try{const rows=c?selectData(c,dataFilter()):[];if(standings)$("data-summary").textContent=rows.length+" Ligaphasen (ohne Turniere) · "+rows.filter(r=>r.dateHistory?.length).length+" mit datierter Historie";else{const t=resultTotals(rows);$("data-summary").textContent=t.games+" Spiele · "+t.wins+" S / "+t.draws+" U / "+t.losses+" N · "+t.goalsFor+":"+t.goalsAgainst+" Tore";}}catch(e){$("data-summary").textContent=String(e.message);}
   const snap=current?.project.dataSnapshot;$("data-frozen").textContent=snap?"Projekt eingefroren: "+snap.source+" · "+new Date(snap.generatedAt).toLocaleString("de-DE",{timeZone:"Europe/Berlin"})+" · "+snap.rows.length+" Datensätze · "+snap.filter.scope+(snap.filter.teamId?" · Team "+snap.filter.teamId:"")+(snap.filter.group?" · "+GROUPS[snap.filter.group]:"")+(snap.filter.last?" · max. "+snap.filter.last+" Spiele":"")+(snap.filter.from||snap.filter.to?" · "+(snap.filter.from||"…")+" bis "+(snap.filter.to||"…"):""):"Projekt ohne eingefrorenen Datenstand.";
-  renderStories();viewSelect("data-scene");dataControls();
+  $("flow-quality").textContent=snap?.flow?"Eingefroren: "+snap.flow.source+" · "+snap.flow.goals.length+" Tore · Endstand und Spieluhr geprüft"+(snap.flow.quality==="warning"?" · weitere Datenwarnung":"")+" · "+new Date(snap.flow.generatedAt).toLocaleString("de-DE",{timeZone:"Europe/Berlin"}):"Nur nach ausdrücklicher Auswahl und aktueller Qualitätsprüfung. Offizielle Ergebnisse bleiben unabhängig nutzbar.";
+  renderStories();flowOptions();viewSelect("data-scene");dataControls();
  }
  async function refreshData(){
   if(dataBusy)return;dataBusy=true;dataDisplay();
   try{await Promise.all(Object.keys(catalogs).map(async kind=>{const r=await refreshDataCatalog(kind,{previous:catalogs[kind]});catalogs[kind]=r.catalog;catalogStates[kind]=({fresh:"Aktuell geladen",cached:"Letzter gültiger Stand",volatile:"Nur aktuell im Speicher",unavailable:"Nicht verfügbar"})[r.state]+(r.reason?" · "+r.reason:"");}));}
   finally{dataBusy=false;dataDisplay({teams:true});}
  }
- $("data-refresh").onclick=()=>void refreshData();
+ $("data-refresh").onclick=()=>void refreshData();window.addEventListener("online",dataControls);window.addEventListener("offline",dataControls);
  $("data-kind").onchange=$("data-scope").onchange=()=>dataDisplay({teams:true});
  $("data-team").onchange=()=>dataDisplay();$("data-from").onchange=$("data-to").onchange=()=>{$("data-period").value="free";dataDisplay();};
  $("data-freeze").onclick=()=>task(async()=>{if(current.project.scenes.some(s=>s.dataView))throw Error("Datenszenen schützen den Datenstand.");if(current.project.dataSnapshot&&!confirm("Eingefrorenen Projekt-Datenstand ausdrücklich ersetzen?"))return;await save({...current.project,dataSnapshot:freezeData(catalogs[dataKind()],dataFilter())});status("Datenstand im Projekt eingefroren.");});

@@ -17,7 +17,17 @@ export function drawDataScene(ctx,model,phase){
  const period=(model.filter.from||model.filter.to?(model.filter.from||"…")+" – "+(model.filter.to||"…"):"Verfügbarer Datenstand")+(model.filter.last?" · MAX. "+model.filter.last+" SPIELE":"");
  text(scopeLabel[model.scope]+" · "+period,72,1510,36,MUTED);
  text("QUELLE: SG ANALYTICS · "+new Intl.DateTimeFormat("de-DE",{timeZone:"Europe/Berlin"}).format(new Date(model.generatedAt)),72,1568,34,MUTED);
- if(type==="count-up"||type==="result"){
+ if(type==="match-flow"){
+  const clock=s=>Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0"),f=model.flow;
+  text(model.match.team,72,540,58,WHITE);text(model.match.opponent,72,615,46,MUTED);
+  text(state.own+" : "+state.other,540,820,215,WHITE,936,"center");text(clock(state.seconds)+" / "+clock(f.seconds),540,960,56,MUTED,936,"center");
+  rect(72,1040,936,14,"#2b466c");rect(72,1040,936*state.progress,14,GREEN);
+  const x=s=>72+936*s/f.seconds,max=Math.max(1,...f.goals.map(g=>Math.abs(g.own-g.other))),y=v=>1240-v/max*135;
+  line(72,1240,1008,1240,MUTED,3);
+  let prev={seconds:0,own:0,other:0};for(const g of state.goals){const old=prev.own-prev.other,next=g.own-g.other;line(x(prev.seconds),y(old),x(g.seconds),y(old),WHITE,6);line(x(g.seconds),y(old),x(g.seconds),y(next),WHITE,6);prev=g;}
+  line(x(prev.seconds),y(prev.own-prev.other),x(state.seconds),y(prev.own-prev.other),WHITE,6);dot(x(state.seconds),y(prev.own-prev.other),GREEN);
+  text("VERIFIZIERTE TORFOLGE · "+(f.quality==="warning"?"WEITERE DATENWARNUNG":"ENDSTAND & SPIELUHR GEPRÜFT"),72,1450,32,MUTED);
+ }else if(type==="count-up"||type==="result"){
   const own=type==="result"?state.own:state.totals.goalsFor,other=type==="result"?state.other:state.totals.goalsAgainst;
   text(type==="result"?model.match.team:"TORE",540,655,62,WHITE,936,"center");
   text(n(own)+" : "+n(other),540,825,230,WHITE,936,"center");

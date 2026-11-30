@@ -1,21 +1,23 @@
 // Deterministic visualization registry. All values come from the frozen
 // project projection, never a live catalog. No individual player data.
 import {resultTotals} from "./data-catalog.js";
+import {flowAt,flowFacts} from "./match-flow.js";
 
 export const DATA_VIEWS=Object.freeze({
- "count-up":"Tore · Count-up","tiles":"Bilanz · Statistik-Kacheln","bars":"Tore · Mannschaftsvergleich","race":"Tor-Rangliste im Zeitverlauf","ring":"Sieg / Remis / Niederlage","form":"Tordifferenz · letzte Spiele","result":"Einzelergebnis","standings-line":"Tabellenentwicklung","standings-table":"Tabellenhistorie"
+ "count-up":"Tore · Count-up","tiles":"Bilanz · Statistik-Kacheln","bars":"Tore · Mannschaftsvergleich","race":"Tor-Rangliste im Zeitverlauf","ring":"Sieg / Remis / Niederlage","form":"Tordifferenz · letzte Spiele","result":"Einzelergebnis","match-flow":"Verifizierter Torverlauf","standings-line":"Tabellenentwicklung","standings-table":"Tabellenhistorie"
 });
 const resultTypes=["count-up","tiles","bars","race","ring","form","result"],standingTypes=["standings-line","standings-table"];
-export function dataViewOptions(snapshot){return snapshot?(snapshot.kind==="results"?resultTypes:snapshot.rows.some(r=>r.dateHistory?.length)?standingTypes:[]).map(type=>({type,label:DATA_VIEWS[type]})):[];}
+export function dataViewOptions(snapshot){return snapshot?(snapshot.kind==="results"?[...resultTypes,...(snapshot.flow?["match-flow"]:[])]:snapshot.rows.some(r=>r.dateHistory?.length)?standingTypes:[]).map(type=>({type,label:DATA_VIEWS[type]})):[];}
 export function dataViewKeys(snapshot,type){
  if(!snapshot)return [];
+ if(type==="match-flow")return snapshot.flow?snapshot.rows.filter(r=>r.id===snapshot.flow.matchId).map(r=>({key:r.id,label:r.team+" – "+r.opponent+" · "+r.date})):[];
  if(type==="result")return snapshot.rows.map(r=>({key:r.id,label:r.date+" · "+r.team+" – "+r.opponent+" ("+r.own+":"+r.other+")"}));
  if(standingTypes.includes(type))return snapshot.rows.filter(r=>r.dateHistory?.length).map(r=>({key:r.key,label:r.team+" · "+r.phaseName}));
  return [{key:"",label:"Gesamter eingefrorener Filter"}];
 }
 export function normalizeDataView(raw,snapshot){
  if(!snapshot||!raw||Object.getPrototypeOf(raw)!==Object.prototype||Object.keys(raw).some(k=>!["type","key","headline"].includes(k))||!dataViewOptions(snapshot).some(o=>o.type===raw.type)||typeof raw.key!=="string")throw Error("Ungültige Datenszene oder fehlender Projekt-Datenstand.");
- if(raw.type==="result"?!snapshot.rows.some(r=>r.id===raw.key):standingTypes.includes(raw.type)?!snapshot.rows.some(r=>r.key===raw.key&&r.dateHistory?.length):raw.key!=="")throw Error("Datenszene verweist nicht auf eingefrorene Daten.");
+ if(raw.type==="match-flow"?snapshot.flow?.matchId!==raw.key:raw.type==="result"?!snapshot.rows.some(r=>r.id===raw.key):standingTypes.includes(raw.type)?!snapshot.rows.some(r=>r.key===raw.key&&r.dateHistory?.length):raw.key!=="")throw Error("Datenszene verweist nicht auf eingefrorene Daten.");
  if(raw.headline!==undefined&&(typeof raw.headline!=="string"||raw.headline.length>100||!raw.headline.trim()))throw Error("Ungültige Themenüberschrift.");
  return {type:raw.type,key:raw.key,...(raw.headline?{headline:raw.headline.trim()}:{})};
 }
@@ -40,6 +42,7 @@ export function prepareDataView(snapshot,raw){
   while(i<chronological.length){const date=chronological[i].date;while(i<chronological.length&&chronological[i].date===date){const r=chronological[i++],g=accum.get(r.teamId)??{id:r.teamId,label:r.team,value:0};accum.set(r.teamId,{...g,value:g.value+r.own});}steps.push({date,bars:rank(accum)});}
   return {...base,steps,max:Math.max(1,...bars.map(b=>b.value))};
  }
+ if(view.type==="match-flow")return {...base,match:rows.find(r=>r.id===view.key),flow:snapshot.flow,facts:flowFacts(snapshot.flow)};
  if(view.type==="result")return {...base,match:rows.find(r=>r.id===view.key)};
  if(view.type==="form")return {...base,points:chronological.slice(-12).map(r=>({date:r.date,label:r.team,value:r.own-r.other,own:r.own,other:r.other}))};
  return {...base,totals,bars,max:Math.max(1,...bars.map(b=>b.value))};
@@ -60,6 +63,7 @@ export function dataViewAt(model,phase){
  if(type==="standings-line"||type==="standings-table")return datedStandingAt(model.standing,t);
  if(type==="race"){const i=Math.min(model.steps.length-1,Math.floor(progress*model.steps.length));return {...model.steps[i],progress:1};}
  if(type==="form"){const n=Math.min(model.points.length,Math.max(1,Math.ceil(progress*model.points.length)));return {points:model.points.slice(0,n),progress};}
+ if(type==="match-flow")return flowAt(model.flow,t);
  if(type==="result")return {own:rounded(model.match.own),other:rounded(model.match.other),progress:ease};
  const totals=Object.fromEntries(Object.entries(model.totals).map(([k,v])=>[k,rounded(v)]));totals.games=totals.wins+totals.draws+totals.losses;totals.goalDifference=totals.goalsFor-totals.goalsAgainst;
  return {totals,bars:model.bars.map(b=>({...b,value:rounded(b.value)})),progress:ease};

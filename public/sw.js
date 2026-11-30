@@ -223,7 +223,7 @@ self.addEventListener("fetch", (event) => {
   // The Reel adapter owns last-valid normalized catalogs. Its two explicit
   // public network-only reads must not write raw responses into graphics DATA_CACHE.
   if (request.cache==="no-store" && request.credentials==="omit" &&
-      !url.search && ["/sghnms_analytics/data/matches.json","/sghnms_analytics/data/standings.json"].includes(url.pathname)) {
+      !url.search && ([ "/sghnms_analytics/data/matches.json","/sghnms_analytics/data/standings.json"].includes(url.pathname)||/^\/sghnms_analytics\/data\/match-analytics\/\d{1,20}\.json$/.test(url.pathname))) {
     return;
   }
   // Only application navigation or requests from that application use the Reel allowlist.
