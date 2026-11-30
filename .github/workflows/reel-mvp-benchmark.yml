@@ -1,0 +1,53 @@
+name: Reel MVP integrated benchmark
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: reel-mvp-benchmark-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  benchmark:
+    if: github.head_ref == 'feat/reel-mvp-integrated-benchmark' || github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            codec: avc
+          - os: macos-15-intel
+            codec: hevc
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          npm ci --no-audit --no-fund
+          npm run prepare:static
+          npm run prepare:pages
+          test -f dist/reels/pack.json
+          test ! -e dist/vendor/reel-heic
+          git diff --exit-code HEAD -- public/data
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/mvp-benchmark" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          if [ "${{ matrix.codec }}" = hevc ]; then
+            node "$RUNNER_TEMP/mvp-benchmark/node_modules/playwright/cli.js" install webkit
+            if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then brew install ffmpeg; fi
+          else
+            if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg; fi
+          fi
+      - run: |
+          export PLAYWRIGHT_PATH="$RUNNER_TEMP/mvp-benchmark/node_modules/playwright"
+          export BENCH_CODEC="${{ matrix.codec }}"
+          node --check scripts/probe-reel-mvp-benchmark.cjs
+          node scripts/probe-reel-mvp-benchmark.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mvp-benchmark-${{ matrix.codec }}
+          path: mvp-benchmark-${{ matrix.codec }}.json
+          retention-days: 7
