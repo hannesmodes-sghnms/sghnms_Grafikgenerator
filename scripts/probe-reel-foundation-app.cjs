@@ -235,6 +235,16 @@ async function main(){
  }
  const designSaved=await read();assert.equal(designSaved.project.cover.type,"designed");assert.equal(designSaved.project.scenes[0].textOverlays.length,2);assert.equal(designSaved.project.output.codecPreference,"avc");
  await p.reload();await p.locator("#projects li").filter({hasText:"Design CI"}).getByRole("button",{name:"Öffnen"}).click();await p.waitForFunction(()=>document.getElementById("project-title").textContent==="Design CI"&&!document.getElementById("files").disabled);assert.deepEqual(await read(),designSaved);assert.equal(await p.locator("#export-quality").inputValue(),"high");
+
+ await p.locator("#new-title").fill("ZIP CI");await p.locator("#template").selectOption("documentary");await p.locator("#create-project").click();await p.waitForFunction(()=>document.getElementById("project-title").textContent==="ZIP CI"&&!document.getElementById("files").disabled);
+ // Independent standard ZIP producer (deflate).
+ const zipDir=fs.mkdtempSync(path.join(tmp,"zip-media-"));fs.writeFileSync(path.join(zipDir,"image.png"),png);fs.writeFileSync(path.join(zipDir,"invalid.txt"),"bad");const zipFile=path.join(tmp,"media.zip");execFileSync("zip",["-q",zipFile,"image.png","invalid.txt"],{cwd:zipDir});
+ await p.locator("#files").setInputFiles(zipFile);await p.waitForFunction(()=>document.getElementById("status").textContent.includes("1 Medien aus 1 Eingabedateien")&&!document.getElementById("files").disabled);assert.equal(await p.locator("#import-errors li").count(),1);
+ await p.locator("#paste-zone").evaluate((el,bytes)=>{const dt=new DataTransfer();dt.items.add(new File([new Uint8Array(bytes)],"paste.png",{type:"image/png"}));el.dispatchEvent(new ClipboardEvent("paste",{clipboardData:dt,bubbles:true,composed:true,cancelable:true}));},Array.from(png));
+ await p.waitForFunction(()=>document.querySelectorAll("#media li").length===2&&!document.getElementById("files").disabled);
+ const originals=await p.evaluate(async()=>{const api=await import("/reels/storage/projects.js"),row=(await api.listProjects()).find(x=>x.title==="ZIP CI"),e=await api.getProject(row.projectId);return Promise.all(e.project.media.map(async m=>Array.from(new Uint8Array(await (await api.getOriginal(e.project.projectId,m.id,e.revision)).arrayBuffer()))));});
+ assert.deepEqual(originals,[Array.from(png),Array.from(png)]);
+ console.log("MVP_ZIP_IMPORT_RESULT",JSON.stringify({valid:2,rejected:1,clipboard:true,originalBytes:true}));
  console.log("MVP_DESIGN_RESULT",JSON.stringify({fonts:textPixels,animatedText:true,guideNotBurned:true,warnings:true,independentCover:true,previewCoverMatch:true,profiles,reopen:true}));
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.deepEqual(nonRead,[]);
  console.log("FOUNDATION_APP_RESULT",JSON.stringify({browser:b.version(),flagIsolation:true,validImports:2,invalidRejected:1,originalHashesMatch:true,source25fpsSampledAt30:true,sceneFrames:[90,60],reopen:true,rename:true,scopedDelete:true,mobileWidth:390,externalRequests:0,nonReadRequests:0,pageErrors:0}));
