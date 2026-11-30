@@ -223,7 +223,7 @@ self.addEventListener("fetch", (event) => {
   // Reel catalog and explicitly requested match-detail reads must never
   // write raw responses into graphics DATA_CACHE.
   if (request.cache==="no-store" && request.credentials==="omit" &&
-      !url.search && ([ "/sghnms_analytics/data/matches.json","/sghnms_analytics/data/standings.json","/sghnms_analytics/data/coverage.json","/sghnms_analytics/data/quality.json","/sghnms_analytics/data/upcoming-team-matches.json"].includes(url.pathname)||/^\/sghnms_analytics\/data\/match-analytics\/\d{1,20}\.json$/.test(url.pathname))) {
+      !url.search && ([ "/sghnms_analytics/data/matches.json","/sghnms_analytics/data/standings.json","/sghnms_analytics/data/coverage.json","/sghnms_analytics/data/quality.json","/sghnms_analytics/data/upcoming-team-matches.json","/sghnms_analytics/data/upcoming-matches.json"].includes(url.pathname)||/^\/sghnms_analytics\/data\/match-analytics\/\d{1,20}\.json$/.test(url.pathname))) {
     return;
   }
   // Only application navigation or requests from that application use the Reel allowlist.
