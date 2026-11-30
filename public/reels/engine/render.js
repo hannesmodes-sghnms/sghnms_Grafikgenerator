@@ -71,6 +71,7 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
  if(!full&&(exporting||!playback||!PREVIEW_SIZES.some(([w,h])=>w===canvas.width&&h===canvas.height)))throw Error("Renderer benötigt 1080 × 1920; kleinere Puffer nur für Wiedergabe.");
  const scale=canvas.width/1080,proxyLimit=canvas.height;
  const ctx=canvas.getContext("2d",{alpha:false});if(!ctx)throw Error("Canvas nicht verfügbar.");
+ const assertCanvas=()=>{if(ctx.isContextLost?.()||canvas.width!==1080*scale||canvas.height!==1920*scale)throw Error("Canvas-Kontext verloren oder Größe verändert. Vorschau erneut öffnen; bei wiederholtem Fehler Browser neu starten.");};assertCanvas();
  const fonts=new Set([...p.scenes.filter(s=>s.enabled).flatMap(s=>s.textOverlays.map(o=>o.font)),...(p.cover.overlays??[]).map(o=>o.font)]);if(p.branding?.team||p.bookends)fonts.add("Bebas Neue");
  if(fonts.has("Edo"))await loadEdo();if(fonts.has("Bebas Neue"))await loadBebas();
  let logo=null;if(p.branding?.logo){logo=new Image();logo.src=new URL("../../assets/club-logos/overrides/1yrb3n9.png",import.meta.url).href;await logo.decode();}active(signal);
@@ -151,7 +152,7 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
   if(options.blurShift){for(const offset of [-1,1]){ctx.globalAlpha=.16;ctx.drawImage(im,r.x+f.x+offset*options.blurShift,r.y+f.y,f.w,f.h);}}ctx.restore();
  }
  return {timeline,async draw(frame){
-  if(disposed)throw Error("Renderer geschlossen.");active(signal);const at=frameAt(timeline,frame),s=scenes.get(at.sceneId);
+  if(disposed)throw Error("Renderer geschlossen.");active(signal);assertCanvas();const at=frameAt(timeline,frame),s=scenes.get(at.sceneId);
   let tick=performance.now();if(resident?.id!==s.id){clearTransition();await openScene(s,at.localFrame);timings.sceneOpenMs+=performance.now()-tick;timings.sceneOpens++;}
   tick=performance.now();const r=resident,video=r.sink?await sampleVideo(r,s,at.localFrame):null;active(signal);if(r.sink)timings.videoSampleMs+=performance.now()-tick;tick=performance.now();
   ctx.setTransform(scale,0,0,scale,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";ctx.fillStyle="#20385b";ctx.fillRect(0,0,1080,1920);
@@ -182,6 +183,6 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
    }
    ctx.restore();transitionFrames++;
   }else if(transitionImage)clearTransition();
-  timings.transitionMs+=performance.now()-tick;tick=performance.now();brand();const card=titleCardState(p.bookends,frame,timeline.totalFrames);if(card){ctx.save();ctx.globalAlpha=card.alpha;ctx.fillStyle=SG_COLORS.navy;ctx.fillRect(0,0,1080,1920);ctx.fillStyle=SG_COLORS.red;ctx.fillRect(108,700,864,12);const o=cardOverlays.get(card.text);drawText(ctx,o,0,1,{staticFrame:true,layout:layoutFor(o)});ctx.restore();}timings.brandMs+=performance.now()-tick;drawnFrames++;return at;
- },drawCoverDesign(){if(p.cover.type==="designed")for(const o of p.cover.overlays)drawText(ctx,o,0,1,{staticFrame:true,layout:layoutFor(o)});},warnings:()=>[...warnings],metrics:()=>({drawnFrames,videoFrames,transitionFrames,parallaxFrames,rendererTiming:Object.fromEntries(Object.entries(timings).map(([k,v])=>[k,k==="sceneOpens"?v:Math.round(v)]))}),async dispose(){disposed=true;clearTransition();logo?.removeAttribute("src");await closeResident();}};
+  timings.transitionMs+=performance.now()-tick;tick=performance.now();brand();const card=titleCardState(p.bookends,frame,timeline.totalFrames);if(card){ctx.save();ctx.globalAlpha=card.alpha;ctx.fillStyle=SG_COLORS.navy;ctx.fillRect(0,0,1080,1920);ctx.fillStyle=SG_COLORS.red;ctx.fillRect(108,700,864,12);const o=cardOverlays.get(card.text);drawText(ctx,o,0,1,{staticFrame:true,layout:layoutFor(o)});ctx.restore();}timings.brandMs+=performance.now()-tick;assertCanvas();drawnFrames++;return at;
+ },drawCoverDesign(){assertCanvas();if(p.cover.type==="designed")for(const o of p.cover.overlays)drawText(ctx,o,0,1,{staticFrame:true,layout:layoutFor(o)});assertCanvas();},warnings:()=>[...warnings],metrics:()=>({drawnFrames,videoFrames,transitionFrames,parallaxFrames,rendererTiming:Object.fromEntries(Object.entries(timings).map(([k,v])=>[k,k==="sceneOpens"?v:Math.round(v)]))}),async dispose(){disposed=true;clearTransition();logo?.removeAttribute("src");await closeResident();}};
 }

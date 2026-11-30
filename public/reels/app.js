@@ -326,7 +326,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  async function rendering(fn){await task(async()=>{if(!current)return;positioning=false;positionMarker();controller=new AbortController();controls();try{await fn(controller.signal);}finally{controller=null;controls();}});}
  $("render-cancel").onclick=()=>controller?.abort();
  $("preview-show").onclick=()=>rendering(async signal=>{
-  const {createRenderer}=await import("./engine/render.js"),r=await createRenderer({...await snapshot(signal),signal});
+  status("Vorschau wird erstellt …");const {createRenderer}=await import("./engine/render.js"),r=await createRenderer({...await snapshot(signal),signal});
   try{const i=Number($("preview-frame").value);await r.draw(i);frameLabel(i,r.timeline.totalFrames);showWarnings(r);$("preview-quality").textContent="Einzelbild und Export: Full HD.";status("Vorschau bereit.");}finally{await r.dispose();}
  });
  async function scrub(){if(busy||!current||!$("scrub-live").checked)return;scrubbing=true;try{await rendering(async signal=>{
