@@ -20,6 +20,7 @@ import {berlinDataDay,freezeData,selectData,resultTotals} from "./engine/data-ca
 import {loadDataCatalog,refreshDataCatalog} from "./engine/data-client.js";
 import {qualityForSelection} from "./engine/data-quality.js";
 import {selectUpcoming,createUpcomingView} from "./engine/upcoming.js";
+import {WRAPPED_VARIANTS,planWrapped,adoptWrapped} from "./engine/wrapped.js";
 import {exportDiagnostic} from "./engine/diagnostics.js";
 const uid=()=>crypto.randomUUID(),size=n=>new Intl.NumberFormat("de-DE",{maximumFractionDigits:2}).format(n/1048576)+" MiB";
 export async function start({root=document,packVersion=document.querySelector('meta[name="reel-app-pack"]')?.content}={}){
@@ -58,6 +59,38 @@ export async function start({root=document,packVersion=document.querySelector('m
   if(current.project.dataSnapshot&&!confirm("Vorhandenen Datenstand für dieses Thema ersetzen?"))return;
   const next=appendScene({...current.project,dataSnapshot:item.snapshot},createDataScene({sceneId:uid(),dataView:item.view,durationFrames:180}));
   await save(next);const persisted=recordRotation(item.teamId);$("story-select").value="";renderStories();showStoryDetails();status("Thema als Datenszene übernommen."+(persisted?"":" Themenhistorie konnte nicht gespeichert werden."));
+ });
+
+ let wrappedPlan=null;
+ for(const [key,label] of Object.entries(WRAPPED_VARIANTS))option($("wrapped-variant"),key,label);
+ function currentWrapped(){
+  if(dataKind()!=="results")throw Error("Offizielle Ergebnisse auswählen.");
+  return planWrapped(catalogs.results,dataFilter(),$("data-period").value,$("data-anchor").value,$("wrapped-variant").value);
+ }
+ function wrappedDisplay(){
+  wrappedPlan=null;const list=$("wrapped-chapters");list.replaceChildren();
+  try{
+   const p=currentWrapped(),t=p.totals;wrappedPlan=p;
+   $("wrapped-summary").textContent=p.subject+" · "+p.range+" · "+(p.partial?"Zwischenstand":"Veröffentlichte Ergebnisse")+" bis Datenstand "+p.asOf+" · "+p.teamCount+" Mannschaft(en) · "+t.games+" Spiele · "+t.wins+" S / "+t.draws+" U / "+t.losses+" N · "+t.goalsFor+":"+t.goalsAgainst+" Tore.";
+   for(const v of p.views){const li=document.createElement("li");li.textContent=v.headline;list.append(li);}
+  }catch(e){$("wrapped-summary").textContent=String(e.message);}
+ }
+ function wrappedControls(){
+  const p=current?.project,locked=!!p?.scenes.some(protectsData)&&JSON.stringify(p.dataSnapshot)!==JSON.stringify(wrappedPlan?.snapshot);
+  $("wrapped-variant").disabled=busy||dataBusy;$("wrapped-frames").disabled=busy||dataBusy;
+  $("wrapped-adopt").disabled=busy||dataBusy||!p||!wrappedPlan||locked||p.timingMode!=="flexible";
+  $("wrapped-state").textContent=locked?"Vorhandene Datenszenen schützen einen anderen Datenstand.":p?.timingMode==="fixed"?"Für den Rückblick flexible Gesamtlänge wählen.":"";
+ }
+ $("wrapped-variant").onchange=()=>{wrappedDisplay();wrappedControls();};
+ $("wrapped-adopt").onclick=()=>task(async()=>{
+  if(dataBusy||!wrappedPlan)throw Error("Bitte zunächst einen gültigen Rückblick auswählen.");
+  const p=currentWrapped();
+  if(JSON.stringify(p)!==JSON.stringify(wrappedPlan)){wrappedDisplay();throw Error("Daten geändert. Bitte Rückblick erneut prüfen.");}
+  if(current.project.dataSnapshot&&JSON.stringify(current.project.dataSnapshot)!==JSON.stringify(p.snapshot)&&!confirm("Vorhandenen Datenstand ausdrücklich durch den Rückblick ersetzen?"))return;
+  const next=adoptWrapped(current.project,p,p.views.map(()=>uid()),Number($("wrapped-frames").value));
+  await save(next);
+  const persisted=p.snapshot.filter.teamId?recordRotation(p.snapshot.filter.teamId):true;
+  status("SG Wrapped als "+p.views.length+" Datenszenen übernommen."+(persisted?"":" Themenhistorie konnte nicht gespeichert werden."));
  });
 
  function viewSelect(prefix,{view=null}={}){
@@ -161,7 +194,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   const c=catalogs[dataKind()],standings=dataKind()==="standings";
   $("quality-matches").disabled=busy||dataBusy||$("quality-matches").options.length<=1;$("data-refresh").disabled=busy||dataBusy;$("data-scope").disabled=busy||standings;$("data-from").disabled=$("data-to").disabled=busy||standings;
   $("data-team").disabled=busy||!c;$("data-group").disabled=busy||!c;$("data-period").disabled=busy||standings;$("data-anchor").disabled=busy||standings||["free","last"].includes($("data-period").value);$("data-last").disabled=busy||standings||$("data-period").value!=="last";let valid=false;try{valid=!!c&&selectData(c,dataFilter()).length>0;}catch{}
-  const used=!!current?.project.scenes.some(protectsData),snapshot=current?.project.dataSnapshot;
+  const used=!!current?.project.scenes.some(protectsData),snapshot=current?.project.dataSnapshot;wrappedControls();
   $("data-freeze").disabled=busy||dataBusy||!current||!valid||used;$("data-clear").disabled=busy||!snapshot||used;
   $("upcoming-refresh").disabled=busy||upcomingBusy;for(const id of ["upcoming-team","upcoming-match","upcoming-from","upcoming-to"])$(id).disabled=busy||upcomingBusy||!upcoming;upcomingDetails();manualControls("manual");$("manual-add").disabled=busy||!current;const available=dataViewOptions(snapshot).length>0;$("data-scene-add").disabled=busy||!available;for(const id of ["data-scene-view","data-scene-key","data-scene-frames","data-scene-headline"])$(id).disabled=busy||!available;
   $("flow-match").disabled=busy||dataBusy||!flowCandidates.length;$("flow-add").disabled=busy||dataBusy||!current||used||!navigator.onLine||!flowCandidates.some(r=>r.id===$("flow-match").value);
@@ -197,7 +230,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   try{const rows=c?selectData(c,dataFilter()):[];if(standings)$("data-summary").textContent=rows.length+" Ligaphasen (ohne Turniere) · "+rows.filter(r=>r.dateHistory?.length).length+" mit datierter Historie";else{const t=resultTotals(rows);$("data-summary").textContent=t.games+" Spiele · "+t.wins+" S / "+t.draws+" U / "+t.losses+" N · "+t.goalsFor+":"+t.goalsAgainst+" Tore";}}catch(e){$("data-summary").textContent=String(e.message);}
   const snap=current?.project.dataSnapshot;$("data-frozen").textContent=snap?"Projekt eingefroren: "+snap.source+" · "+new Date(snap.generatedAt).toLocaleString("de-DE",{timeZone:"Europe/Berlin"})+" · "+snap.rows.length+" Datensätze · "+snap.filter.scope+(snap.filter.teamId?" · Team "+snap.filter.teamId:"")+(snap.filter.group?" · "+GROUPS[snap.filter.group]:"")+(snap.filter.last?" · max. "+snap.filter.last+" Spiele":"")+(snap.filter.from||snap.filter.to?" · "+(snap.filter.from||"…")+" bis "+(snap.filter.to||"…"):""):"Projekt ohne eingefrorenen Datenstand.";
   $("flow-quality").textContent=snap?.flow?"Eingefroren: "+snap.flow.source+" · "+snap.flow.goals.length+" Tore · Endstand und Spieluhr geprüft"+(snap.flow.quality==="warning"?" · weitere Datenwarnung":"")+" · "+new Date(snap.flow.generatedAt).toLocaleString("de-DE",{timeZone:"Europe/Berlin"}):"Nur nach ausdrücklicher Auswahl und aktueller Qualitätsprüfung. Offizielle Ergebnisse bleiben unabhängig nutzbar.";
-  qualityDisplay();renderStories();flowOptions();viewSelect("data-scene");manualFields("manual");upcomingDisplay({teams:true});dataControls();
+  qualityDisplay();renderStories();wrappedDisplay();flowOptions();viewSelect("data-scene");manualFields("manual");upcomingDisplay({teams:true});dataControls();
  }
  async function refreshData(){
   if(dataBusy)return;dataBusy=true;dataDisplay();
