@@ -34,26 +34,27 @@ export async function encodeDeterministic({canvas,draw,kind,cancelled,progress,r
     output.addAudioTrack(audioSource);
   }
   let finalized=false;
-  const start=performance.now();
+  const start=performance.now(),timing={outputStartMs:0,aacSubmitMs:0,drawMs:0,videoSubmitMs:0,yieldMs:0,finalizeMs:0};let tick=start;
   try{
-    await output.start();
-    if(audioSource){await audioSource.add(audioBuffer);audioSource.close();ensureActive();}
+    await output.start();timing.outputStartMs=performance.now()-tick;
+    if(audioSource){tick=performance.now();await audioSource.add(audioBuffer);audioSource.close();timing.aacSubmitMs=performance.now()-tick;ensureActive();}
     for(let i=0;i<frames;i++){
       ensureActive();
-      const drawn=draw(i);
+      tick=performance.now();const drawn=draw(i);
       if(drawn&&typeof drawn.then==="function")await drawn;
-      ensureActive();
-      await source.add(i/FPS,1/FPS,{keyFrame:i%(FPS*2)===0});
+      timing.drawMs+=performance.now()-tick;ensureActive();tick=performance.now();
+      await source.add(i/FPS,1/FPS,{keyFrame:i%(FPS*2)===0});timing.videoSubmitMs+=performance.now()-tick;
       run.framesSubmitted=i+1;
       progress(i+1,performance.now()-start);
-      if(i%8===7)await yieldUi();
+      if(i%8===7){tick=performance.now();await yieldUi();timing.yieldMs+=performance.now()-tick;}
     }
     ensureActive();
-    await output.finalize();
+    tick=performance.now();await output.finalize();timing.finalizeMs=performance.now()-tick;
     finalized=true;
     run.renderMs=Math.round(performance.now()-start);
     ensureActive();
   }finally{
+    run.encoderTiming=Object.fromEntries(Object.entries(timing).map(([k,v])=>[k,Math.round(v)]));
     if(!finalized)await output.cancel().catch(()=>{});
   }
   if(!target.buffer)throw Error("Kein MP4-Buffer erzeugt");

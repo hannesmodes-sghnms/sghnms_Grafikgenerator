@@ -33,6 +33,7 @@ self.onmessage=async({data})=>{
     const modelLoadMs=Math.round(performance.now()-start);
     status("Berechne Tiefenkarte …");
     const inferStart=performance.now();
+    status("Tiefenmodell: Eingabe vorbereiten …");
     const source=new OffscreenCanvas(width,height);
     source.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(pixels),width,height),0,0);
     const dims=modelDimensions(width,height);
@@ -42,7 +43,7 @@ self.onmessage=async({data})=>{
     ctx.drawImage(source,0,0,dims.width,dims.height);
     const input=new ort.Tensor("float32",normalizeRGB(ctx.getImageData(0,0,dims.width,dims.height).data,dims.width,dims.height,config),[1,3,dims.height,dims.width]);
     let outputs;
-    try{outputs=await session.run({pixel_values:input});}finally{input.dispose?.();}
+    try{status("Tiefenmodell: ONNX-Inferenz …");outputs=await session.run({pixel_values:input});status("Tiefenmodell: Ausgabe verarbeiten …");}finally{input.dispose?.();}
     const d=outputs.predicted_depth;
     try{
       const [h,w]=d.dims.slice(-2);

@@ -35,7 +35,7 @@ async function main(){
   const muted=await read();assert.equal(muted.project.scenes.reduce((n,s)=>n+s.durationFrames,0),180);assert.ok(muted.project.scenes.every(s=>!s.originalAudioEnabled));
   async function exportFile(kind,name){
    await p.locator("#export-"+kind).click();await p.waitForFunction(()=>!document.getElementById("export-avc").disabled,{},{timeout:240000});
-   const r=JSON.parse(await p.locator("#export-report").textContent());console.log("MVP_AUDIO_EXPORT",JSON.stringify(r));assert.equal(r.status,"deterministic-output",r.error);assert.equal(r.track.packetCount,180);
+   const r=JSON.parse(await p.locator("#export-report").textContent());console.log("MVP_AUDIO_EXPORT",JSON.stringify(r));assert.equal(r.status,"deterministic-output",r.error);assert.equal(r.track.packetCount,180);assert.equal(r.capability.audioSupported,true);assert.ok(r.audioPreparationMs>=0&&r.encoderTiming.aacSubmitMs>=0&&r.rendererTiming.videoSampleMs>=0);
    const d=p.waitForEvent("download");await p.locator("#export-download").click();const f=path.join(tmp,name+".mp4");await(await d).saveAs(f);return {r,f};
   }
   const silent=await exportFile("avc","muted"),silentStreams=JSON.parse(run(ffprobe,["-v","error","-show_streams","-of","json",silent.f])).streams;assert.equal(silentStreams.length,1);assert.equal(silentStreams[0].codec_type,"video");
