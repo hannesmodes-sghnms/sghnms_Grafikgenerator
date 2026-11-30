@@ -8,9 +8,11 @@ Live-Version:
 https://hannesmodes-sghnms.github.io/sghnms_Grafikgenerator/
 ```
 
-## Reelgenerator (geplant)
+## Reelgenerator (MVP, noch nicht öffentlich freigegeben)
 
-Die abgestimmte [Projektspezifikation](docs/reelgenerator/PRODUCT_SPECIFICATION.md), der [Entwicklungsworkflow](docs/reelgenerator/DEVELOPMENT_WORKFLOW.md) und der [PoC-Backlog](docs/reelgenerator/POC_BACKLOG.md) definieren die Erweiterung. Der Grafikgenerator bleibt unverändert Standard. Vor Freigabe wird der zusätzliche Reel-Tab nur über `?reel=true` eingeblendet (noch nicht implementiert). Kein separates Preview-Repository; Feature-PRs gegen `main`, Codespaces für Branch-Tests.
+Die abgestimmte [Projektspezifikation](docs/reelgenerator/PRODUCT_SPECIFICATION.md), der [Entwicklungsworkflow](docs/reelgenerator/DEVELOPMENT_WORKFLOW.md) und der [PoC-Backlog](docs/reelgenerator/POC_BACKLOG.md) definieren die Erweiterung. Der Grafikgenerator bleibt unverändert Standard. Der zusätzliche Reel-Tab ist implementiert und bis zur ausdrücklichen öffentlichen Freigabe ausschließlich über `?reel=true` sichtbar. Kein separates Preview-Repository; Feature-PRs gegen `main`, Codespaces für Branch-Tests.
+
+[Opt-in Reelgenerator](https://hannesmodes-sghnms.github.io/sghnms_Grafikgenerator/?reel=true): lokale Projekte, vier MVP-Templates, drei Entwürfe, Szenenbearbeitung, Smart Crop, echte lokale Tiefenkarten, Branding und MP4/PNG/ZIP. Offline nach Bereitstellung des Ressourcenpakets. Native Medien-/Codec-Unterstützung ist browserabhängig; kein automatischer Codec- oder 2D-Fallback. [Phase 2](docs/reelgenerator/PHASE2_MVP.md) · [Anforderungsabgleich](docs/reelgenerator/MVP_REQUIREMENT_AUDIT.md) · [Benchmark](docs/reelgenerator/MVP_INTEGRATED_BENCHMARK.md). 16/16 technische Exportprüfungen erfolgreich, Performanceziel auf CI nicht erreicht, WebKit-Tiefenberechnung und reale Geräte/Instagram/visuelle Abnahme offen.
 
 ## Varianten
 
