@@ -1,5 +1,8 @@
-// Deliberate aggregate-only projection of the public upcoming export.
-// The source embeds individual fields; never persist or expose them.
+// Only the separate team export is fetched. Legacy normalized catalogs and
+// frozen scenes remain readable with their original source provenance.
+export const UPCOMING_SOURCE="upcoming-team-matches.json";
+const LEGACY_SOURCE="upcoming-matches.json";
+const validSource=s=>s===UPCOMING_SOURCE||s===LEGACY_SOURCE;
 import {berlinDataDay} from "./data-catalog.js";
 import {teamGroup} from "./data-periods.js";
 const fail=()=>{throw Error("Ungültiges Gegnerprofil oder widersprüchliche Begegnung.");};
@@ -32,9 +35,25 @@ export function normalizeUpcoming(raw){
  if(raw?.schema!==1||raw.kind!=="upcoming"||!stamp(raw.generatedAt)||!Array.isArray(raw.rows)||raw.rows.length>20000)fail();
  const rows=raw.rows.map(r=>row(r,raw.generatedAt)).sort(order);
  if(new Set(rows.map(r=>r.id)).size!==rows.length)fail();
- return {schema:1,kind:"upcoming",generatedAt:raw.generatedAt,rows};
+ if(raw.source!==undefined&&!validSource(raw.source))fail();
+ return {schema:1,kind:"upcoming",generatedAt:raw.generatedAt,rows,...(raw.source?{source:raw.source}:{})};
 }
-export function adaptUpcoming(kind,raw){
+function assertTeamContract(raw){
+ const keys=(o,allowed)=>{if(!o||Object.getPrototypeOf(o)!==Object.prototype||Object.keys(o).some(k=>!allowed.includes(k)))fail();};
+ keys(raw,["generatedAt","matches"]);
+ if(!Array.isArray(raw.matches))fail();
+ for(const m of raw.matches){
+  keys(m,["id","date","time","home","away","ownTeamId","ownTeam","result","status","competitionScope","statsRelevant","phase","competition","opponentProfile"]);
+  keys(m.home,["id","name"]);keys(m.away,["id","name"]);keys(m.ownTeam,["label"]);keys(m.result,["home","away"]);keys(m.status,["finished","live"]);keys(m.phase,["id","name"]);
+  if(m.status.finished!==false||m.status.live!==false||m.competitionScope!=="league"||m.statsRelevant!==true)fail();
+  if(m.opponentProfile!=null){
+   const p=m.opponentProfile;keys(p,["teamId","phaseId","season","recent"]);keys(p.season,["games","wins","draws","losses","goalsFor","goalsAgainst","goalDifference"]);
+   if(!Array.isArray(p.recent))fail();for(const r of p.recent){keys(r,["id","date","time","opponent","goalsFor","goalsAgainst","result"]);keys(r.opponent,["id","name"]);}
+  }
+ }
+}
+export function adaptUpcoming(kind,raw,source=LEGACY_SOURCE){
+ if(!validSource(source))fail();if(source===UPCOMING_SOURCE)assertTeamContract(raw);
  if(kind!=="upcoming"||!stamp(raw?.generatedAt)||!Array.isArray(raw.matches)||raw.matches.length>20000)fail();
  const ids=new Set(),rows=[];
  for(const m of raw.matches){
@@ -46,7 +65,7 @@ export function adaptUpcoming(kind,raw){
   const opponent=home?m.away:m.home,p=m.opponentProfile;
   rows.push({id:matchId,date:m.date,time:m.time,teamId,team:m.ownTeam?.label,opponentId:String(opponent?.id),opponent:opponent?.name,home,phaseId:String(m.phase?.id),phase:m.phase?.name,competition:m.competition,profile:p?{teamId:String(p.teamId),phaseId:String(p.phaseId),season:p.season,recent:p.recent?.map(r=>({id:String(r.id),date:r.date,time:r.time,opponentId:String(r.opponent?.id),opponent:r.opponent?.name,own:r.goalsFor,other:r.goalsAgainst,result:r.result}))}:null});
  }
- return normalizeUpcoming({schema:1,kind,generatedAt:raw.generatedAt,rows});
+ return normalizeUpcoming({schema:1,kind,generatedAt:raw.generatedAt,rows,...(source===UPCOMING_SOURCE?{source}:{})});
 }
 export function selectUpcoming(catalog,{teamId="",group="",from="",to=""}={},today=berlinDataDay(new Date().toISOString())){
  if(!catalog)return [];
@@ -56,12 +75,12 @@ export function selectUpcoming(catalog,{teamId="",group="",from="",to=""}={},tod
 export function createUpcomingView(catalog,matchId,headline="",today=berlinDataDay(new Date().toISOString())){
  const c=normalizeUpcoming(catalog),r=selectUpcoming(c,{},today).find(r=>r.id===matchId);
  if(!r?.profile||!r.profile.season.games)throw Error("Kein auswertbares Gegnerprofil für dieses kommende Spiel.");
- return normalizeUpcomingView({type:"upcoming-opponent",key:r.id,...(headline.trim()?{headline:headline.trim()}:{}),upcoming:{schema:1,source:"upcoming-matches.json",generatedAt:c.generatedAt,match:r}});
+ return normalizeUpcomingView({type:"upcoming-opponent",key:r.id,...(headline.trim()?{headline:headline.trim()}:{}),upcoming:{schema:1,source:c.source??LEGACY_SOURCE,generatedAt:c.generatedAt,match:r}});
 }
 export function normalizeUpcomingView(raw){
  if(!raw||Object.getPrototypeOf(raw)!==Object.prototype||Object.keys(raw).some(k=>!["type","key","headline","upcoming"].includes(k))||raw.type!=="upcoming-opponent")fail();
  const p=raw.upcoming;
- if(!p||p.schema!==1||p.source!=="upcoming-matches.json"||!stamp(p.generatedAt))fail();
+ if(!p||p.schema!==1||!validSource(p.source)||!stamp(p.generatedAt))fail();
  const match=row(p.match,p.generatedAt);
  if(!match.profile?.season.games||raw.key!==match.id)fail();
  const headline=raw.headline===undefined?"":txt(raw.headline);
