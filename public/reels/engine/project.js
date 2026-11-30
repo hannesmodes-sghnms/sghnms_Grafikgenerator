@@ -1,4 +1,5 @@
 // Application Foundation v1: canonical JSON metadata, no media bytes or browser dependencies.
+import {normalizePhoto} from "./photo.js";
 export const SCHEMA_VERSION=1,FPS=30,MAX_FRAMES=90*FPS;
 export const DEFAULT_AUDIO=Object.freeze({volume:1,fadeInFrames:3,fadeOutFrames:3});
 export const TRANSITION_TYPES=Object.freeze(["cut","crossfade","slide","zoom","wipe"]);
@@ -41,12 +42,16 @@ function readScene(raw,media){
  const durationFrames=integer(s.durationFrames,1,MAX_FRAMES,"scene duration");
  const assets=refs.map(x=>media.get(x)),video=assets.some(x=>x.kind==="video");
  if(video&&(refs.length!==1||assets[0].kind!=="video"))fail("Video scene requires exactly one video");
- const layout=object(s.layout,["type","focusX","focusY"],"layout"),layoutType=choice(layout.type,["contain","cover","collage"],"layout type");
+ const layout=object(s.layout,["type","focusX","focusY","zoom","background"],"layout"),layoutType=choice(layout.type,["contain","cover","collage"],"layout type");
  if((layoutType==="collage")!==(refs.length>1))fail("Collage requires multiple images");
+ const zoom=number(layout.zoom??1,1,3,"layout zoom"),background=choice(layout.background??"sg",["sg","blur"],"layout background");
+ if(layoutType!=="contain"&&background!=="sg")fail("Blur background requires contain layout");
+ if(video&&background==="blur")fail("Blur background currently requires a photo");
  const motion=object(s.motion,["type","direction","intensity","curve"],"motion"),motionType=choice(motion.type,["none","pan","zoom","rotate","split","parallax"],"motion type");
  const direction=choice(motion.direction,["none","left-to-right","right-to-left","up","down","in","out","clockwise","counterclockwise","open","close","slide","crane","dolly"],"motion direction");
  const compatible={none:["none"],pan:["left-to-right","right-to-left","up","down"],zoom:["in","out"],rotate:["clockwise","counterclockwise"],split:["open","close"],parallax:["slide","crane","dolly"]};
  if(!compatible[motionType].includes(direction)||(motionType==="parallax"||motionType==="rotate")&&(video||refs.length!==1)||motionType==="split"&&refs.length<2)fail("Invalid motion for scene");
+ if(motionType==="parallax"&&zoom!==1)fail("Manual zoom not supported with parallax");
  const curve=choice(motion.curve===undefined?"smooth":motion.curve,MOTION_CURVES,"motion curve");
  const transition=object(s.transitionOut,["type"],"transition"),transitionType=choice(transition.type,TRANSITION_TYPES,"transition type");
  let trim=null;
@@ -58,11 +63,11 @@ function readScene(raw,media){
  if(s.audioSettings!==undefined){if(!video)fail("Image cannot have audio settings");const a=object(s.audioSettings,["volume","fadeInFrames","fadeOutFrames"],"audio settings");audioSettings={volume:number(a.volume,0,1,"audio volume"),fadeInFrames:integer(a.fadeInFrames,0,30,"audio fade in"),fadeOutFrames:integer(a.fadeOutFrames,0,30,"audio fade out")};if(JSON.stringify(audioSettings)===JSON.stringify(DEFAULT_AUDIO))audioSettings=null;}
  const overlays=readOverlays(s.textOverlays);
  const overrides=unique(array(s.manualOverrides,8,"manual overrides").map(x=>choice(x,["duration","media","layout","motion","transition","trim","audio","text"],"manual override")),"override");
- return {id:id(s.id,"scene ID"),durationFrames,enabled:bool(s.enabled,"enabled"),locked:bool(s.locked,"locked"),mediaRefs:refs,layout:{type:layoutType,focusX:number(layout.focusX,0,1,"focus x"),focusY:number(layout.focusY,0,1,"focus y")},motion:{type:motionType,direction,intensity:number(motion.intensity,0,1,"motion intensity"),...(curve==="smooth"?{}:{curve})},transitionOut:{type:transitionType},trim,originalAudioEnabled,...(audioSettings?{audioSettings}:{}),textOverlays:overlays,manualOverrides:overrides};
+ return {id:id(s.id,"scene ID"),durationFrames,enabled:bool(s.enabled,"enabled"),locked:bool(s.locked,"locked"),mediaRefs:refs,layout:{type:layoutType,focusX:number(layout.focusX,0,1,"focus x"),focusY:number(layout.focusY,0,1,"focus y"),...(zoom===1?{}:{zoom}),...(background==="sg"?{}:{background})},motion:{type:motionType,direction,intensity:number(motion.intensity,0,1,"motion intensity"),...(curve==="smooth"?{}:{curve})},transitionOut:{type:transitionType},trim,originalAudioEnabled,...(audioSettings?{audioSettings}:{}),textOverlays:overlays,manualOverrides:overrides};
 }
 export function normalizeProject(raw){
  if(raw?.schemaVersion!==SCHEMA_VERSION)fail("Unsupported project schema version");
- const p=object(raw,["schemaVersion","projectId","title","template","seed","output","timingMode","fixedFrames","globalMotionIntensity","media","dataSnapshot","scenes","cover","branding"],"project");
+ const p=object(raw,["schemaVersion","projectId","title","template","seed","output","timingMode","fixedFrames","globalMotionIntensity","media","dataSnapshot","scenes","cover","branding","photoDefaults","photoOverrides"],"project");
  const projectId=id(p.projectId,"project ID"),template=object(p.template,["id","version"],"template"),output=object(p.output,["width","height","fps","codecPreference","quality"],"output");
  if(output.width!==1080||output.height!==1920||output.fps!==FPS)fail("Foundation supports 1080x1920 at 30 fps only");
  if(![1,2].includes(template.version))fail("Unsupported template version");
@@ -80,7 +85,9 @@ export function normalizeProject(raw){
  let branding=null;if(p.branding!==undefined){const b=object(p.branding,["logo","team"],"branding");const logo=bool(b.logo,"brand logo"),team=text(b.team,60,"team label",true);if(logo||team)branding={logo,team};}
  if(total===0&&cover.frame!==null||total>0&&cover.frame===null)fail("Cover frame requires non-empty timeline");
  if(total>0)integer(cover.frame,0,total-1,"cover frame");
- return {schemaVersion:SCHEMA_VERSION,projectId,title:text(p.title,80,"project title"),template:{id:choice(template.id,TEMPLATE_IDS,"template ID"),version:template.version},seed:integer(p.seed,0,0xffffffff,"seed"),output:{width:1080,height:1920,fps:FPS,codecPreference:choice(output.codecPreference,["hevc","avc"],"codec preference"),quality:choice(output.quality,["compact","standard","high"],"quality")},timingMode,fixedFrames,globalMotionIntensity:number(p.globalMotionIntensity,0,1,"global motion intensity"),media,dataSnapshot:null,scenes,cover:{type:cover.type,frame:cover.frame,...(cover.type==="designed"?{overlays:coverOverlays}:{})},...(branding?{branding}:{})};
+ const photoDefaults=p.photoDefaults===undefined?null:normalizePhoto(p.photoDefaults);
+ const photoOverrides=p.photoOverrides===undefined?[]:array(p.photoOverrides,1000,"photo overrides").map(raw=>{const o=object(raw,["mediaId","settings"],"photo override");if(byId.get(o.mediaId)?.kind!=="image")fail("Photo override requires image");return {mediaId:o.mediaId,settings:normalizePhoto(o.settings)};});unique(photoOverrides.map(x=>x.mediaId),"photo override");
+ return {schemaVersion:SCHEMA_VERSION,projectId,title:text(p.title,80,"project title"),template:{id:choice(template.id,TEMPLATE_IDS,"template ID"),version:template.version},seed:integer(p.seed,0,0xffffffff,"seed"),output:{width:1080,height:1920,fps:FPS,codecPreference:choice(output.codecPreference,["hevc","avc"],"codec preference"),quality:choice(output.quality,["compact","standard","high"],"quality")},timingMode,fixedFrames,globalMotionIntensity:number(p.globalMotionIntensity,0,1,"global motion intensity"),media,dataSnapshot:null,scenes,cover:{type:cover.type,frame:cover.frame,...(cover.type==="designed"?{overlays:coverOverlays}:{})},...(branding?{branding}:{}),...(photoDefaults?{photoDefaults}:{}),...(photoOverrides.length?{photoOverrides}:{})};
 }
 export function createProject({projectId,title="Neues Reel",templateId="dynamic-sports",seed=0}){
  return normalizeProject({schemaVersion:1,projectId,title,template:{id:templateId,version:2},seed,output:{width:1080,height:1920,fps:30,codecPreference:"hevc",quality:"standard"},timingMode:"flexible",fixedFrames:null,globalMotionIntensity:.65,media:[],dataSnapshot:null,scenes:[],cover:{type:"frame",frame:null}});

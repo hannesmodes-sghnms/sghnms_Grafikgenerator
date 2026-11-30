@@ -244,6 +244,19 @@ async function main(){
  await p.waitForFunction(()=>document.querySelectorAll("#media li").length===2&&!document.getElementById("files").disabled);
  const originals=await p.evaluate(async()=>{const api=await import("/reels/storage/projects.js"),row=(await api.listProjects()).find(x=>x.title==="ZIP CI"),e=await api.getProject(row.projectId);return Promise.all(e.project.media.map(async m=>Array.from(new Uint8Array(await (await api.getOriginal(e.project.projectId,m.id,e.revision)).arrayBuffer()))));});
  assert.deepEqual(originals,[Array.from(png),Array.from(png)]);
+
+ await p.locator("#media li").first().getByRole("button",{name:"Szene hinzufügen"}).click();await p.waitForFunction(()=>document.querySelectorAll("#scenes li").length===1&&!document.getElementById("files").disabled);
+ await p.locator("#photo-brightness").fill("50");await p.locator("#photo-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Bildoptimierung gespeichert."&&!document.getElementById("photo-save").disabled);
+ await p.locator("#scenes li").first().getByRole("button",{name:"Bearbeiten"}).click();await p.locator("#scene-zoom").fill("1.2");await p.locator("#scene-background").selectOption("blur");await p.locator("#scene-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Szeneneinstellungen gespeichert."&&!document.getElementById("scene-save").disabled);
+ async function photoPixels(){await p.locator("#preview-show").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Vorschau bereit."&&!document.getElementById("preview-show").disabled);return p.locator("#preview").evaluate(c=>{const x=c.getContext("2d");return {center:Array.from(x.getImageData(540,960,1,1).data),corner:Array.from(x.getImageData(0,0,1,1).data)};});}
+ const enhanced=await photoPixels();assert.deepEqual(enhanced.center,[77,101,136,255]);assert.notDeepEqual(enhanced.corner,[32,56,91,255]);
+ await p.locator("#photo-target").selectOption({label:"Foto 1"});await p.locator("#photo-brightness").fill("0");await p.locator("#photo-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Bildoptimierung gespeichert."&&!document.getElementById("photo-save").disabled);
+ assert.deepEqual((await photoPixels()).center,[32,56,91,255]);
+ await p.locator("#photo-reset").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Bildoptimierung zurückgesetzt."&&!document.getElementById("photo-reset").disabled);
+ assert.deepEqual(await photoPixels(),enhanced);
+ await p.reload();await p.locator("#projects li").filter({hasText:"ZIP CI"}).getByRole("button",{name:"Öffnen"}).click();await p.waitForFunction(()=>document.getElementById("project-title").textContent==="ZIP CI"&&!document.getElementById("files").disabled);assert.deepEqual(await photoPixels(),enhanced);
+ const preserved=await p.evaluate(async()=>{const api=await import("/reels/storage/projects.js"),row=(await api.listProjects()).find(x=>x.title==="ZIP CI"),e=await api.getProject(row.projectId);return Array.from(new Uint8Array(await (await api.getOriginal(e.project.projectId,e.project.media[0].id,e.revision)).arrayBuffer()));});assert.deepEqual(preserved,Array.from(png));
+ console.log("MVP_PHOTO_DESIGN_RESULT",JSON.stringify({enhanced,override:true,reset:true,reopen:true,originalBytes:true,manualZoom:true,blur:true}));
  console.log("MVP_ZIP_IMPORT_RESULT",JSON.stringify({valid:2,rejected:1,clipboard:true,originalBytes:true}));
  console.log("MVP_DESIGN_RESULT",JSON.stringify({fonts:textPixels,animatedText:true,guideNotBurned:true,warnings:true,independentCover:true,previewCoverMatch:true,profiles,reopen:true}));
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.deepEqual(nonRead,[]);

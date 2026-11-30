@@ -179,6 +179,11 @@ async function main(){
   await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.querySelectorAll("#media li").length===2&&!s.getElementById("files").disabled;});
   await host.locator("#media li").first().getByRole("button",{name:"Szene hinzufügen"}).click();
   await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.querySelectorAll("#scenes li").length===1&&!s.getElementById("export-zip").disabled;});
+
+  await host.locator("#photo-brightness").fill("50");await host.locator("#photo-save").click();await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("status").textContent==="Bildoptimierung gespeichert."&&!s.getElementById("photo-save").disabled;});
+  await host.locator("#scenes li").first().getByRole("button",{name:"Bearbeiten"}).click();await host.locator("#scene-background").selectOption("blur");await host.locator("#scene-zoom").fill("1.2");await host.locator("#scene-save").click();await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("status").textContent==="Szeneneinstellungen gespeichert."&&!s.getElementById("scene-save").disabled;});
+  await host.locator("#preview-show").click();await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("status").textContent==="Vorschau bereit."&&!s.getElementById("preview-show").disabled;});
+  const enhanced=await host.locator("#preview").evaluate(c=>Array.from(c.getContext("2d").getImageData(540,960,1,1).data));assert.deepEqual(enhanced,[77,101,136,255]);
   await host.locator("#export-codec").selectOption("avc");await host.locator("#profile-save").click();await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s&&!s.getElementById("export-zip").disabled;});
   await host.locator("#export-zip").click();await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s&&!s.getElementById("export-zip").disabled;},{},{timeout:180000});
   const zipReport=JSON.parse(await host.locator("#export-report").textContent());assert.equal(zipReport.bundle?.entries,2,zipReport.error);
@@ -186,6 +191,9 @@ async function main(){
   execFileSync("unzip",["-t",zf]);const names=execFileSync("unzip",["-Z1",zf],{encoding:"utf8"}).trim().split("\n");assert.equal(names.length,2);
   const zb=execFileSync("unzip",["-p",zf,names.find(n=>n.endsWith(".png"))]);assert.equal(zb.readUInt32BE(16),1080);assert.equal(zb.readUInt32BE(20),1920);
   const zv=path.join(tmp,"bundle.mp4");fs.writeFileSync(zv,execFileSync("unzip",["-p",zf,names.find(n=>n.endsWith(".mp4"))],{maxBuffer:32*1024*1024}));execFileSync("ffmpeg",["-v","error","-i",zv,"-f","null","-"]);
+
+  const pngFile=path.join(tmp,"enhanced-cover.png");fs.writeFileSync(pngFile,zb);const pix=execFileSync("ffmpeg",["-v","error","-i",pngFile,"-vf","crop=1:1:540:960,format=rgb24","-frames:v","1","-f","rawvideo","-"]);assert.deepEqual(Array.from(pix),enhanced.slice(0,3));
+  console.log("MVP_PHOTO_OFFLINE_RESULT",JSON.stringify({enhanced,coverPixelMatch:true,fullDecode:true,originHits:hits.length-before}));
   assert.equal(hits.length,before);console.log("MVP_ZIP_OFFLINE_RESULT",JSON.stringify({media:2,rejected:1,clipboard:true,independentUnzip:true,fullDecode:true,originHits:0}));
   console.log("FOUNDATION_PWA_RESULT",JSON.stringify({browser:b.version(),assets:v2.assets.length,bytes:pack1.bytes,oldVersion:v1.version,newVersion:v2.version,corruptRejected:true,waitingWhileExport:true,singleSharedWorker:true,lazyGraphics:true,graphicsDataAndPocCachesPreserved:true,repair:true,offlineReopen:true,originalHashesMatch:true,offlineEdit:true,fontsLoaded:true,offlineFrames:150,fullDecode:true,offlineOriginHits:0,externalRequests:0,nonReadRequests:0,pageErrors:0}));
  }finally{await b.close();if(server.listening){server.close();server.closeAllConnections();}fs.rmSync(tmp,{recursive:true,force:true});}}
