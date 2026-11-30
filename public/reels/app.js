@@ -225,7 +225,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   const co=p.cover.overlays?.[0];$("cover-text").value=co?.text??"";$("cover-font").value=co?.font??"Edo";$("cover-x").value=co?.x??.5;$("cover-y").value=co?.y??.55;$("cover-size").value=(co?.size??.12)*100;guides();
   $("global-motion").value=String(p.globalMotionIntensity*100);$("timing-mode").value=p.timingMode;$("timing-frames").value=p.fixedFrames??Math.max(1,t.totalFrames);dragged=null;
   $("draft-template").value=p.template.id;$("draft-hint").textContent=p.scenes.length?"Bestehende Szenen bleiben geschützt. Neue Entwürfe nur ohne Szenen.":p.media.length?"Automatische Empfehlung oder eigene Zieldauer. Alle Medien bleiben in der gewählten Bibliotheksreihenfolge.":"Zuerst Medien importieren.";
-  $("media").replaceChildren();$("scenes").replaceChildren();const previousPhoto=$("photo-target").value;$("photo-target").replaceChildren();option($("photo-target"),"all","Projektstandard");p.media.forEach((m,i)=>{if(m.kind==="image")option($("photo-target"),m.id,"Foto "+(i+1));});$("photo-target").value=p.media.some(m=>m.id===previousPhoto&&m.kind==="image")?previousPhoto:"all";fillPhoto();
+  $("media").replaceChildren();$("scenes").classList.remove("scene-drag-active");$("scenes").replaceChildren();const previousPhoto=$("photo-target").value;$("photo-target").replaceChildren();option($("photo-target"),"all","Projektstandard");p.media.forEach((m,i)=>{if(m.kind==="image")option($("photo-target"),m.id,"Foto "+(i+1));});$("photo-target").value=p.media.some(m=>m.id===previousPhoto&&m.kind==="image")?previousPhoto:"all";fillPhoto();
   p.media.forEach((m,i)=>{
    const refs=p.scenes.filter(s=>s.mediaRefs.includes(m.id)).length,actions=[button("Szene hinzufügen",()=>task(async()=>{
     const available=current.project.timingMode==="fixed"?current.project.fixedFrames:MAX_FRAMES-compileTimeline(current.project).totalFrames,d=Math.min(90,available,m.kind==="video"?m.sourceFrames:90);if(d<1)throw Error("Maximale Reel-Länge erreicht.");
@@ -249,11 +249,11 @@ export async function start({root=document,packVersion=document.querySelector('m
    const li=item($("scenes"),"Szene "+(i+1)+(s.enabled?"":" · deaktiviert")+(s.locked?" · gesperrt":""),names+" · "+s.durationFrames+" Frames · "+(s.durationFrames/30).toLocaleString("de-DE")+" s"+(s.trim?" · Trim "+s.trim.startFrame+"–"+s.trim.endFrameExclusive+" · "+(s.originalAudioEnabled?"Originalton an":"stumm"):""),actions);
    const pick=document.createElement("label"),check=document.createElement("input");pick.className="audio-toggle";check.type="checkbox";check.className="batch-select";check.checked=selection.has(s.id);check.disabled=busy||s.locked;check.dataset.locked=String(s.locked);check.onchange=()=>{if(check.checked)selection.add(s.id);else selection.delete(s.id);controls();};pick.append(check,document.createTextNode("Szene "+(i+1)+" auswählen"));li.prepend(pick);
    const grip=document.createElement("span");grip.className="scene-grip";grip.textContent="↕ Ziehen zum Sortieren";grip.draggable=true;grip.title="Alternativ Nach oben / Nach unten verwenden";li.prepend(grip);
-   grip.ondragstart=e=>{if(busy){e.preventDefault();return;}dragged={id:s.id,revision:current.revision};e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",s.id);};
-   grip.ondragend=()=>{dragged=null;for(const x of $("scenes").children)x.classList.remove("scene-drop");};
+   grip.ondragstart=e=>{if(busy){e.preventDefault();return;}dragged={id:s.id,revision:current.revision};e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",s.id);$("scenes").classList.add("scene-drag-active");};
+   grip.ondragend=()=>{dragged=null;$("scenes").classList.remove("scene-drag-active");for(const x of $("scenes").children)x.classList.remove("scene-drop");};
    li.ondragover=e=>{if(busy||!dragged||dragged.id===s.id||dragged.revision!==current.revision)return;e.preventDefault();e.dataTransfer.dropEffect="move";li.classList.add("scene-drop");};
    li.ondragleave=()=>li.classList.remove("scene-drop");
-   li.ondrop=e=>{if(!dragged||busy)return;e.preventDefault();li.classList.remove("scene-drop");const d=dragged;dragged=null;if(d.revision!==current.revision||d.id===s.id)return;void task(()=>mutateScene(d.id,{type:"move-to",targetId:s.id},"Szene verschoben."));};
+   li.ondrop=e=>{if(!dragged||busy)return;e.preventDefault();$("scenes").classList.remove("scene-drag-active");li.classList.remove("scene-drop");const d=dragged;dragged=null;if(d.revision!==current.revision||d.id===s.id)return;void task(()=>mutateScene(d.id,{type:"move-to",targetId:s.id},"Szene verschoben."));};
   });
   sceneSettings(sceneId);
  }

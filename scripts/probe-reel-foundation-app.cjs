@@ -107,13 +107,21 @@ async function main(){
  await p.locator("#scenes li").nth(1).getByRole("button",{name:"Bearbeiten",exact:true}).click();await p.locator("#scene-replacements select").selectOption(replacement);await p.locator("#scene-replacements").getByRole("button",{name:"Medium 1 austauschen"}).click();await p.waitForFunction(()=>document.getElementById("status").textContent.startsWith("Medium ausgetauscht.")&&!document.getElementById("files").disabled);
  let exchanged=await read();assert.equal(exchanged.project.scenes[1].mediaRefs[0],replacement);assert.equal(exchanged.project.scenes[1].locked,true);assert.ok(exchanged.project.scenes[1].manualOverrides.includes("media"));assert.equal(exchanged.project.media.length,3);
  // Desktop HTML drag-and-drop, in addition to the touch-friendly buttons already exercised.
- await p.setViewportSize({width:1280,height:900});const movedId=exchanged.project.scenes[2].id;
- // Target the explicit drag grip instead of the card center, which may now
- // be a disabled checkbox or a button. Keep real pointer drag/drop and order assertion.
+
+ // Both handles must remain visible throughout a real pointer drag; scrolling
+ // the target into view after starting a drag can move it under the cursor.
+ await p.setViewportSize({width:1280,height:1400});const movedId=exchanged.project.scenes[2].id;
  const sourceGrip=p.locator("#scenes li").nth(2).locator(".scene-grip"),targetGrip=p.locator("#scenes li").first().locator(".scene-grip");
- await sourceGrip.dragTo(targetGrip);
+ await p.locator("#scenes").evaluate(el=>el.scrollIntoView({block:"start",behavior:"instant"}));
+ await p.evaluate(()=>{window.__sceneDragTrace=[];const list=document.getElementById("scenes");for(const type of ["dragstart","dragenter","dragover","drop","dragend"])list.addEventListener(type,e=>{if(window.__sceneDragTrace.length<60)window.__sceneDragTrace.push({type,target:e.target.className,prevented:e.defaultPrevented,active:list.classList.contains("scene-drag-active")});});});
+ const src=await sourceGrip.boundingBox(),dst=await targetGrip.boundingBox();assert.ok(src&&dst&&src.y>=0&&dst.y>=0&&src.y+src.height<1400&&dst.y+dst.height<1400,"Both grips visible");
+ const sx=src.x+Math.min(50,src.width/2),sy=src.y+src.height/2,dx=dst.x+Math.min(50,dst.width/2),dy=dst.y+dst.height/2;
+ await p.mouse.move(sx,sy);await p.mouse.down();
+ try{await p.mouse.move(sx+15,sy,{steps:5});await p.mouse.move(dx,dy,{steps:12});await p.mouse.move(dx+2,dy);}finally{await p.mouse.up();}
  try{await p.waitForFunction(()=>document.getElementById("status").textContent==="Szene verschoben."&&!document.getElementById("files").disabled);}
- catch(e){console.error("ADVANCED_DRAG_DIAGNOSTIC",await p.evaluate(()=>({status:document.getElementById("status").textContent,scenes:[...document.querySelectorAll("#scenes li")].map(li=>({title:li.querySelector("strong")?.textContent,grip:li.querySelector(".scene-grip")?.draggable,locked:li.querySelector(".batch-select")?.disabled}))})));throw e;}
+ catch(e){console.error("ADVANCED_DRAG_DIAGNOSTIC",JSON.stringify(await p.evaluate(()=>({status:document.getElementById("status").textContent,trace:window.__sceneDragTrace,scrollY:scrollY,scenes:[...document.querySelectorAll("#scenes li")].map(li=>({title:li.querySelector("strong")?.textContent,grip:li.querySelector(".scene-grip")?.draggable,locked:li.querySelector(".batch-select")?.disabled}))}))));throw e;}
+ const trace=await p.evaluate(()=>window.__sceneDragTrace);assert.ok(trace.some(e=>e.type==="dragstart")&&trace.some(e=>e.type==="drop"),JSON.stringify(trace));console.log("ADVANCED_DRAG_RESULT",JSON.stringify({native:true,events:trace.map(e=>e.type)}));
+ await p.setViewportSize({width:1280,height:900});
  exchanged=await read();assert.equal(exchanged.project.scenes[0].id,movedId);
  await p.locator("#motion-regenerate").click();await p.waitForFunction(()=>document.getElementById("status").textContent.startsWith("Keine automatisch änderbaren Bewegungen.")&&!document.getElementById("motion-regenerate").disabled);assert.deepEqual(await read(),exchanged);
  await p.locator("#media li").last().getByRole("button",{name:"Szene hinzufügen"}).click();await p.waitForFunction(()=>document.querySelectorAll("#scenes li").length===4&&!document.getElementById("motion-regenerate").disabled);
