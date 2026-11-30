@@ -4,7 +4,7 @@ import {resultTotals} from "./data-catalog.js";
 import {flowAt,flowFacts} from "./match-flow.js";
 
 export const DATA_VIEWS=Object.freeze({
- "count-up":"Tore · Count-up","tiles":"Bilanz · Statistik-Kacheln","bars":"Tore · Mannschaftsvergleich","race":"Tor-Rangliste im Zeitverlauf","ring":"Sieg / Remis / Niederlage","form":"Tordifferenz · letzte Spiele","result":"Einzelergebnis","match-flow":"Verifizierter Torverlauf","opponent-check":"Direkte Gegnerbilanz","standings-line":"Tabellenentwicklung","standings-table":"Tabellenhistorie"
+ "count-up":"Tore · Count-up","tiles":"Bilanz · Statistik-Kacheln","bars":"Tore · Mannschaftsvergleich","race":"Tor-Rangliste im Zeitverlauf","ring":"Sieg / Remis / Niederlage","form":"Tordifferenz · letzte Spiele","result":"Einzelergebnis","match-flow":"Verifizierter Torverlauf","opponent-check":"Direkte Gegnerbilanz","manual-count":"Manuelle Statistik","standings-line":"Tabellenentwicklung","standings-table":"Tabellenhistorie"
 });
 const resultTypes=["count-up","tiles","bars","race","ring","form","result"],standingTypes=["standings-line","standings-table"];
 function opponentPairs(rows){
@@ -25,7 +25,34 @@ export function dataViewKeys(snapshot,type){
  if(standingTypes.includes(type))return snapshot.rows.filter(r=>r.dateHistory?.length).map(r=>({key:r.key,label:r.team+" · "+r.phaseName}));
  return [{key:"",label:"Gesamter eingefrorener Filter"}];
 }
+export const MANUAL_METRICS=Object.freeze({games:"Spiele",wins:"Siege",draws:"Remis",losses:"Niederlagen",goalsFor:"Tore",goalsAgainst:"Gegentore",goalDifference:"Tordifferenz"});
+const manualFail=()=>{throw Error("Ungültige manuelle Statistik oder nicht passender Originalwert.");};
+const manualText=(v,max,optional=false)=>{if(typeof v!=="string"||v.length>max||!optional&&!v.trim()||/[\r\n\x00-\x1f]/.test(v))manualFail();return v.trim();};
+const manualNumber=v=>{if(typeof v!=="number"||!Number.isFinite(v)||Math.abs(v)>1e9||Math.abs(v*1000-Math.round(v*1000))>0.0001)manualFail();return Object.is(v,-0)?0:v;};
+export function manualOriginal(snapshot,metric){
+ if(snapshot?.kind!=="results"||!Object.hasOwn(MANUAL_METRICS,metric))manualFail();
+ return {metric,value:resultTotals(snapshot.rows)[metric],source:snapshot.source,generatedAt:snapshot.generatedAt,filter:snapshot.filter,calculationVersion:snapshot.calculationVersion};
+}
+export function createManualView(snapshot,{metric="",label="",unit="",value,source,reason="",recordedAt,headline}){
+ const original=metric?manualOriginal(snapshot,metric):null;
+ return normalizeManualView({type:"manual-count",key:"",...(headline?{headline}:{}),manual:{schema:1,label:original?MANUAL_METRICS[metric]:label,unit:original?"":unit,value,source,reason,recordedAt,original}},snapshot);
+}
+function normalizeManualView(raw,snapshot){
+ if(!raw||Object.getPrototypeOf(raw)!==Object.prototype||Object.keys(raw).some(k=>!["type","key","headline","manual"].includes(k))||raw.type!=="manual-count"||raw.key!=="")manualFail();
+ const m=raw.manual;if(!m||Object.getPrototypeOf(m)!==Object.prototype||Object.keys(m).some(k=>!["schema","label","unit","value","source","reason","recordedAt","original"].includes(k))||m.schema!==1)manualFail();
+ const label=manualText(m.label,80),unit=manualText(m.unit,20,true),value=manualNumber(m.value),source=manualText(m.source,120),reason=manualText(m.reason,200,true);
+ if(typeof m.recordedAt!=="string"||!/^\d{4}-\d{2}-\d{2}T.*Z$/.test(m.recordedAt)||!Number.isFinite(Date.parse(m.recordedAt)))manualFail();
+ let original=null;
+ if(m.original!==null){
+  if(!m.original||Object.getPrototypeOf(m.original)!==Object.prototype)manualFail();
+  original=manualOriginal(snapshot,m.original.metric);
+  if(JSON.stringify(m.original)!==JSON.stringify(original)||label!==MANUAL_METRICS[original.metric]||unit!==""||!reason||!Number.isSafeInteger(value)||original.metric!=="goalDifference"&&value<0)manualFail();
+ }
+ const headline=raw.headline===undefined?"":manualText(raw.headline,100);
+ return {type:"manual-count",key:"",...(headline?{headline}:{}),manual:{schema:1,label,unit,value,source,reason,recordedAt:new Date(m.recordedAt).toISOString(),original}};
+}
 export function normalizeDataView(raw,snapshot){
+ if(raw?.type==="manual-count")return normalizeManualView(raw,snapshot);
  if(!snapshot||!raw||Object.getPrototypeOf(raw)!==Object.prototype||Object.keys(raw).some(k=>!["type","key","headline"].includes(k))||!dataViewOptions(snapshot).some(o=>o.type===raw.type)||typeof raw.key!=="string")throw Error("Ungültige Datenszene oder fehlender Projekt-Datenstand.");
  if(raw.type==="opponent-check"?!opponentPairs(snapshot.rows).some(p=>p.key===raw.key):raw.type==="match-flow"?snapshot.flow?.matchId!==raw.key:raw.type==="result"?!snapshot.rows.some(r=>r.id===raw.key):standingTypes.includes(raw.type)?!snapshot.rows.some(r=>r.key===raw.key&&r.dateHistory?.length):raw.key!=="")throw Error("Datenszene verweist nicht auf eingefrorene Daten.");
  if(raw.headline!==undefined&&(typeof raw.headline!=="string"||raw.headline.length>100||!raw.headline.trim()))throw Error("Ungültige Themenüberschrift.");
@@ -40,7 +67,12 @@ export function defaultDataView(snapshot,variant=0){
 const order=(a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id);
 const rank=map=>[...map.values()].sort((a,b)=>b.value-a.value||a.label.localeCompare(b.label,"de")||a.id.localeCompare(b.id)).slice(0,6);
 export function prepareDataView(snapshot,raw){
- const view=normalizeDataView(raw,snapshot),rows=snapshot.rows,base={view,title:view.headline??DATA_VIEWS[view.type],scope:snapshot.filter.scope,source:snapshot.source,generatedAt:snapshot.generatedAt,filter:snapshot.filter};
+ const view=normalizeDataView(raw,snapshot);
+ if(view.type==="manual-count"){
+  const m=view.manual,o=m.original;
+  return {view,title:view.headline??DATA_VIEWS[view.type],scope:o?.filter.scope??"manual",source:m.source,generatedAt:m.recordedAt,filter:o?.filter??{},manual:m};
+ }
+ const rows=snapshot.rows,base={view,title:view.headline??DATA_VIEWS[view.type],scope:snapshot.filter.scope,source:snapshot.source,generatedAt:snapshot.generatedAt,filter:snapshot.filter};
  if(snapshot.kind==="standings"){const standing=rows.find(r=>r.key===view.key),points=standing.dateHistory.map(p=>({...p,day:calendarDay(p.date)}));return {...base,standing:{...standing,points,firstDay:points[0].day,lastDay:points.at(-1).day,teamCount:Math.max(...points.map(p=>p.teamCount))}};}
  if(view.type==="opponent-check"){
   const pair=opponentPairs(rows).find(p=>p.key===view.key);
@@ -74,6 +106,7 @@ export function datedStandingAt(standing,phase){
 }
 export function dataViewAt(model,phase){
  const t=Math.max(0,Math.min(1,phase)),progress=Math.min(1,t/.75),ease=1-(1-progress)**3,rounded=n=>Math.round(n*ease),type=model.view.type;
+ if(type==="manual-count")return {value:Math.round(model.manual.value*1000*ease)/1000,progress:ease};
  if(type==="standings-line"||type==="standings-table")return datedStandingAt(model.standing,t);
  if(type==="race"){const i=Math.min(model.steps.length-1,Math.floor(progress*model.steps.length));return {...model.steps[i],progress:1};}
  if(type==="form"){const n=Math.min(model.points.length,Math.max(1,Math.ceil(progress*model.points.length)));return {points:model.points.slice(0,n),progress};}
