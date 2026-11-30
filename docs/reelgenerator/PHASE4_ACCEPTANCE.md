@@ -54,3 +54,7 @@ Read-only inspection of public analytics repository main, 2026-11-30T16:58:56Z e
 5. Owner acceptance of limitations, or finish gaps. Do not start Phase 5 or remove the ?reel=true flag until separately authorized.
 
 No spectator analytics added (explicitly out of scope). No new template. No additional application data request or backend write in this acceptance documentation PR.
+
+
+## Follow-up candidate — independent scene snapshots
+The original shared project snapshot remains compatible. Explicit detachment copies the exact canonical source evidence to each referencing scene (including disabled scenes and overrides), without recalculation or a network request. Then the shared snapshot may be replaced/cleared and additional results, standings, stories, Wrapped chapters or newly verified senior goal flows added. Renderer, scene editor and transactional storage use each scene's own evidence when present; preserved existing scenes cannot be silently rebound even by a direct storage save. No new backend routes. Combined shared and scene-local official snapshot data capped at 750,000 serialized characters; repeated snapshots are stored per scene, not deduplicated. Large selections may require smaller filters. Legacy schema and prior shared-source guard retained. Unit and offline 90-frame mixed-flow/standing/result export candidate tests; native CI pending, real-device and visual acceptance still open. No individual data release or Phase 5.
