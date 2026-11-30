@@ -23,6 +23,21 @@ async function main(){
  const before=await p.evaluate(async()=>{const api=await import("/reels/storage/projects.js"),list=await api.listProjects(),e=await api.getProject(list[0].projectId),hashes=[];for(const m of e.project.media){const b=await api.getOriginal(e.project.projectId,m.id,e.revision);hashes.push(Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",await b.arrayBuffer())),v=>v.toString(16).padStart(2,"0")).join(""));}return {project:e.project,hashes};});
  assert.deepEqual(before.hashes,[createHash("sha256").update(png).digest("hex"),createHash("sha256").update(fs.readFileSync(clip)).digest("hex")]);assert.deepEqual(before.project.scenes.map(s=>s.durationFrames),[90,60]);assert.equal(before.project.media[1].sourceFrames,60);assert.equal(before.project.scenes[1].originalAudioEnabled,false);
  if(process.env.FOUNDATION_RENDER==="1"){
+  // Fast, isolated reproduction of the failed creative frame before expensive
+  // legacy model/codec probes. Use the same real renderer and repeated disposals.
+  const creativeEarly=await p.evaluate(async()=>{
+   const {createProject,normalizeProject}=await import("/reels/engine/project.js"),{planTemplate}=await import("/reels/engine/templates.js"),{createRenderer}=await import("/reels/engine/render.js");
+   const source=document.createElement("canvas");source.width=360;source.height=640;const x=source.getContext("2d");x.fillStyle="#e02020";x.fillRect(0,0,360,640);x.fillStyle="#f09030";x.fillRect(0,0,60,640);
+   const blob=await new Promise(resolve=>source.toBlob(resolve,"image/png"));const media=["a","b"].map(id=>({id,storageKey:"creative-ci/"+id,kind:"image",mime:"image/png",bytes:blob.size,width:360,height:640,sourceFrames:null,hasAudio:false}));
+   const project=planTemplate(normalizeProject({...createProject({projectId:"creative-ci",templateId:"product-showcase",seed:42}),media}),{targetFrames:60}).project;
+   const canvas=document.createElement("canvas");canvas.width=1080;canvas.height=1920;const report=[];
+   for(const frame of [0,15,0,15,25,30,59,15]){
+    const r=await createRenderer({project,canvas,loadOriginal:async()=>blob});try{await r.draw(frame);}finally{await r.dispose();}
+    const ctx=canvas.getContext("2d"),background=[...ctx.getImageData(20,20,1,1).data],center=[...ctx.getImageData(540,960,1,1).data];report.push({frame,background,center});
+   }return report;
+  });
+  for(const entry of creativeEarly){assert.deepEqual(entry.background,[237,241,245,255],JSON.stringify(creativeEarly));assert.equal(entry.center[3],255,JSON.stringify(creativeEarly));}
+  console.log("CREATIVE_EARLY_RASTER_RESULT",JSON.stringify(creativeEarly));
   // Actual shared renderer on generated plans, with temporary in-memory second image reference.
   const templateReport=await p.evaluate(async()=>{
    const api=await import("/reels/storage/projects.js"),{planTemplate}=await import("/reels/engine/templates.js"),{createRenderer}=await import("/reels/engine/render.js");

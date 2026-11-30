@@ -79,7 +79,7 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
  const cardOverlays=new Map();for(const k of ["intro","outro"]){const card=p.bookends?.[k];if(card&&!cardOverlays.has(card.text)){const o={text:card.text,font:"Bebas Neue",size:.095,x:.5,y:.5,fill:"#FFFFFF",stroke:"#20385B",wrap:true};cardOverlays.set(card.text,o);layoutFor(o);}}
  const warnings=new Set();for(const s of p.scenes.filter(s=>s.enabled))for(const id of s.mediaRefs){const m=media.get(id);if(m.width<540||m.height<540)warnings.add("Szene "+s.id+": geringe Quellauflösung");}for(const s of p.scenes.filter(s=>s.enabled))for(const o of s.textOverlays)for(const w of layoutFor(o).warnings)warnings.add("Szene "+s.id+": "+w);for(const o of p.cover.overlays??[])for(const w of layoutFor(o).warnings)warnings.add("Cover: "+w);
  function brand(){if(!p.branding)return;ctx.save();ctx.fillStyle=SG_COLORS.navy;ctx.fillRect(72,260,828,116);ctx.fillStyle=SG_COLORS.red;ctx.fillRect(72,260,8,116);let x=96;if(logo){const z=Math.min(84/logo.naturalWidth,84/logo.naturalHeight);ctx.drawImage(logo,x,276,logo.naturalWidth*z,logo.naturalHeight*z);x+=104;}if(p.branding.team){ctx.fillStyle="#fff";ctx.font='700 58px "SGHNMS Bebas"';ctx.textAlign="left";ctx.textBaseline="middle";ctx.fillText(p.branding.team,x,318,880-x);}ctx.restore();}
- let resident=null,disposed=false,drawnFrames=0,videoFrames=0,transitionImage=null,transitionBlur=null,transitionId=null,transitionFrames=0,parallaxFrames=0;
+ let creativeCanvas=null,creativeContext=null,resident=null,disposed=false,drawnFrames=0,videoFrames=0,transitionImage=null,transitionBlur=null,transitionId=null,transitionFrames=0,parallaxFrames=0;
  const timings={setupMs:performance.now()-initStart,sceneOpenMs:0,sceneOpens:0,videoSampleMs:0,parallaxSubmitCompositeMs:0,paint2dMs:0,textMs:0,transitionMs:0,brandMs:0};
  const nextById=new Map(timeline.entries.slice(0,-1).map((e,i)=>[e.sceneId,scenes.get(timeline.entries[i+1].sceneId)]));
  function clearTransition(){if(transitionImage){transitionImage.width=1;transitionImage.height=1;}transitionImage=null;if(transitionBlur){transitionBlur.width=1;transitionBlur.height=1;}transitionBlur=null;transitionId=null;}
@@ -138,7 +138,7 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
   const n=await r.iterator.next(),v=n.value;if(n.done||!v||!Number.isFinite(v.timestamp)||v.timestamp>timestamp+.002)throw Error("Fehlender oder ungültiger Video-Frame.");
   r.nextLocal=localFrame+1;videoFrames++;return v.canvas;
  }
- function paint(im,r,options){
+ function paint(im,r,options,target=ctx){
   const angle=options.angle||0;
   // Cover rotation needs extra overscan so corner pixels stay filled, including
   // a narrow portrait canvas. Contain deliberately retains background.
@@ -148,14 +148,14 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
    const bw=Math.abs(Math.cos(angle))*r.w+Math.abs(Math.sin(angle))*r.h,bh=Math.abs(Math.sin(angle))*r.w+Math.abs(Math.cos(angle))*r.h;
    const left=(r.w-bw)/2,top=(r.h-bh)/2;f.x=Math.max(left+bw-f.w,Math.min(left,f.x));f.y=Math.max(top+bh-f.h,Math.min(top,f.y));
   }
-  ctx.save();ctx.beginPath();
-  if(options.mask==="ellipse")ctx.ellipse(r.x+r.w/2,r.y+r.h/2,r.w/2,r.h/2,0,0,Math.PI*2);
-  else if(options.mask==="rounded"){const q=Math.min(60,r.w/6,r.h/6);ctx.moveTo(r.x+q,r.y);ctx.arcTo(r.x+r.w,r.y,r.x+r.w,r.y+r.h,q);ctx.arcTo(r.x+r.w,r.y+r.h,r.x,r.y+r.h,q);ctx.arcTo(r.x,r.y+r.h,r.x,r.y,q);ctx.arcTo(r.x,r.y,r.x+r.w,r.y,q);ctx.closePath();}
-  else if(options.mask==="reveal")ctx.rect(r.x,r.y,r.w*revealFraction(options.phase),r.h);
-  else ctx.rect(r.x,r.y,r.w,r.h);ctx.clip();
-  if(angle){ctx.translate(r.x+r.w/2,r.y+r.h/2);ctx.rotate(angle);ctx.translate(-r.x-r.w/2,-r.y-r.h/2);}
-  ctx.drawImage(im,r.x+f.x,r.y+f.y,f.w,f.h);
-  ctx.restore();
+  target.save();target.beginPath();
+  if(options.mask==="ellipse")target.ellipse(r.x+r.w/2,r.y+r.h/2,r.w/2,r.h/2,0,0,Math.PI*2);
+  else if(options.mask==="rounded"){const q=Math.min(60,r.w/6,r.h/6);target.moveTo(r.x+q,r.y);target.arcTo(r.x+r.w,r.y,r.x+r.w,r.y+r.h,q);target.arcTo(r.x+r.w,r.y+r.h,r.x,r.y+r.h,q);target.arcTo(r.x,r.y+r.h,r.x,r.y,q);target.arcTo(r.x,r.y,r.x+r.w,r.y,q);target.closePath();}
+  else if(options.mask==="reveal")target.rect(r.x,r.y,r.w*revealFraction(options.phase),r.h);
+  else target.rect(r.x,r.y,r.w,r.h);target.clip();
+  if(angle){target.translate(r.x+r.w/2,r.y+r.h/2);target.rotate(angle);target.translate(-r.x-r.w/2,-r.y-r.h/2);}
+  target.drawImage(im,r.x+f.x,r.y+f.y,f.w,f.h);
+  target.restore();
  }
  return {timeline,async draw(frame){
   if(disposed)throw Error("Renderer geschlossen.");active(signal);assertCanvas();const at=frameAt(timeline,frame),s=scenes.get(at.sceneId);
@@ -168,11 +168,20 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
   if(r.parallax){r.parallax.draw(motionPhase(at.phase,s.motion.curve),s.motion.direction,s.motion.intensity*p.globalMotionIntensity*100,true,{focusX:s.layout.focusX,focusY:s.layout.focusY});ctx.drawImage(r.glCanvas,0,0,1080,1920);parallaxFrames++;}
   else if(s.layout.type==="collage")animatedCollageRects(r.images.length,s,at.phase,p.globalMotionIntensity).forEach((box,i)=>paint(r.images[i],box,{mode:"cover",...transform}));
   else if(s.layout.composition||s.layout.mask||s.layout.motionBlur){
+   // Masked creative compositions are rasterized on their own opaque 2D
+   // surface. Never clip the output canvas for these effects. The CPU-backed
+   // hint avoids accelerated clip/readback anomalies seen in CI Chrome.
+   if(!creativeCanvas){creativeCanvas=document.createElement("canvas");creativeCanvas.width=canvas.width;creativeCanvas.height=canvas.height;creativeContext=creativeCanvas.getContext("2d",{alpha:false,willReadFrequently:true});if(!creativeContext)throw Error("Kreativ-Canvas nicht verfügbar.");}
+   const x=creativeContext;if(x.isContextLost?.())throw Error("Kreativ-Canvas-Kontext verloren.");
+   x.setTransform(scale,0,0,scale,0,0);x.globalAlpha=1;x.globalCompositeOperation="source-over";x.fillStyle=SG_COLORS.navy;x.fillRect(0,0,1080,1920);
+   if(r.background){x.drawImage(r.background,0,0,1080,1920);x.fillStyle="rgba(0,0,0,.25)";x.fillRect(0,0,1080,1920);}
    const box=creativeRect(s.layout.composition);
-   if(s.layout.composition==="editorial"){ctx.fillStyle="#f1eee8";ctx.fillRect(0,0,1080,1920);ctx.fillStyle=SG_COLORS.navy;ctx.fillRect(72,200,936,12);ctx.fillRect(72,1510,936,8);ctx.fillStyle=SG_COLORS.red;ctx.fillRect(72,1550,96,12);}
-   if(s.layout.composition==="product"){ctx.fillStyle="#edf1f5";ctx.fillRect(0,0,1080,1920);ctx.fillStyle="#ffffff";ctx.fillRect(72,324,936,1152);ctx.fillStyle=SG_COLORS.red;ctx.fillRect(108,1500,864,12);}
+   if(s.layout.composition==="editorial"){x.fillStyle="#f1eee8";x.fillRect(0,0,1080,1920);x.fillStyle=SG_COLORS.navy;x.fillRect(72,200,936,12);x.fillRect(72,1510,936,8);x.fillStyle=SG_COLORS.red;x.fillRect(72,1550,96,12);}
+   if(s.layout.composition==="product"){x.fillStyle="#edf1f5";x.fillRect(0,0,1080,1920);x.fillStyle="#ffffff";x.fillRect(72,324,936,1152);x.fillStyle=SG_COLORS.red;x.fillRect(108,1500,864,12);}
    const amount=r.blurImages?Math.sin(Math.PI*at.phase):0,im=amount>=.75?r.blurImages[1]:amount>=.25?r.blurImages[0]:r.images[0];
-   paint(im,box,{mode:s.layout.type,...transform,mask:s.layout.mask,phase:at.phase});
+   paint(im,box,{mode:s.layout.type,...transform,mask:s.layout.mask,phase:at.phase},x);
+   if(x.isContextLost?.())throw Error("Kreativ-Canvas-Kontext verloren.");
+   ctx.drawImage(creativeCanvas,0,0,1080,1920);
   }else paint(video||r.images[0],{x:0,y:0,w:1080,h:1920},{mode:s.layout.type,...transform});
   timings[r.parallax?"parallaxSubmitCompositeMs":"paint2dMs"]+=performance.now()-tick;tick=performance.now();
   for(const o of s.textOverlays)drawText(ctx,o,at.localFrame,s.durationFrames,{layout:layoutFor(o)});
@@ -190,5 +199,5 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
    ctx.restore();transitionFrames++;
   }else if(transitionImage)clearTransition();
   timings.transitionMs+=performance.now()-tick;tick=performance.now();brand();const card=titleCardState(p.bookends,frame,timeline.totalFrames);if(card){ctx.save();ctx.globalAlpha=card.alpha;ctx.fillStyle=SG_COLORS.navy;ctx.fillRect(0,0,1080,1920);ctx.fillStyle=SG_COLORS.red;ctx.fillRect(108,700,864,12);const o=cardOverlays.get(card.text);drawText(ctx,o,0,1,{staticFrame:true,layout:layoutFor(o)});ctx.restore();}timings.brandMs+=performance.now()-tick;assertCanvas();drawnFrames++;return at;
- },drawCoverDesign(){assertCanvas();if(p.cover.type==="designed")for(const o of p.cover.overlays)drawText(ctx,o,0,1,{staticFrame:true,layout:layoutFor(o)});assertCanvas();},warnings:()=>[...warnings],metrics:()=>({drawnFrames,videoFrames,transitionFrames,parallaxFrames,rendererTiming:Object.fromEntries(Object.entries(timings).map(([k,v])=>[k,k==="sceneOpens"?v:Math.round(v)]))}),async dispose(){disposed=true;clearTransition();logo?.removeAttribute("src");await closeResident();}};
+ },drawCoverDesign(){assertCanvas();if(p.cover.type==="designed")for(const o of p.cover.overlays)drawText(ctx,o,0,1,{staticFrame:true,layout:layoutFor(o)});assertCanvas();},warnings:()=>[...warnings],metrics:()=>({drawnFrames,videoFrames,transitionFrames,parallaxFrames,rendererTiming:Object.fromEntries(Object.entries(timings).map(([k,v])=>[k,k==="sceneOpens"?v:Math.round(v)]))}),async dispose(){disposed=true;clearTransition();logo?.removeAttribute("src");try{await closeResident();}finally{if(creativeCanvas){creativeCanvas.width=1;creativeCanvas.height=1;creativeCanvas=null;creativeContext=null;}}}};
 }
