@@ -14,9 +14,9 @@ export function normalizeDepth(values){
 }
 
 // DPT lower-distortion aspect-preserving resize, constrained to patch multiples.
-export function modelDimensions(w,h){
-  if(![w,h].every(n=>Number.isFinite(n)&&n>0))throw Error("Invalid dimensions");
-  const a=518/w,b=518/h,scale=Math.abs(1-a)<Math.abs(1-b)?a:b;
+export function modelDimensions(w,h,target=518){
+  if(![w,h,target].every(n=>Number.isFinite(n)&&n>0)||target%14!==0)throw Error("Invalid dimensions");
+  const a=target/w,b=target/h,scale=Math.abs(1-a)<Math.abs(1-b)?a:b;
   return {width:Math.max(14,Math.round(w*scale/14)*14),height:Math.max(14,Math.round(h*scale/14)*14)};
 }
 export function normalizeRGB(rgba,w,h,cfg){
