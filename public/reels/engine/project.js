@@ -76,7 +76,7 @@ export function normalizeProject(raw){
  if(p.dataSnapshot!==null)fail("Data snapshots not supported in Foundation schema v1 yet");
  const cover=object(p.cover,["type","frame","overlays"],"cover");choice(cover.type,["frame","designed"],"cover type");
  const coverOverlays=cover.type==="designed"?readOverlays(cover.overlays):[];if(cover.type==="frame"&&cover.overlays!==undefined)fail("Frame cover cannot contain independent overlays");
- if(cover.type==="designed"&&!coverOverlays.length)fail("Designed cover requires text");
+ if(cover.type==="designed"&&(!coverOverlays.length||!total))fail("Designed cover requires text");
  let branding=null;if(p.branding!==undefined){const b=object(p.branding,["logo","team"],"branding");const logo=bool(b.logo,"brand logo"),team=text(b.team,60,"team label",true);if(logo||team)branding={logo,team};}
  if(total===0&&cover.frame!==null||total>0&&cover.frame===null)fail("Cover frame requires non-empty timeline");
  if(total>0)integer(cover.frame,0,total-1,"cover frame");

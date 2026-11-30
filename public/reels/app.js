@@ -138,7 +138,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   const {createRenderer}=await import("./engine/render.js"),r=await createRenderer({...await snapshot(signal),signal});
   try{await r.draw(current.project.cover.frame);r.drawCoverDesign();showWarnings(r);status("Cover-Vorschau bereit.");}finally{await r.dispose();}
  });
- function showWarnings(r){$("design-warnings").textContent=r.warnings().join(" · ")||"Keine Text-Safe-Zone-Warnungen.";}
+ function showWarnings(r){$("design-warnings").textContent=r.warnings().join(" · ")||"Keine Text- oder Auflösungswarnungen erkannt.";}
 
  $("global-motion-form").onsubmit=e=>{e.preventDefault();task(async()=>{await save(setGlobalMotion(current.project,Number($("global-motion").value)/100));status("Globale Bewegungsintensität gespeichert.");});};
  $("timing-mode").onchange=controls;
@@ -304,7 +304,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  $("export-cover").onclick=()=>rendering(async signal=>{clearOutput();const {exportCover}=await import("./engine/export.js");const blob=await exportCover({...await snapshot(signal),signal});if(signal.aborted)throw new DOMException("Abgebrochen","AbortError");download(blob,filename("png"));status("PNG-Cover bereit.");});
  async function video(kind){await rendering(async signal=>{clearOutput();const run={kind,status:"preparing"},totalFrames=compileTimeline(current.project).totalFrames;try{
   const {exportVideo}=await import("./engine/export.js"),blob=await exportVideo({...await snapshot(signal),kind,signal,run,progress:(n,ms)=>{const total=totalFrames,remain=n?Math.max(0,(ms/n)*(total-n)/1000):0;status("Render "+n+" / "+total+" · "+Math.round(n/total*100)+" % · ca. "+Math.round(remain)+" s verbleibend");}});
-  if(signal.aborted)throw new DOMException("Abgebrochen","AbortError");download(blob,filename("mp4"));status("MP4 validiert und bereit.");
+  if(signal.aborted)throw new DOMException("Abgebrochen","AbortError");download(blob,filename("mp4"));$("design-warnings").textContent=run.warnings?.join(" · ")||"Keine Text- oder Auflösungswarnungen erkannt.";status("MP4 validiert und bereit.");
  }catch(e){run.status=signal.aborted?"cancelled":"failed";run.error=String(e?.message||e);throw e;}finally{$("export-report").textContent=JSON.stringify(run,null,2);}});}
  $("export-hevc").onclick=()=>video("hevc");$("export-avc").onclick=()=>video("avc");
  $("files").onchange=()=>{const files=Array.from($("files").files);$("files").value="";void importFiles(files);};

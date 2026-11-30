@@ -33,7 +33,7 @@ function withScenes(project,scenes,{mode=project.timingMode,target=project.fixed
   const at=frameAt(old,project.cover.frame);let start=0;
   for(const s of scenes){if(!s.enabled)continue;if(s.id===at.sceneId){frame=start+Math.min(at.localFrame,s.durationFrames-1);break;}start+=s.durationFrames;}
  }
- return normalizeProject({...project,scenes,timingMode:mode,fixedFrames:mode==="fixed"?target:null,cover:{...project.cover,frame}});
+ return normalizeProject({...project,scenes,timingMode:mode,fixedFrames:mode==="fixed"?target:null,cover:total?{...project.cover,frame}:{type:"frame",frame:null}});
 }
 export function editScene(raw,id,action){
  const p=normalizeProject(raw),i=p.scenes.findIndex(s=>s.id===id);

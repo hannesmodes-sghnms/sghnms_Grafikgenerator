@@ -29,3 +29,6 @@ One installed SGHNMS Social Generator. Keep root manifest id/start/scope; no new
 
 
 Phase 2 explicitly authorized 2026-11-29. Root Reel tab now mounts the editor directly within the same page (isolated Shadow DOM). Exact opt-in, lazy loading, graphics default, one PWA; see PHASE2_MVP.md.
+
+## Continuous implementation within an authorized phase (owner decision 2026-11-30)
+After checking all applicable CI runs on the exact PR head, squash-merge a green, mergeable PR into current main, record evidence, then immediately start the next meaningful, specification-aligned work package from the merged main in the same active work session. Do not stop merely to request a separate continuation approval or ask the owner to repeat 'weiter'. Failed, pending or skipped applicable gates block merge; fix on the existing branch and recheck. Keep bounded PRs and existing graphics/data/flag safeguards. This does not authorize an unattended background agent or a new phase/public release; stop at explicit phase gates, material scope/legal/architecture decisions, or a genuine blocker. Keep exact ?reel=true until explicit final release approval.

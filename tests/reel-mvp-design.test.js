@@ -20,3 +20,11 @@ test("fade and rise timing and ordered fixed export targets",()=>{
  for(const codec of ["avc","hevc"])assert.ok(exportBitrate("compact",codec)<exportBitrate("standard",codec)&&exportBitrate("standard",codec)<exportBitrate("high",codec));
  assert.equal(exportBitrate("standard","avc"),8000000);assert.equal(exportBitrate("standard","hevc"),5000000);assert.throws(()=>exportBitrate("invalid","avc"));
 });
+
+test("designed cover follows scene when reordered and resets when last enabled scene disappears",()=>{
+ const q=normalizeProject({...p,cover:{type:"designed",frame:5,overlays:[o]}});
+ const dup=editScene(q,"s",{type:"duplicate",newId:"b"}),moved=editScene(dup,"s",{type:"move",delta:1});
+ assert.equal(moved.cover.frame,65);assert.deepEqual(moved.cover.overlays,[o]);
+ assert.deepEqual(editScene(q,"s",{type:"remove"}).cover,{type:"frame",frame:null});
+ assert.deepEqual(editScene(q,"s",{type:"toggle"}).cover,{type:"frame",frame:null});
+});
