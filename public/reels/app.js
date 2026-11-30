@@ -336,6 +336,24 @@ export async function start({root=document,packVersion=document.querySelector('m
  $("draft-show").onclick=()=>showDraft(false);$("draft-play").onclick=()=>showDraft(true);$("draft-cancel").onclick=()=>controller?.abort();
  function option(select,value,label){const o=document.createElement("option");o.value=value;o.textContent=label;select.append(o);}
  function hideDepth(){const c=$("depth-preview");c.hidden=true;c.width=1;c.height=1;}
+ function webgl2Available(){const c=document.createElement("canvas");try{const gl=c.getContext("webgl2");if(!gl)return false;gl.getExtension("WEBGL_lose_context")?.loseContext();return true;}catch{return false;}finally{c.width=1;c.height=1;}}
+ function depthGuidanceEligible(p,s){const m=s&&!s.dataView&&s.mediaRefs.length===1?p?.media.find(m=>m.id===s.mediaRefs[0]):null;return s?.enabled&&m?.kind==="image"&&!s.trim?m:null;}
+ function guidanceFrames(){
+  const s=current?.project.scenes.find(s=>s.id===sceneId),m=depthGuidanceEligible(current?.project,s);
+  if(!m||!depthGuidance||depthGuidance.sceneId!==s.id||depthGuidance.mediaId!==m.id||!depthGuidance.deviceAvailable||depthGuidance.assessment?.rating==="unsuitable")return null;
+  const [type,direction]=$("scene-motion").value.split(":");if(type!=="parallax")return null;
+  return recommendDepthFrames({rating:depthGuidance.assessment.rating,direction,intensity:Number($("scene-intensity").value)/100,depthIntensity:Number($("scene-depth").value)/100});
+ }
+ function renderDepthGuidance(){
+  const s=current?.project.scenes.find(s=>s.id===sceneId),m=depthGuidanceEligible(current?.project,s),panel=$("depth-guidance-panel");panel.hidden=!m;if(!m)return;
+  const valid=depthGuidance&&depthGuidance.sceneId===s.id&&depthGuidance.mediaId===m.id;
+  if(!valid){$("depth-guidance").textContent="Noch nicht geprüft. Die Analyse ändert keine Szene.";$("depth-duration").textContent="";$("depth-duration-apply").disabled=true;$("depth-2d").hidden=true;return;}
+  if(!depthGuidance.deviceAvailable)$("depth-guidance").textContent="WebGL2 ist auf diesem Gerät/Browser nicht verfügbar. Für diese Szene wird 2D empfohlen.";
+  else if(depthGuidance.reason)$("depth-guidance").textContent=depthGuidance.reason+" 2D-Alternative empfohlen.";
+  else $("depth-guidance").textContent=guidanceText(depthGuidance.assessment)+" · Tiefenbereich P10–P90: "+depthGuidance.assessment.spread+" · Kernbereich P25–P75: "+depthGuidance.assessment.coreSpread;
+  const frames=guidanceFrames();$("depth-duration").textContent=frames?"Empfohlene 3D-Dauer für die aktuell gewählte Bewegung: "+frames+" Frames · "+(frames/30).toLocaleString("de-DE",{maximumFractionDigits:1})+" s.":depthGuidance.deviceAvailable&&depthGuidance.assessment?.rating!=="unsuitable"?"Für eine Dauerempfehlung zuerst selbst eine 3D-Bewegung auswählen.":"Keine 3D-Dauerempfehlung.";
+  $("depth-duration-apply").disabled=busy||!frames;$("depth-2d").hidden=depthGuidance.deviceAvailable&&depthGuidance.assessment?.rating!=="unsuitable";$("depth-2d").disabled=busy;
+ }
  function sceneSettings(id){
   positioning=false;positionMarker();
   hideDepth();sceneId=id;const s=current?.project.scenes.find(x=>x.id===id);
