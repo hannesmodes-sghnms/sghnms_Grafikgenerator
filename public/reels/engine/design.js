@@ -27,9 +27,10 @@ export function wrapText(text,maxWidth,measure){
  }
  return result;
 }
+const fontFor=o=>(o.font==="Edo"?'400 ':'700 ')+(o.size*1080)+'px "'+(o.font==="Edo"?"SGHNMS Edo":"SGHNMS Bebas")+'"';
 export function textLayout(ctx,o){
  const size=o.size*1080,x=o.x*1080,y=o.y*1920,stroke=Math.max(2,size*.065),maxWidth=Math.max(1,2*Math.min(x,1080-x)-(o.wrap?stroke+4:0));
- ctx.font=(o.font==="Edo"?'400 ':'700 ')+size+'px "'+(o.font==="Edo"?"SGHNMS Edo":"SGHNMS Bebas")+'"';
+ ctx.font=fontFor(o);
  const lines=o.wrap?wrapText(o.text,maxWidth,t=>ctx.measureText(t).width):[o.text],lineHeight=size*1.12;
  const width=Math.max(...lines.map(t=>ctx.measureText(t).width)),height=lines.length*lineHeight;
  const bounds={left:x-Math.min(width,maxWidth)/2-stroke,right:x+Math.min(width,maxWidth)/2+stroke,top:y-height/2-stroke,bottom:y+height/2+stroke+(o.animation==="rise"?60:0)};
@@ -37,10 +38,10 @@ export function textLayout(ctx,o){
  for(const [name,z] of Object.entries(SAFE_ZONES))if(bounds.left<z.left||bounds.right>1080-z.right||bounds.top<z.top||bounds.bottom>1920-z.bottom)warnings.push(name+"-Safe-Zone");
  return {size,x,y,stroke,maxWidth,lines,lineHeight,bounds,warnings};
 }
-export function drawText(ctx,o,frame=0,duration=1,{staticFrame=false}={}){
+export function drawText(ctx,o,frame=0,duration=1,{staticFrame=false,layout=null}={}){
  ctx.save();try{
-  const l=textLayout(ctx,o),phase=staticFrame?{alpha:1,dy:0}:textPhase(o.animation,frame,duration);
-  ctx.globalAlpha*=phase.alpha;ctx.textAlign="center";ctx.textBaseline="middle";ctx.lineWidth=l.stroke;ctx.lineJoin="round";ctx.lineCap="round";ctx.fillStyle=o.fill;ctx.strokeStyle=o.stroke;
+  const l=layout??textLayout(ctx,o),phase=staticFrame?{alpha:1,dy:0}:textPhase(o.animation,frame,duration);
+  ctx.font=fontFor(o);ctx.globalAlpha*=phase.alpha;ctx.textAlign="center";ctx.textBaseline="middle";ctx.lineWidth=l.stroke;ctx.lineJoin="round";ctx.lineCap="round";ctx.fillStyle=o.fill;ctx.strokeStyle=o.stroke;
   l.lines.forEach((line,i)=>{const y=l.y+(i-(l.lines.length-1)/2)*l.lineHeight+phase.dy;ctx.strokeText(line,l.x,y,l.maxWidth);ctx.fillText(line,l.x,y,l.maxWidth);});
   return l.warnings;
  }finally{ctx.restore();}
