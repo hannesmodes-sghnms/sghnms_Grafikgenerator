@@ -88,3 +88,7 @@ Nach Veröffentlichung von senior-match-flows.json wird dieser Katalog beim Öff
 
 ### Story-Vorschläge für kommende Spiele (Kandidat)
 Im Gegnercheck erscheint zusätzlich eine Themenauswahl für kommende Spiele. Jede Begegnung mit auswertbarem Mannschaftsprofil kann vorgeschlagen werden. Die Reihenfolge folgt zunächst der lokalen Mannschaftsrotation und danach dem Spieltermin; eine starke oder schwache Gegnerbilanz verändert die Priorität nicht. Die Auswahl übernimmt denselben eingefrorenen Gegnercheck wie die manuelle Begegnungsauswahl und zählt als Themenübernahme für die Rotation. Offline beziehungsweise bei einem nur lokal vorhandenen Stand ist die bestehende Bestätigung erforderlich.
+
+
+### Phase 5 · 3D-Eignung und Empfehlungen (Kandidat)
+Bei einer einzelnen Fotoszene kann „3D-Eignung prüfen“ bewusst gestartet werden. Die Prüfung läuft lokal auf der relativen Tiefenkarte und erkennt weder Personen noch Motivklassen. Sie bewertet nur die technische Tiefenstaffelung als gut, vorsichtig oder ungeeignet und verändert die Szene nicht. Erst selbst eine 3D-Bewegung auswählen; dann kann eine vorgeschlagene Dauer in das Editorfeld übernommen werden. Auch diese Änderung wird erst mit „Szeneneinstellungen speichern“ wirksam. Wenn WebGL2 fehlt oder das Foto technisch ungeeignet ist, kann nach Bestätigung eine konservative 2D-Bewegung in die Editorfelder übernommen werden. Es gibt keinen stillen 3D-/2D-Fallback.
