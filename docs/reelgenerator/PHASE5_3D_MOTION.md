@@ -52,3 +52,21 @@ DEPTH-04/06: scene `motion.intensity` remains the camera movement/radius control
 The scene editor shows the second control only for 3D motion. Focus X/Y and direction remain separately editable. Global project motion intensity scales both values consistently. The renderer reserves crop headroom from the larger active radius/depth value and still clamps all texture sampling; no hidden-pixel reconstruction. Changing these controls reuses the frozen depth artifact and never triggers inference.
 
 Tests cover legacy normalization, distinct persistence/editing, old edit-call preservation, pure camera-vs-depth math, actual WebGL pixel difference at identical radius with 25% vs 80% depth, browser save/reload fields, unchanged frozen depth, and full AVC decode. CI pending.
+
+
+## 5C candidate — suitability, duration and confirmed 2D fallback
+
+DEPTH-03/05/08: the scene editor can explicitly run a **local 3D suitability check** for any active single-photo scene. The action may calculate/store that photo's existing relative-depth artifact, but it does not change scene motion, duration or project metadata. No semantic model, person identity, object class or network service is used.
+
+The deterministic heuristic uses robust depth percentiles only:
+- `P90-P10 < 24` or `P75-P25 < 6`: unsuitable;
+- otherwise `P90-P10 < 48` or `P75-P25 < 12`: cautious;
+- otherwise: good candidate.
+
+These are conservative technical thresholds for relative depth variation, not a content judgement. An extreme-outlier map with a flat core remains unsuitable.
+
+A duration recommendation is shown only after the editor itself has selected a 3D direction. It is deterministic by motion family, maximum camera/depth strength and suitability, rounded to 15-frame increments and clamped to 90–210 frames. Clicking “Empfohlene Dauer übernehmen” changes only the unsaved editor field.
+
+If WebGL2 is unavailable or the photo is technically unsuitable (including the existing >3:1 aspect-ratio gate), the editor offers a deterministic 2D alternative. Landscape photos get a conservative pan; portrait/square photos a conservative zoom. The editor must confirm the choice in a dialog, and even then only the unsaved fields change. “Szeneneinstellungen speichern” remains the sole scene mutation.
+
+The new pure guidance module is part of the one shared offline application pack. Tests cover percentile robustness, outliers, bounded duration, deterministic 2D choice, device-unavailable browser path, confirmation, unchanged stored project during guidance, reuse of the frozen depth artifact and no model reinference. CI pending.

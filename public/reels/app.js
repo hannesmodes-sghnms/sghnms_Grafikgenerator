@@ -9,7 +9,8 @@ import {saveProject,getProject,listProjects,deleteProject,storageEstimate,getOri
 import {inspectMedia} from "./media/import.js";
 import {isZip,readZip,makeZip} from "./media/zip.js";
 import {attachOffline} from "./offline.js";
-import {sceneNeedsDepth} from "./engine/depth-artifact.js";
+import {sceneNeedsDepth,depthDimensions} from "./engine/depth-artifact.js";
+import {assessDepthArtifact,recommendDepthFrames,recommend2DMotion,guidanceText} from "./engine/depth-guidance.js";
 import {makePreset,applyPreset} from "./engine/presets.js";
 import {DATA_VIEWS,dataViewOptions,dataViewKeys,MANUAL_METRICS,manualOriginal,createManualView,dataViewUsesSnapshot,dataViewSnapshot,detachDataViews} from "./engine/data-motion.js";
 import {flowFacts} from "./engine/match-flow.js";
@@ -25,7 +26,7 @@ import {exportDiagnostic} from "./engine/diagnostics.js";
 const uid=()=>crypto.randomUUID(),size=n=>new Intl.NumberFormat("de-DE",{maximumFractionDigits:2}).format(n/1048576)+" MiB";
 export async function start({root=document,packVersion=document.querySelector('meta[name="reel-app-pack"]')?.content}={}){
  const $=id=>root.getElementById(id);
- let current=null,busy=false,controller=null,downloadUrl=null,drafts=[],draftRevision=null,sceneId=null,dragged=null,draftDepth=new Map(),scrubTimer=null,scrubbing=false,scrubWanted=0,selection=new Set(),selectionProject=null,positioning=false,presets=[];
+ let current=null,busy=false,controller=null,downloadUrl=null,drafts=[],draftRevision=null,sceneId=null,dragged=null,draftDepth=new Map(),scrubTimer=null,scrubbing=false,scrubWanted=0,selection=new Set(),selectionProject=null,positioning=false,presets=[],depthGuidance=null;
  const kinds=["results","standings","coverage","quality","flows"],catalogs=Object.fromEntries(kinds.map(k=>[k,loadDataCatalog(k)])),catalogStates=Object.fromEntries(kinds.map(k=>[k,"Lokaler Stand"]));let dataBusy=false;
  const status=s=>$("status").textContent=s;
  const error=e=>e?.name==="QuotaExceededError"?"Nicht genug lokaler Speicher. Projekt unverändert.":e?.name==="InvalidStateError"?"Projekt wurde in einem anderen Tab geändert. Bitte neu öffnen.":(e instanceof DOMException?e.name+": ":"")+String(e?.message||e).slice(0,300);
@@ -288,7 +289,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   $("smart-crop-all").disabled=busy||!p?.scenes.some(s=>cropEligible(p,s));
   $("smart-crop-cancel").disabled=!controller;
   $("depth-prepare").disabled=busy||!p?.scenes.some(s=>s.enabled&&sceneNeedsDepth(s));
-  $("depth-view").disabled=busy||!s||!s.enabled||!sceneNeedsDepth(s);$("depth-cancel").disabled=!controller;
+  const guidanceMedia=depthGuidanceEligible(p,s);$("depth-assess").disabled=busy||!guidanceMedia;$("depth-view").disabled=busy||!s||!s.enabled||!sceneNeedsDepth(s);$("depth-cancel").disabled=!controller;renderDepthGuidance();
   $("text-delete").disabled=busy||!sceneId||$("text-select").value==="new";enforceEdo();
   $("history-undo").disabled=busy||!current?.history?.past.length;$("history-redo").disabled=busy||!current?.history?.future.length;$("history-jump").disabled=busy||!current?.history||!$("history-target").value;$("batch-apply").disabled=busy||!selection.size;$("batch-count").textContent=selection.size+" Szenen ausgewählt";for(const box of $("scenes").querySelectorAll(".batch-select"))box.disabled=busy||box.dataset.locked==="true";$("text-position").disabled=busy||!s?.enabled;
   for(const id of ["scene-composition","scene-mask","scene-blur"])$(id).disabled=busy||!s||!!s.trim||s.mediaRefs.length!==1;
@@ -335,9 +336,27 @@ export async function start({root=document,packVersion=document.querySelector('m
  $("draft-show").onclick=()=>showDraft(false);$("draft-play").onclick=()=>showDraft(true);$("draft-cancel").onclick=()=>controller?.abort();
  function option(select,value,label){const o=document.createElement("option");o.value=value;o.textContent=label;select.append(o);}
  function hideDepth(){const c=$("depth-preview");c.hidden=true;c.width=1;c.height=1;}
+ function webgl2Available(){const c=document.createElement("canvas");try{const gl=c.getContext("webgl2");if(!gl)return false;gl.getExtension("WEBGL_lose_context")?.loseContext();return true;}catch{return false;}finally{c.width=1;c.height=1;}}
+ function depthGuidanceEligible(p,s){const m=s&&!s.dataView&&s.mediaRefs.length===1?p?.media.find(m=>m.id===s.mediaRefs[0]):null;return s?.enabled&&m?.kind==="image"&&!s.trim?m:null;}
+ function guidanceFrames(){
+  const s=current?.project.scenes.find(s=>s.id===sceneId),m=depthGuidanceEligible(current?.project,s);
+  if(!m||!depthGuidance||depthGuidance.sceneId!==s.id||depthGuidance.mediaId!==m.id||!depthGuidance.deviceAvailable||depthGuidance.assessment?.rating==="unsuitable")return null;
+  const [type,direction]=$("scene-motion").value.split(":");if(type!=="parallax")return null;
+  return recommendDepthFrames({rating:depthGuidance.assessment.rating,direction,intensity:Number($("scene-intensity").value)/100,depthIntensity:Number($("scene-depth").value)/100});
+ }
+ function renderDepthGuidance(){
+  const s=current?.project.scenes.find(s=>s.id===sceneId),m=depthGuidanceEligible(current?.project,s),panel=$("depth-guidance-panel");panel.hidden=!m;if(!m)return;
+  const valid=depthGuidance&&depthGuidance.sceneId===s.id&&depthGuidance.mediaId===m.id;
+  if(!valid){$("depth-guidance").textContent="Noch nicht geprüft. Die Analyse ändert keine Szene.";$("depth-duration").textContent="";$("depth-duration-apply").disabled=true;$("depth-2d").hidden=true;return;}
+  if(!depthGuidance.deviceAvailable)$("depth-guidance").textContent="WebGL2 ist auf diesem Gerät/Browser nicht verfügbar. Für diese Szene wird 2D empfohlen.";
+  else if(depthGuidance.reason)$("depth-guidance").textContent=depthGuidance.reason+" 2D-Alternative empfohlen.";
+  else $("depth-guidance").textContent=guidanceText(depthGuidance.assessment)+" · Tiefenbereich P10–P90: "+depthGuidance.assessment.spread+" · Kernbereich P25–P75: "+depthGuidance.assessment.coreSpread;
+  const frames=guidanceFrames();$("depth-duration").textContent=frames?"Empfohlene 3D-Dauer für die aktuell gewählte Bewegung: "+frames+" Frames · "+(frames/30).toLocaleString("de-DE",{maximumFractionDigits:1})+" s.":depthGuidance.deviceAvailable&&depthGuidance.assessment?.rating!=="unsuitable"?"Für eine Dauerempfehlung zuerst selbst eine 3D-Bewegung auswählen.":"Keine 3D-Dauerempfehlung.";
+  $("depth-duration-apply").disabled=busy||!frames;$("depth-2d").hidden=depthGuidance.deviceAvailable&&depthGuidance.assessment?.rating!=="unsuitable";$("depth-2d").disabled=busy;
+ }
  function sceneSettings(id){
   positioning=false;positionMarker();
-  hideDepth();sceneId=id;const s=current?.project.scenes.find(x=>x.id===id);
+  hideDepth();if(sceneId!==id)depthGuidance=null;sceneId=id;const s=current?.project.scenes.find(x=>x.id===id);
   $("scene-form").hidden=!s;$("text-form").hidden=!s;if(!s){sceneId=null;return;}
   populateText(s.textOverlays);
   const source=$("annotation-text-source");source.replaceChildren();option(source,"","Medienbeschriftung auswählen");for(const ref of s.mediaRefs){const text=mediaAnnotationText(current.project,ref);if(text)option(source,ref,text.replace(/\s+/g," ").slice(0,70));}
@@ -480,7 +499,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   if(from==="duration"){const d=Number($("scene-frames").value);if(Number.isSafeInteger(d)&&d>0)$("scene-trim-end").value=start+d;}
   else{const end=Number($("scene-trim-end").value);if(Number.isSafeInteger(end))$("scene-frames").value=end-start;}
  }
- $("scene-trim-start").oninput=()=>syncTrim("range");$("scene-trim-end").oninput=()=>syncTrim("range");$("scene-frames").oninput=()=>syncTrim("duration");$("scene-motion").onchange=controls;$("scene-audio-enabled").onchange=controls;
+ $("scene-trim-start").oninput=()=>syncTrim("range");$("scene-trim-end").oninput=()=>syncTrim("range");$("scene-frames").oninput=()=>syncTrim("duration");$("scene-motion").onchange=()=>{controls();renderDepthGuidance();};$("scene-intensity").oninput=$("scene-depth").oninput=renderDepthGuidance;$("scene-audio-enabled").onchange=controls;
  $("scene-form").onsubmit=e=>{e.preventDefault();task(async()=>{
   if(!sceneId)return;const selected=current.project.scenes.find(s=>s.id===sceneId);if(selected?.dataView){
    const view=selected.dataView.type==="manual-count"?readManual("scene-manual",$("scene-data-headline").value.trim(),selected.dataView):selected.dataView.type==="upcoming-opponent"?{type:selected.dataView.type,key:selected.dataView.key,upcoming:selected.dataView.upcoming,...($("scene-data-headline").value.trim()?{headline:$("scene-data-headline").value.trim()}:{})}:{...dataSceneView("scene-data"),...(selected.dataView.snapshot?{snapshot:selected.dataView.snapshot}:{})};
@@ -582,8 +601,8 @@ export async function start({root=document,packVersion=document.querySelector('m
  });}
  // Precompute all selected 3D scenes before wall-clock playback; never infer during playback.
  // Saved projects keep frozen artifacts per immutable original; unadopted drafts stay in memory.
- async function prepareDepths(e,project,signal,{draft=false,only=null}={}){
-  const scenes=project.scenes.filter(s=>s.enabled&&sceneNeedsDepth(s)&&(only===null||s.id===only));
+ async function prepareDepths(e,project,signal,{draft=false,only=null,force=false}={}){
+  const scenes=project.scenes.filter(s=>s.enabled&&(sceneNeedsDepth(s)||(force&&only!==null&&s.id===only))&&(only===null||s.id===only));
   if(!scenes.length)return null;
   if(scenes.some(s=>s.motion.type==="parallax"&&s.layout.type!=="cover"))throw Error("Parallax benötigt Vollbild-Layout. Bitte Vollbild oder manuell eine 2D-Bewegung wählen.");
   const ids=[...new Set(scenes.map(s=>s.mediaRefs[0]))],loaded=new Map(project.media.map(m=>[m.id,m]));
@@ -611,6 +630,16 @@ export async function start({root=document,packVersion=document.querySelector('m
   return draft?id=>draftDepth.get(id):id=>getDepth(e.project.projectId,id,e.revision);
  }
  $("depth-prepare").onclick=()=>rendering(async signal=>{await prepareDepths(current,current.project,signal);status("Tiefenkarten lokal vorbereitet.");});
+ $("depth-assess").onclick=()=>rendering(async signal=>{
+  const e=current,s=e?.project.scenes.find(s=>s.id===sceneId),m=depthGuidanceEligible(e?.project,s);if(!m)throw Error("3D-Eignungsprüfung benötigt eine aktive Einzelfoto-Szene.");
+  const alternative=recommend2DMotion(m);
+  if(!webgl2Available()){depthGuidance={sceneId:s.id,mediaId:m.id,deviceAvailable:false,assessment:null,reason:"WebGL2 nicht verfügbar.",alternative};renderDepthGuidance();status("3D auf diesem Gerät nicht verfügbar. Szene unverändert.");return;}
+  try{depthDimensions(m);}catch(err){depthGuidance={sceneId:s.id,mediaId:m.id,deviceAvailable:true,assessment:{rating:"unsuitable"},reason:String(err.message||err),alternative};renderDepthGuidance();status("Motiv für 3D nicht geeignet. Szene unverändert.");return;}
+  const loader=await prepareDepths(e,e.project,signal,{only:s.id,force:true}),artifact=await loader(m.id),assessment=await assessDepthArtifact(artifact,m);
+  depthGuidance={sceneId:s.id,mediaId:m.id,deviceAvailable:true,assessment,reason:null,alternative};renderDepthGuidance();status("3D-Eignung lokal bewertet. Szene unverändert.");
+ });
+ $("depth-duration-apply").onclick=()=>{const frames=guidanceFrames();if(!frames)return;$("scene-frames").value=String(frames);$("scene-frames").dispatchEvent(new Event("input",{bubbles:true}));status("Empfohlene Dauer in den Editor übernommen. Noch nicht gespeichert.");};
+ $("depth-2d").onclick=()=>{const s=current?.project.scenes.find(s=>s.id===sceneId),m=depthGuidanceEligible(current?.project,s);if(!m||!depthGuidance||depthGuidance.sceneId!==s.id||depthGuidance.mediaId!==m.id)return;if(!confirm("Empfohlene 2D-Bewegung in die Editorfelder übernehmen? Die Szene wird erst mit „Szeneneinstellungen speichern“ geändert."))return;const alt=depthGuidance.alternative,value=alt.type+":"+alt.direction;if(![...$("scene-motion").options].some(o=>o.value===value))throw Error("2D-Alternative ist in dieser Szene nicht verfügbar.");$("scene-motion").value=value;$("scene-intensity").value=String(alt.intensity*100);controls();renderDepthGuidance();status("2D-Alternative ausgewählt. Noch nicht gespeichert.");};
  $("depth-cancel").onclick=()=>controller?.abort();
  $("depth-view").onclick=()=>rendering(async signal=>{
   hideDepth();const e=current,s=e.project.scenes.find(s=>s.id===sceneId);if(!s)return;
