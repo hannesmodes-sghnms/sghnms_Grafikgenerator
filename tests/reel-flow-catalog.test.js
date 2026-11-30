@@ -31,3 +31,10 @@ test("flow catalog uses only aggregate route, retains last good on stale/bad/off
  const n=calls.length;assert.equal((await refresh(source,false)).state,"cached");assert.equal(calls.length,n);
  assert.equal((await refresh(source,true,false)).state,"cached");
 });
+
+
+test("empty aggregate flow catalog is valid and grants no flow permission",()=>{
+ const empty=adaptFlowCatalog("flows",{schema:1,generatedAt,totals:{senior:0,verified:0,excluded:0,rejected:0,warnings:0,comebacks:0,drawRecoveries:0,leadChanges:0},matches:[]});
+ assert.equal(empty.rows.length,0);assert.equal(flowSnapshotsForSelection(results,empty,results.rows).length,0);
+ assert.throws(()=>flowSnapshot(results,empty,"1"));
+});
