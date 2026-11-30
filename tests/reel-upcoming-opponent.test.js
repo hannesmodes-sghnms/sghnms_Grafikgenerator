@@ -34,3 +34,13 @@ test("explicit catalog reads cache only the projection, stale/bad responses reta
  assert.equal((await refresh(raw)).state,"cached");assert.equal((await refresh({...teamRaw,matches:[teamMatch,teamMatch]})).state,"cached");assert.equal((await refresh({...teamRaw,generatedAt:"2026-11-29T12:00:00Z"})).state,"cached");assert.deepEqual(loadDataCatalog("upcoming",storage),x.catalog);
  const n=calls.length;assert.equal((await refresh(raw,false)).state,"cached");assert.equal(calls.length,n);
 });
+
+
+test("missing new export never falls back to legacy network route",async()=>{
+ const map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)},calls=[];
+ const request=()=>refreshDataCatalog("upcoming",{storage,online:true,fetcher:async(url)=>{calls.push(url);return {ok:false,status:404};}});
+ const empty=await request();assert.equal(empty.state,"unavailable");assert.equal(empty.catalog,null);
+ const legacy=adaptUpcoming("upcoming",raw);storage.setItem("sghnms-reel-catalog-v1:upcoming",JSON.stringify(legacy));
+ const fallback=await request();assert.equal(fallback.state,"cached");assert.deepEqual(fallback.catalog,legacy);
+ assert.deepEqual(calls,Array(2).fill("/sghnms_analytics/data/upcoming-team-matches.json"));
+});
