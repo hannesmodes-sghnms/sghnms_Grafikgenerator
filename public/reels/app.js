@@ -73,13 +73,12 @@ export async function start({root=document,packVersion=document.querySelector('m
  $("data-scene-add").onclick=()=>task(async()=>{if(!current.project.dataSnapshot)throw Error("Bitte zuerst einen Datenstand einfrieren.");const durationFrames=Number($("data-scene-frames").value);await save(appendScene(current.project,createDataScene({sceneId:uid(),dataView:dataSceneView("data-scene"),durationFrames})));status("Datenszene hinzugefügt.");});
  let flowCandidates=[];
  function flowOptions(){
-  const sel=$("flow-match"),previous=sel.value;let next=[];
+  const sel=$("flow-match");let next=[];
   try{if(dataKind()==="results"&&catalogs.results)next=selectData(catalogs.results,dataFilter()).filter(r=>teamGroup(r.team,"senior"));}catch{}
   if(JSON.stringify(flowCandidates)===JSON.stringify(next)&&sel.options.length)return;
   flowCandidates=next;sel.replaceChildren();option(sel,"","Seniorenspiel auswählen ("+next.length+")");
   for(const row of next)option(sel,row.id,row.date+" · "+row.team+" – "+row.opponent+" · "+row.own+":"+row.other);
-  // A changed official row requires a fresh explicit selection.
-  if(next.some(r=>r.id===previous)&&!previous)sel.value="";
+  // A changed selection requires fresh explicit selection.
  }
  $("flow-match").onchange=()=>dataControls();
  $("flow-add").onclick=()=>task(async()=>{
