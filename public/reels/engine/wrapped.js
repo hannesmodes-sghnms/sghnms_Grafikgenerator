@@ -20,8 +20,8 @@ export function planWrapped(catalog,filter,period,anchor,variant="compact"){
  const chapter=(type,headline)=>normalizeDataView({type,key:"",headline},snapshot);
  const views=[chapter("tiles",label),chapter("count-up","SG Wrapped · Tore"),chapter("ring","SG Wrapped · Spielbilanz")];
  if(variant==="extended"){
-  if(teamCount>1)views.push(chapter("bars","SG Wrapped · Tore nach Mannschaft"));
-  if(days>1)views.push(chapter("race","SG Wrapped · Torentwicklung"));
+  if(teamCount>1)views.push(chapter("bars","SG Wrapped · Tore nach Mannschaft"+(teamCount>6?" (Top 6)":"")));
+  if(days>1)views.push(chapter("race","SG Wrapped · Torentwicklung"+(teamCount>6?" (Top 6)":"")));
   if(teamCount===1&&snapshot.rows.length>1)views.push(chapter("form","SG Wrapped · letzte Spiele"));
  }
  return {snapshot,period,variant,subject,partial,asOf,totals,teamCount,views,range:dateLabel(bounds.from)+" – "+dateLabel(bounds.to)};
