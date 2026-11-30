@@ -29,9 +29,15 @@ async function inspectVideo(blob){
   const first=await track.getFirstTimestamp(),end=await track.computeDuration(),width=await track.getDisplayWidth(),height=await track.getDisplayHeight(),sourceFrames=Math.floor((end-first)*30+1e-6);
   if(!Number.isFinite(first)||!Number.isSafeInteger(sourceFrames)||sourceFrames<1||!width||!height)throw Error("Ungültige Videodauer oder Bildgröße.");
   const scale=Math.min(1,768/Math.max(width,height)),sink=new mb.CanvasSink(track,{width:Math.max(1,Math.round(width*scale)),height:Math.max(1,Math.round(height*scale)),fit:"contain",poolSize:1});
-  for(const time of [first,first+(sourceFrames-1)/30]){
-   const sample=await sink.getCanvas(time);if(!sample||!Number.isFinite(sample.timestamp)||sample.timestamp>time+.002)throw Error("Videoframe nicht dekodierbar.");
-   sample.canvas.getContext("2d").getImageData(0,0,1,1);
+  const readback=document.createElement("canvas");readback.width=readback.height=1;
+  const ctx=readback.getContext("2d",{willReadFrequently:true});
+  if(!ctx)throw Error("Video-Readback-Kontext nicht verfügbar.");
+  for(const [label,time] of [["erster",first],["letzter",first+(sourceFrames-1)/30]]){
+   try{
+    const sample=await sink.getCanvas(time);
+    if(!sample||!Number.isFinite(sample.timestamp)||sample.timestamp>time+.002)throw Error("Kein gültiger dekodierter Frame bei "+time.toFixed(3)+" s (PTS "+sample?.timestamp+").");
+    ctx.drawImage(sample.canvas,0,0,1,1);ctx.getImageData(0,0,1,1);
+   }catch(e){throw Error("Video-Import ("+label+" Frame): "+String(e.message||e),{cause:e});}
   }
   return {width,height,sourceFrames,hasAudio:!!await input.getPrimaryAudioTrack()};
  }finally{input.dispose();}
