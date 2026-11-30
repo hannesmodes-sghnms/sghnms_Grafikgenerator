@@ -9,7 +9,8 @@ import {saveProject,getProject,listProjects,deleteProject,storageEstimate,getOri
 import {inspectMedia} from "./media/import.js";
 import {isZip,readZip,makeZip} from "./media/zip.js";
 import {attachOffline} from "./offline.js";
-import {sceneNeedsDepth} from "./engine/depth-artifact.js";
+import {sceneNeedsDepth,depthDimensions} from "./engine/depth-artifact.js";
+import {assessDepthArtifact,recommendDepthFrames,recommend2DMotion,guidanceText} from "./engine/depth-guidance.js";
 import {makePreset,applyPreset} from "./engine/presets.js";
 import {DATA_VIEWS,dataViewOptions,dataViewKeys,MANUAL_METRICS,manualOriginal,createManualView,dataViewUsesSnapshot,dataViewSnapshot,detachDataViews} from "./engine/data-motion.js";
 import {flowFacts} from "./engine/match-flow.js";
@@ -25,7 +26,7 @@ import {exportDiagnostic} from "./engine/diagnostics.js";
 const uid=()=>crypto.randomUUID(),size=n=>new Intl.NumberFormat("de-DE",{maximumFractionDigits:2}).format(n/1048576)+" MiB";
 export async function start({root=document,packVersion=document.querySelector('meta[name="reel-app-pack"]')?.content}={}){
  const $=id=>root.getElementById(id);
- let current=null,busy=false,controller=null,downloadUrl=null,drafts=[],draftRevision=null,sceneId=null,dragged=null,draftDepth=new Map(),scrubTimer=null,scrubbing=false,scrubWanted=0,selection=new Set(),selectionProject=null,positioning=false,presets=[];
+ let current=null,busy=false,controller=null,downloadUrl=null,drafts=[],draftRevision=null,sceneId=null,dragged=null,draftDepth=new Map(),scrubTimer=null,scrubbing=false,scrubWanted=0,selection=new Set(),selectionProject=null,positioning=false,presets=[],depthGuidance=null;
  const kinds=["results","standings","coverage","quality","flows"],catalogs=Object.fromEntries(kinds.map(k=>[k,loadDataCatalog(k)])),catalogStates=Object.fromEntries(kinds.map(k=>[k,"Lokaler Stand"]));let dataBusy=false;
  const status=s=>$("status").textContent=s;
  const error=e=>e?.name==="QuotaExceededError"?"Nicht genug lokaler Speicher. Projekt unverändert.":e?.name==="InvalidStateError"?"Projekt wurde in einem anderen Tab geändert. Bitte neu öffnen.":(e instanceof DOMException?e.name+": ":"")+String(e?.message||e).slice(0,300);
