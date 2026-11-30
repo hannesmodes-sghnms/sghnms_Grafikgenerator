@@ -92,3 +92,7 @@ Im Gegnercheck erscheint zusätzlich eine Themenauswahl für kommende Spiele. Je
 
 ### Phase 5 · 3D-Eignung und Empfehlungen (Kandidat)
 Bei einer einzelnen Fotoszene kann „3D-Eignung prüfen“ bewusst gestartet werden. Die Prüfung läuft lokal auf der relativen Tiefenkarte und erkennt weder Personen noch Motivklassen. Sie bewertet nur die technische Tiefenstaffelung als gut, vorsichtig oder ungeeignet und verändert die Szene nicht. Erst selbst eine 3D-Bewegung auswählen; dann kann eine vorgeschlagene Dauer in das Editorfeld übernommen werden. Auch diese Änderung wird erst mit „Szeneneinstellungen speichern“ wirksam. Wenn WebGL2 fehlt oder das Foto technisch ungeeignet ist, kann nach Bestätigung eine konservative 2D-Bewegung in die Editorfelder übernommen werden. Es gibt keinen stillen 3D-/2D-Fallback.
+
+
+### Phase 5 · Geräteabhängige Tiefenqualität (Kandidat)
+Neue Tiefenkarten werden lokal je nach grober Geräte-/Browserleistung als „sparsam“, „ausgewogen“ oder „hoch“ berechnet. Unklare Leistungsdaten führen konservativ zu „ausgewogen“. Die gewählte Stufe steht im Tiefenbericht und wird mit dem Artefakt eingefroren. Bereits gespeicherte Tiefenkarten werden auf einem anderen Gerät nicht automatisch neu berechnet oder herabgestuft; dadurch bleiben gespeicherte Projekte reproduzierbar. Ältere Projekte ohne Qualitätsfeld behalten den bisherigen High-Vertrag. Es werden keine Leistungsdaten übertragen.
