@@ -1,6 +1,6 @@
 // Deterministic visualization registry. All values come from the frozen
 // project projection, never a live catalog. No individual player data.
-import {resultTotals} from "./data-catalog.js";
+import {resultTotals,normalizeDataSnapshot} from "./data-catalog.js";
 import {flowAt,flowFacts} from "./match-flow.js";
 import {normalizeUpcomingView} from "./upcoming.js";
 
@@ -52,8 +52,31 @@ function normalizeManualView(raw,snapshot){
  const headline=raw.headline===undefined?"":manualText(raw.headline,100);
  return {type:"manual-count",key:"",...(headline?{headline}:{}),manual:{schema:1,label,unit,value,source,reason,recordedAt:new Date(m.recordedAt).toISOString(),original}};
 }
-export const dataViewUsesSnapshot=view=>!!view&&view.type!=="upcoming-opponent"&&(view.type!=="manual-count"||view.manual.original!==null);
+const referencesOfficial=view=>!!view&&view.type!=="upcoming-opponent"&&(view.type!=="manual-count"||view.manual?.original!==null);
+export const dataViewUsesSnapshot=view=>referencesOfficial(view)&&!Object.hasOwn(view,"snapshot");
+export const dataViewSnapshot=(view,shared)=>referencesOfficial(view)?view.snapshot??shared:null;
+// Existing shared scenes stay backward compatible. Detachment is explicit,
+// and copies exact canonical evidence; no live refresh or calculation change.
+export function detachDataViews(project){
+ if(!project.dataSnapshot||!project.scenes.some(s=>dataViewUsesSnapshot(s.dataView)))throw Error("Keine Datenszenen mit gemeinsamem Datenstand.");
+ return {...project,scenes:project.scenes.map(s=>dataViewUsesSnapshot(s.dataView)?{...s,dataView:normalizeDataView({...s.dataView,snapshot:project.dataSnapshot},null)}:s)};
+}
+export function assertPreservedDataViews(before,after){
+ if(!before)return;
+ const next=new Map(after.scenes.map(s=>[s.id,s]));
+ for(const old of before.scenes){
+  const n=next.get(old.id);
+  if(!referencesOfficial(old.dataView)||!referencesOfficial(n?.dataView))continue;
+  if(JSON.stringify(dataViewSnapshot(old.dataView,before.dataSnapshot))!==JSON.stringify(dataViewSnapshot(n.dataView,after.dataSnapshot)))throw Error("Vorhandene Datenszenen schützen den eingefrorenen Datenstand.");
+ }
+}
 export function normalizeDataView(raw,snapshot){
+ if(raw&&Object.hasOwn(raw,"snapshot")){
+  const {snapshot:local,...view}=raw;
+  if(!referencesOfficial(view)||local===null)throw Error("Ungültiger szeneneigener Datenstand.");
+  const frozen=normalizeDataSnapshot(local);
+  return {...normalizeDataView(view,frozen),snapshot:frozen};
+ }
  if(raw?.type==="upcoming-opponent")return normalizeUpcomingView(raw);
  if(raw?.type==="manual-count")return normalizeManualView(raw,snapshot);
  if(!snapshot||!raw||Object.getPrototypeOf(raw)!==Object.prototype||Object.keys(raw).some(k=>!["type","key","headline"].includes(k))||!dataViewOptions(snapshot).some(o=>o.type===raw.type)||typeof raw.key!=="string")throw Error("Ungültige Datenszene oder fehlender Projekt-Datenstand.");
@@ -71,6 +94,7 @@ const order=(a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id);
 const rank=map=>[...map.values()].sort((a,b)=>b.value-a.value||a.label.localeCompare(b.label,"de")||a.id.localeCompare(b.id)).slice(0,6);
 export function prepareDataView(snapshot,raw){
  const view=normalizeDataView(raw,snapshot);
+ snapshot=dataViewSnapshot(view,snapshot);
  if(view.type==="upcoming-opponent"){const u=view.upcoming;return {view,title:view.headline??DATA_VIEWS[view.type],scope:"league",source:u.source,generatedAt:u.generatedAt,filter:{},upcoming:u.match};}
  if(view.type==="manual-count"){
   const m=view.manual,o=m.original;

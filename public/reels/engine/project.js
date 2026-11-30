@@ -92,6 +92,9 @@ export function normalizeProject(raw){
  const media=array(p.media,1000,"project media").map(m=>readMedia(m,projectId));unique(media.map(m=>m.id),"media ID");
  const dataSnapshot=normalizeDataSnapshot(p.dataSnapshot);
  const byId=new Map(media.map(m=>[m.id,m])),scenes=array(p.scenes,MAX_FRAMES,"scenes").map(s=>readScene(s,byId,dataSnapshot));unique(scenes.map(s=>s.id),"scene ID");
+ // Keep local snapshots within the existing bounded metadata/history budget.
+ const dataChars=JSON.stringify(dataSnapshot).length+scenes.reduce((n,s)=>n+(s.dataView?.snapshot?JSON.stringify(s.dataView.snapshot).length:0),0);
+ if(dataChars>750000)fail("Datenstände zu groß. Bitte kleinere Filter oder weniger Datenszenen verwenden.");
  const total=scenes.reduce((n,s)=>n+(s.enabled?s.durationFrames:0),0);integer(total,0,MAX_FRAMES,"total duration");
  const timingMode=choice(p.timingMode,["flexible","fixed"],"timing mode");
  const fixedFrames=timingMode==="fixed"?integer(p.fixedFrames,1,MAX_FRAMES,"fixed duration"):null;

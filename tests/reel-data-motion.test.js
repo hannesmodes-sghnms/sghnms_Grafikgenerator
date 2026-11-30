@@ -1,6 +1,6 @@
 import test from "node:test";import assert from "node:assert/strict";
 import {adaptCatalog,freezeData,resultTotals} from "../public/reels/engine/data-catalog.js";
-import {DATA_VIEWS,dataViewOptions,dataViewKeys,normalizeDataView,prepareDataView,dataViewAt} from "../public/reels/engine/data-motion.js";
+import {DATA_VIEWS,dataViewOptions,dataViewKeys,normalizeDataView,prepareDataView,dataViewAt,detachDataViews,dataViewSnapshot,dataViewUsesSnapshot,assertPreservedDataViews,createManualView} from "../public/reels/engine/data-motion.js";
 import {createProject,createDataScene,normalizeProject,encodeProject,decodeProject} from "../public/reels/engine/project.js";
 import {generateDrafts} from "../public/reels/engine/drafts.js";
 import {planTemplate,recommendFrames} from "../public/reels/engine/templates.js";
@@ -74,4 +74,33 @@ test("opponent check uses both verified team identities, never club-name matchin
  const p=appendScene(base([],snapshot),createDataScene({sceneId:"op",durationFrames:30,dataView:view("opponent-check","1:99")}));
  assert.ok(p.cover.frame!==null);
  assert.deepEqual(decodeProject(encodeProject(p)),p);
+});
+
+test("independent frozen evidence survives source switch, editor changes and history",()=>{
+ const original=appendScene(base(),createDataScene({sceneId:"results",dataView:view("tiles"),durationFrames:30}));
+ const override=createManualView(result,{metric:"goalsFor",value:27,source:"Korrektur",reason:"Test",recordedAt:generatedAt});
+ const initial=appendScene(original,createDataScene({sceneId:"override",dataView:override,durationFrames:30}));
+ const detached=normalizeProject(detachDataViews(initial));
+ assert.equal(detached.scenes.length,2);
+ for(const s of detached.scenes){assert.equal(dataViewUsesSnapshot(s.dataView),false);assert.deepEqual(dataViewSnapshot(s.dataView,null),result);}
+ assert.doesNotThrow(()=>assertPreservedDataViews(initial,detached));
+ const switched=normalizeProject({...detached,dataSnapshot:standings});
+ assert.doesNotThrow(()=>assertPreservedDataViews(detached,switched));
+ const mixed=appendScene(switched,createDataScene({sceneId:"standing",dataView:view("standings-line","1:1"),durationFrames:30}));
+ assert.deepEqual(decodeProject(encodeProject(mixed)),mixed);
+ assert.equal(dataViewAt(prepareDataView(mixed.dataSnapshot,mixed.scenes[0].dataView),1).totals.goalsFor,26);
+ assert.equal(dataViewAt(prepareDataView(mixed.dataSnapshot,mixed.scenes[1].dataView),1).value,27);
+ assert.equal(dataViewAt(prepareDataView(mixed.dataSnapshot,mixed.scenes[2].dataView),1).current.position,1);
+ const changed=editScene(mixed,"results",{type:"data-settings",dataView:{...mixed.scenes[0].dataView,headline:"Neuer Titel"},durationFrames:40});
+ assert.deepEqual(changed.scenes[0].dataView.snapshot,result);
+ assert.doesNotThrow(()=>assertPreservedDataViews(mixed,changed));
+ const history=recordHistory(initial,detached,null);
+ assert.deepEqual(moveHistory(detached,history,"undo").project,initial);
+ const bad={...mixed,scenes:mixed.scenes.map(s=>s.id==="results"?{...s,dataView:{...s.dataView,snapshot:{...result,generatedAt:"2026-11-30T12:00:00Z"}}}:s)};
+ assert.throws(()=>assertPreservedDataViews(mixed,normalizeProject(bad)));
+ assert.throws(()=>normalizeDataView({...view("tiles"),snapshot:standings},result));
+ assert.throws(()=>normalizeDataView({...view("tiles"),snapshot:null},result));
+ assert.throws(()=>normalizeDataView({...createManualView(null,{label:"Test",value:1,source:"Test",recordedAt:generatedAt}),snapshot:result},result));
+ assert.throws(()=>detachDataViews(detached));
+ assert.doesNotThrow(()=>assertRenderable(mixed,{exporting:true}));
 });
