@@ -43,3 +43,12 @@ Scope is PRODUCT_SPECIFICATION Block 7 and Roadmap Phase 5 only. Existing graphi
 Additive parallax directions: `dolly-in`, `dolly-out`, `orbit-clockwise`, `orbit-counterclockwise`, `combined`. Existing `slide`, `crane` and legacy `dolly` formulas are locked by unit tests. New orbit is a deliberately small two-axis path; combined movement layers bounded lateral/vertical displacement with a smaller dolly pulse. No hidden-pixel reconstruction, template default change or automatic recommendation is introduced.
 
 The editor exposes all new directions only for single still images. Project normalization accepts them without schema-version change. The existing real-depth browser probe is expanded to compare depth-enabled vs flat reference output for every old and new direction, save a `combined` scene, reopen it, display the unchanged frozen depth map and complete an AVC export/decode. CI pending.
+
+
+## 5B candidate — spatial corrections
+
+DEPTH-04/06: scene `motion.intensity` remains the camera movement/radius control. Parallax scenes may additionally store `motion.depthIntensity` for relative near/far displacement. Missing `depthIntensity` resolves to the existing intensity value, so every legacy project renders with the old one-control semantics; an explicit value equal to intensity is normalized away. Non-parallax scenes reject the new field. No schema-version bump.
+
+The scene editor shows the second control only for 3D motion. Focus X/Y and direction remain separately editable. Global project motion intensity scales both values consistently. The renderer reserves crop headroom from the larger active radius/depth value and still clamps all texture sampling; no hidden-pixel reconstruction. Changing these controls reuses the frozen depth artifact and never triggers inference.
+
+Tests cover legacy normalization, distinct persistence/editing, old edit-call preservation, pure camera-vs-depth math, actual WebGL pixel difference at identical radius with 25% vs 80% depth, browser save/reload fields, unchanged frozen depth, and full AVC decode. CI pending.
