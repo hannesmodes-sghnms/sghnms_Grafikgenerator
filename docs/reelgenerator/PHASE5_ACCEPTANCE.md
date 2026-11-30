@@ -27,7 +27,7 @@ The specialized Phase-5 depth quality matrix in this acceptance PR must addition
 | DEPTH-04 | Verified | Focus X/Y, camera direction, camera radius and independent depth strength are manually editable. #116 verifies 80% radius / 25% depth save/reopen and real pixel difference. |
 | DEPTH-05 | Verified | #117 deterministic 90–210 frame recommendation by selected 3D movement, depth suitability and strength. Recommendation appears only after manual 3D selection; adoption changes the unsaved editor field only. |
 | DEPTH-06 | Verified in bounded scope | Motion/depth values are bounded, source sampling remains clamped, crop headroom follows the larger radius/depth strength and no hidden pixels are generated. Authenticity/real-motif edge quality remains manual visual acceptance. |
-| DEPTH-07 | **Final matrix pending** | #118 freezes economy/balanced/high quality and proves automatic economy on the real CI runner. Specialized matrix must prove 322/420/518 model targets through the actual pinned ONNX runtime. Physical device tuning remains Phase 6. |
+| DEPTH-07 | Verified in technical scope | #118 freezes economy/balanced/high quality and proves automatic economy on the real CI runner. Dedicated real-model matrix run `46522448588` additionally proves 322/420/518 model targets through the same pinned ONNX runtime. Physical-device tuning remains Phase 6. |
 | DEPTH-08 | Verified in browser scope | #117 simulates unavailable WebGL2 and offers a deterministic 2D alternative only after confirmation; project stays unchanged until normal scene save. Existing aspect-ratio/technical failure path also recommends manual 2D. Physical unsupported-device behavior remains Phase 6. |
 | DEPTH-09 | Verified | Model/runtime are lazy and local; no depth model request before deliberate use. Required model/runtime and guidance/quality modules are in the one shared offline application pack. |
 | DEPTH-10 | Verified | Frozen per-media depth artifacts are reused after camera edits, scene reopen and guidance. #118 freezes quality; current-device capability never invalidates an existing artifact. Legacy no-quality artifacts remain old high/768 artifacts. |
@@ -58,7 +58,15 @@ The dedicated workflow `Reel Phase 5 depth quality matrix` runs the same pinned 
 
 For the 512×512 fixture the expected frozen dimensions are 384×384, 512×512 and 512×512 respectively. The worker/client contract additionally validates the exact requested model target.
 
-**Current status:** matrix CI pending. Do not mark the overall Phase-5 technical gate closed until this workflow and the normal applicable PR checks pass.
+**Matrix result:** passed on run `46522448588` for the acceptance candidate. Chromium 158.0.8127.36, immutable 512×512 public-domain fixture, zero external browser requests and zero page errors.
+
+| Tier | Real model result | Frozen artifact | Time | Depth assessment |
+| --- | --- | --- | ---: | --- |
+| economy / sparsam | target 322 | 384×384 · 147,456 bytes | 3,074 ms | good · P10–P90 spread 206 |
+| balanced / ausgewogen | target 420 | 512×512 · 262,144 bytes | 3,657 ms | good · spread 173 |
+| high / hoch | target 518 | 512×512 · 262,144 bytes | 5,975 ms | good · spread 196 |
+
+The three artifacts have distinct SHA-256 hashes, demonstrating that the selected model target is not merely metadata. The final PR head must still pass this workflow and all applicable normal repository checks before merge.
 
 ## Remaining after technical Phase 5
 
@@ -71,3 +79,10 @@ These are deliberately not claims of completion:
 - public release / removal of `?reel=true`.
 
 Those belong to the existing device acceptance protocol and Roadmap Phase 6, not to an automated Phase-5 pass.
+
+
+## Technical Phase 5 closeout candidate
+
+With the real three-tier model matrix passed, all DEPTH-01 through DEPTH-11 requirements have an implemented and automated technical path under the documented boundaries above. The Phase-5 roadmap gate can be closed **technically** once this acceptance PR's exact final head is green and merged.
+
+This does not convert bounded visual/device statements into physical evidence. Real SG motif quality, physical browser/device performance, complete 90-second hardening and Instagram remain explicitly Phase 6 / final acceptance. The graphics generator stays default and `?reel=true` stays mandatory.
