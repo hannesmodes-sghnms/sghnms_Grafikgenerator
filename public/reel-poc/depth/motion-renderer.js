@@ -77,7 +77,7 @@ export function createMotionRenderer(canvas,photo,depth,{releaseContext=false}={
       // Application only: base focus within conservative available crop travel;
       // reserve headroom for differential shift to avoid invented edge pixels.
       const clamp=v=>Math.max(0,Math.min(1,v));
-      const center=focus?cover.map((v,i)=>{const s=clamp(strength/100),half=v/(2*1.10),margin=Math.min(.5,half+.04*s);return margin+(1-2*margin)*clamp(i===0?focus.focusX:1-focus.focusY);}):[.5,.5];
+      const center=focus?cover.map((v,i)=>{const s=clamp(Math.max(strength,depthEnabled?depthStrength:0)/100),half=v/(2*1.10),margin=Math.min(.5,half+.04*s);return margin+(1-2*margin)*clamp(i===0?focus.focusX:1-focus.focusY);}):[.5,.5];
       gl.uniform2fv(uniforms.center,center);
       gl.uniform2f(uniforms.shift,m.x,m.y);gl.uniform2f(uniforms.differential,m.dx,m.dy);
       gl.uniform1f(uniforms.dolly,m.dolly);gl.uniform1f(uniforms.zoom,m.zoom);
