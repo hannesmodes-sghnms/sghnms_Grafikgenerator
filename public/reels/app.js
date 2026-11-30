@@ -10,7 +10,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  const $=id=>root.getElementById(id);
  let current=null,busy=false,controller=null,downloadUrl=null,drafts=[],draftRevision=null,sceneId=null,dragged=null,draftDepth=new Map();
  const status=s=>$("status").textContent=s;
- const error=e=>e?.name==="QuotaExceededError"?"Nicht genug lokaler Speicher. Projekt unverändert.":e?.name==="InvalidStateError"?"Projekt wurde in einem anderen Tab geändert. Bitte neu öffnen.":String(e?.message||e).slice(0,300);
+ const error=e=>e?.name==="QuotaExceededError"?"Nicht genug lokaler Speicher. Projekt unverändert.":e?.name==="InvalidStateError"?"Projekt wurde in einem anderen Tab geändert. Bitte neu öffnen.":(e instanceof DOMException?e.name+": ":"")+String(e?.message||e).slice(0,300);
  function controls(){for(const e of $("workspace").querySelectorAll("button,input,select"))e.disabled=busy;const ready=!!current&&compileTimeline(current.project).totalFrames>0;for(const id of ["preview-frame","preview-show","preview-play","cover-frame","export-cover","export-hevc","export-avc"])$(id).disabled=busy||!ready;$("render-cancel").disabled=!controller;
   $("draft-generate").disabled=busy||!current?.project.media.length||!!current?.project.scenes.length;
   const d=selectedDraft();$("draft-select").disabled=busy||!drafts.length;$("draft-show").disabled=$("draft-play").disabled=busy||!d;$("draft-apply").disabled=busy||!d;$("draft-cancel").disabled=!controller;
@@ -206,7 +206,7 @@ export async function start({root=document,packVersion=document.querySelector('m
    try{const {meta,blob}=await inspectMedia(files[i],project.projectId);metas.push(meta);blobs.set(meta.id,blob);}
    catch(e){const li=document.createElement("li");li.textContent="Datei "+(i+1)+": "+error(e);$("import-errors").append(li);}
   }
-  if(metas.length)await save({...project,media:[...project.media,...metas]},blobs);
+  if(metas.length){status("Speichere "+metas.length+" Originalmedien lokal …");try{await save({...project,media:[...project.media,...metas]},blobs);}catch(e){if(["QuotaExceededError","InvalidStateError"].includes(e.name))throw e;throw Error("Lokale Speicherung fehlgeschlagen: "+e.name+": "+e.message,{cause:e});}}
   status(metas.length+" von "+files.length+" Dateien lokal importiert.");
  });}
  // Precompute all selected 3D scenes before wall-clock playback; never infer during playback.

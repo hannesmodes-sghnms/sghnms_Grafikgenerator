@@ -16,7 +16,7 @@ async function main(){
   for(const f of files)console.log("MVP_AUDIO_SOURCE",JSON.stringify(JSON.parse(run(ffprobe,["-v","error","-show_streams","-of","json",f])).streams.map(s=>({codec:s.codec_name,rate:s.sample_rate,channels:s.channels,start:s.start_time,duration:s.duration,profile:s.profile}))));
   p.on("console",m=>{if(m.type()==="error"||m.type()==="warning")console.log("MVP_AUDIO_BROWSER",m.type(),m.text());});
   await p.locator("#files").setInputFiles(inputs);
-  try{await p.waitForFunction(()=>/\d+ von 3 Dateien lokal importiert\./.test(document.getElementById("status").textContent)&&!document.getElementById("files").disabled,{},{timeout:90000});}
+  try{await p.waitForFunction(()=>(/\d+ von 3 Dateien lokal importiert\./.test(document.getElementById("status").textContent)||document.getElementById("status").textContent.startsWith("Lokale Speicherung fehlgeschlagen:"))&&!document.getElementById("files").disabled,{},{timeout:90000});}
   catch(e){console.error("MVP_AUDIO_IMPORT_TIMEOUT",JSON.stringify(await p.evaluate(()=>({status:document.getElementById("status").textContent,errors:document.getElementById("import-errors").textContent,media:document.getElementById("media").textContent}))));throw e;}
   const imported=await p.evaluate(()=>({status:document.getElementById("status").textContent,errors:document.getElementById("import-errors").textContent,media:document.getElementById("media").textContent}));console.log("MVP_AUDIO_IMPORT_RESULT",JSON.stringify(imported));assert.equal(imported.status,"3 von 3 Dateien lokal importiert.",imported.errors);assert.equal(await p.locator("#media li").count(),3);
   for(const [i,n] of [0,1,0,2].map((v,i)=>[v,i+1])){await p.locator("#media li").nth(i).getByRole("button",{name:"Szene hinzufügen"}).click();await p.waitForFunction(n=>document.querySelectorAll("#scenes li").length===n&&!document.getElementById("files").disabled,n);}
@@ -31,6 +31,7 @@ async function main(){
    await p.locator("#scene-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Szeneneinstellungen gespeichert."&&!document.getElementById("scene-save").disabled);
   }
   for(let i=0;i<4;i++)await settings(i);
+  const binaryRows=await p.evaluate(async()=>{const api=await import("/reels/storage/projects.js");return new Promise((resolve,reject)=>{const r=indexedDB.open(api.DB_NAME);r.onerror=()=>reject(r.error);r.onsuccess=()=>{const db=r.result,tx=db.transaction("media"),q=tx.objectStore("media").getAll();q.onsuccess=()=>resolve(q.result.map(x=>({kind:x.blob instanceof Blob?"blob":x.bytes instanceof ArrayBuffer?"bytes":"invalid",size:x.blob?.size??x.bytes?.byteLength})));q.onerror=()=>reject(q.error);tx.oncomplete=()=>db.close();};});});assert.equal(binaryRows.length,3);assert.ok(binaryRows.every(x=>x.kind!=="invalid"&&x.size>0));console.log("MVP_AUDIO_BINARY_STORAGE",JSON.stringify(binaryRows));
   const muted=await read();assert.equal(muted.project.scenes.reduce((n,s)=>n+s.durationFrames,0),180);assert.ok(muted.project.scenes.every(s=>!s.originalAudioEnabled));
   async function exportFile(kind,name){
    await p.locator("#export-"+kind).click();await p.waitForFunction(()=>!document.getElementById("export-avc").disabled,{},{timeout:240000});
