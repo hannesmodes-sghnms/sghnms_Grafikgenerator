@@ -1,10 +1,11 @@
 import {normalizeProject,mediaStorageKey} from "../engine/project.js";
-export const DB_NAME="sghnms-reels-projects-v1",DB_VERSION=1;
+import {validateDepth} from "../engine/depth-artifact.js";
+export const DB_NAME="sghnms-reels-projects-v1",DB_VERSION=2;
 function conflict(){return new DOMException("Projekt wurde in einem anderen Vorgang geändert.","InvalidStateError");}
 function open(){
  return new Promise((resolve,reject)=>{
   const r=indexedDB.open(DB_NAME,DB_VERSION);let blocked=false;
-  r.onupgradeneeded=()=>{const db=r.result;db.createObjectStore("projects",{keyPath:"projectId"});db.createObjectStore("media",{keyPath:"storageKey"}).createIndex("projectId","projectId",{unique:false});};
+  r.onupgradeneeded=()=>{const db=r.result;if(!db.objectStoreNames.contains("projects"))db.createObjectStore("projects",{keyPath:"projectId"});if(!db.objectStoreNames.contains("media"))db.createObjectStore("media",{keyPath:"storageKey"}).createIndex("projectId","projectId",{unique:false});if(!db.objectStoreNames.contains("depth"))db.createObjectStore("depth",{keyPath:"storageKey"}).createIndex("projectId","projectId",{unique:false});};
   r.onblocked=()=>{blocked=true;reject(new Error("Lokale Reel-Datenbank blockiert."));};
   r.onerror=()=>reject(r.error);
   r.onsuccess=()=>{const db=r.result;db.onversionchange=()=>db.close();if(blocked)db.close();else resolve(db);};
@@ -33,15 +34,17 @@ function blobMatches(blob,meta){
  if(!(blob instanceof Blob)||blob.size!==meta.bytes||blob.type!==meta.mime)throw Error("Originalmedium stimmt nicht mit Medienmetadaten überein.");
 }
 function validateId(projectId){mediaStorageKey(projectId,"validation");return projectId;}
-export async function saveProject(raw,{expectedRevision=null,newMedia=new Map()}={}){
+export async function saveProject(raw,{expectedRevision=null,newMedia=new Map(),newDepth=new Map()}={}){
  const project=normalizeProject(raw),projectId=project.projectId;
  if(expectedRevision!==null&&(typeof expectedRevision!=="string"||!expectedRevision))throw Error("Ungültige Projektrevision.");
  if(!(newMedia instanceof Map))throw Error("Neue Medien müssen als Map vorliegen.");
  const incoming=new Map(newMedia),byId=new Map(project.media.map(m=>[m.id,m]));
  for(const [id,blob] of incoming){const m=byId.get(id);if(!m)throw Error("Medium fehlt in Projekt.");blobMatches(blob,m);}
+ if(!(newDepth instanceof Map))throw Error("Tiefenkarten müssen als Map vorliegen.");
+ const artifacts=new Map();for(const [id,d] of newDepth){const m=byId.get(id);if(!m)throw Error("Tiefenmedium fehlt im Projekt.");artifacts.set(id,await validateDepth(d,m));}
  const revision=crypto.randomUUID();
- return transaction(["projects","media"],"readwrite",({store,request,finish})=>{
-  const projects=store("projects"),media=store("media");
+ return transaction(["projects","media","depth"],"readwrite",({store,request,finish})=>{
+  const projects=store("projects"),media=store("media"),depth=store("depth");
   request(projects.get(projectId),row=>{
    const old=envelope(row);if((old?.revision??null)!==expectedRevision)throw conflict();
    const prior=new Map((old?.project.media||[]).map(m=>[m.id,m]));
@@ -54,7 +57,8 @@ export async function saveProject(raw,{expectedRevision=null,newMedia=new Map()}
      request(media.add({storageKey:m.storageKey,projectId,mediaId:m.id,blob:incoming.get(m.id)}));
     }
    }
-   for(const m of prior.values())if(!byId.has(m.id))request(media.delete(m.storageKey));
+   for(const m of prior.values())if(!byId.has(m.id)){request(media.delete(m.storageKey));request(depth.delete(m.storageKey));}
+   for(const [id,d] of artifacts){const m=byId.get(id);request(depth.get(m.storageKey),old=>{if(old){if(old.sha256!==d.sha256||old.model!==d.model)throw Error("Tiefenkarte wurde bereits anders berechnet. Projekt bitte neu öffnen.");}else request(depth.add({...d,storageKey:m.storageKey,projectId,mediaId:id}));});}
    const now=Date.now(),next={projectId,project,revision,createdAt:old?.createdAt??now,updatedAt:now};
    request(projects.put(next));finish(envelope(next));
   });
@@ -82,13 +86,43 @@ export async function getOriginal(projectId,mediaId,expectedRevision){
   });
  });
 }
+export async function getDepth(projectId,mediaId,expectedRevision){
+ const key=mediaStorageKey(projectId,mediaId);
+ const r=await transaction(["projects","depth"],"readonly",({store,request,finish})=>{
+  request(store("projects").get(projectId),row=>{
+   const e=envelope(row);if(!e||e.revision!==expectedRevision)throw conflict();
+   const m=e.project.media.find(m=>m.id===mediaId);if(!m||m.kind!=="image")throw Error("Tiefenmedium nicht im Projekt.");
+   request(store("depth").get(key),d=>{
+    if(d&&(d.storageKey!==key||d.projectId!==projectId||d.mediaId!==mediaId))throw Error("Ungültige lokale Tiefenkarte.");
+    finish({media:m,artifact:d??null});
+   });
+  });
+ });
+ return r.artifact?validateDepth(r.artifact,r.media):null;
+}
+export async function storeDepth(projectId,mediaId,expectedRevision,artifact){
+ // Validate outside the IndexedDB transaction. Recheck revision and immutable media inside.
+ const e=await getProject(projectId);if(!e||e.revision!==expectedRevision)throw conflict();
+ const m=e.project.media.find(m=>m.id===mediaId);if(!m)throw Error("Tiefenmedium nicht im Projekt.");
+ const d=await validateDepth(artifact,m),key=m.storageKey;
+ const stored=await transaction(["projects","depth"],"readwrite",({store,request,finish})=>{
+  request(store("projects").get(projectId),row=>{
+   if(envelope(row)?.revision!==expectedRevision)throw conflict();
+   const depth=store("depth");request(depth.get(key),old=>{
+    if(old){if(old.projectId!==projectId||old.mediaId!==mediaId||old.storageKey!==key)throw Error("Ungültige lokale Tiefenkarte.");finish(old);}
+    else{request(depth.add({...d,storageKey:key,projectId,mediaId}));finish(d);}
+   });
+  });
+ });
+ return validateDepth(stored,m);
+}
 export async function deleteProject(projectId,expectedRevision){
  validateId(projectId);
- return transaction(["projects","media"],"readwrite",({store,request,finish})=>{
-  const projects=store("projects"),media=store("media");
+ return transaction(["projects","media","depth"],"readwrite",({store,request,finish})=>{
+  const projects=store("projects"),media=store("media"),depth=store("depth");
   request(projects.get(projectId),row=>{
    const e=envelope(row);if(!e||e.revision!==expectedRevision)throw conflict();
-   request(media.index("projectId").getAllKeys(IDBKeyRange.only(projectId)),keys=>{for(const key of keys)request(media.delete(key));request(projects.delete(projectId));finish(true);});
+   request(media.index("projectId").getAllKeys(IDBKeyRange.only(projectId)),keys=>{for(const key of keys)request(media.delete(key));request(depth.index("projectId").getAllKeys(IDBKeyRange.only(projectId)),depthKeys=>{for(const key of depthKeys)request(depth.delete(key));request(projects.delete(projectId));finish(true);});});
   });
  });
 }
