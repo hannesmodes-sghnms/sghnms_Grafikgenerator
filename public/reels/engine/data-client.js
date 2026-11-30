@@ -1,7 +1,7 @@
 import {DATA_FILES,adaptCatalog,normalizeCatalog} from "./data-catalog.js";
 import {adaptQualityCatalog,normalizeQualityCatalog} from "./data-quality.js";
-import {adaptUpcoming,normalizeUpcoming} from "./upcoming.js";
-const FILES=Object.freeze({...DATA_FILES,coverage:"coverage.json",quality:"quality.json",upcoming:"upcoming-matches.json"});
+import {adaptUpcoming,normalizeUpcoming,UPCOMING_SOURCE} from "./upcoming.js";
+const FILES=Object.freeze({...DATA_FILES,coverage:"coverage.json",quality:"quality.json",upcoming:UPCOMING_SOURCE});
 const diagnosticKind=kind=>kind==="coverage"||kind==="quality";
 const KEY="sghnms-reel-catalog-v1:",ROOT="/sghnms_analytics/data/";
 const MAX_RESPONSE=8*1024*1024,MAX_CACHE=3*1024*1024;
@@ -10,6 +10,8 @@ export function loadDataCatalog(kind,storage=localStorage){
 }
 // A same-timestamp upgrade may add only previously absent opponent IDs.
 function identityUpgrade(previous,next){
+ if(previous.kind==="upcoming"&&next.kind==="upcoming"&&!previous.source&&next.source===UPCOMING_SOURCE){const {source,...rest}=next;return JSON.stringify(previous)===JSON.stringify(rest);}
+
  if(previous.kind!=="results"||next.kind!=="results"||previous.rows.length!==next.rows.length)return false;
  return previous.rows.every((r,i)=>{
   const {opponentId:old,...before}=r,{opponentId:fresh,...after}=next.rows[i];
@@ -26,7 +28,7 @@ export async function refreshDataCatalog(kind,{previous=null,storage=localStorag
   const response=await fetcher(ROOT+FILES[kind],{cache:"no-store",credentials:"omit",redirect:"error",signal:AbortSignal.timeout(15000)});
   if(!response.ok)throw Error("HTTP "+response.status);
   const text=await response.text();if(text.length>MAX_RESPONSE)throw Error("Export zu groß");
-  const next=(kind==="upcoming"?adaptUpcoming:diagnosticKind(kind)?adaptQualityCatalog:adaptCatalog)(kind,JSON.parse(text)),newest=loadDataCatalog(kind,storage);
+  const payload=JSON.parse(text),next=kind==="upcoming"?adaptUpcoming(kind,payload,UPCOMING_SOURCE):(diagnosticKind(kind)?adaptQualityCatalog:adaptCatalog)(kind,payload),newest=loadDataCatalog(kind,storage);
   const baseline=[latest,newest].filter(Boolean).sort((a,b)=>Date.parse(b.generatedAt)-Date.parse(a.generatedAt))[0]??null;
   if(baseline&&(Date.parse(next.generatedAt)<Date.parse(baseline.generatedAt)||Date.parse(next.generatedAt)===Date.parse(baseline.generatedAt)&&JSON.stringify(next)!==JSON.stringify(baseline)&&!identityUpgrade(baseline,next)))return {catalog:baseline,state:"cached",reason:"Älterer oder widersprüchlicher gleicher Datenstand"};
   try{const serialized=JSON.stringify(next);if(serialized.length>MAX_CACHE)throw Error("Katalog zu groß");storage.setItem(KEY+kind,serialized);}catch{return {catalog:next,state:"volatile",reason:"Lokales Speichern nicht möglich"};}
