@@ -4,20 +4,30 @@ import {resultTotals} from "./data-catalog.js";
 import {flowAt,flowFacts} from "./match-flow.js";
 
 export const DATA_VIEWS=Object.freeze({
- "count-up":"Tore · Count-up","tiles":"Bilanz · Statistik-Kacheln","bars":"Tore · Mannschaftsvergleich","race":"Tor-Rangliste im Zeitverlauf","ring":"Sieg / Remis / Niederlage","form":"Tordifferenz · letzte Spiele","result":"Einzelergebnis","match-flow":"Verifizierter Torverlauf","standings-line":"Tabellenentwicklung","standings-table":"Tabellenhistorie"
+ "count-up":"Tore · Count-up","tiles":"Bilanz · Statistik-Kacheln","bars":"Tore · Mannschaftsvergleich","race":"Tor-Rangliste im Zeitverlauf","ring":"Sieg / Remis / Niederlage","form":"Tordifferenz · letzte Spiele","result":"Einzelergebnis","match-flow":"Verifizierter Torverlauf","opponent-check":"Direkte Gegnerbilanz","standings-line":"Tabellenentwicklung","standings-table":"Tabellenhistorie"
 });
 const resultTypes=["count-up","tiles","bars","race","ring","form","result"],standingTypes=["standings-line","standings-table"];
-export function dataViewOptions(snapshot){return snapshot?(snapshot.kind==="results"?[...resultTypes,...(snapshot.flow?["match-flow"]:[])]:snapshot.rows.some(r=>r.dateHistory?.length)?standingTypes:[]).map(type=>({type,label:DATA_VIEWS[type]})):[];}
+function opponentPairs(rows){
+ const pairs=new Map();
+ for(const r of [...rows].sort((a,b)=>a.date.localeCompare(b.date)||a.id.length-b.id.length||a.id.localeCompare(b.id))){
+  if(!r.opponentId)continue;
+  const key=r.teamId+":"+r.opponentId,p=pairs.get(key)??{key,team:r.team,opponent:r.opponent,rows:[]};
+  p.team=r.team;p.opponent=r.opponent;p.rows.push(r);pairs.set(key,p);
+ }
+ return [...pairs.values()].sort((a,b)=>(a.team+" – "+a.opponent).localeCompare(b.team+" – "+b.opponent,"de")||a.key.localeCompare(b.key));
+}
+export function dataViewOptions(snapshot){return snapshot?(snapshot.kind==="results"?[...resultTypes,...(snapshot.flow?["match-flow"]:[]),...(opponentPairs(snapshot.rows).length?["opponent-check"]:[])]:snapshot.rows.some(r=>r.dateHistory?.length)?standingTypes:[]).map(type=>({type,label:DATA_VIEWS[type]})):[];}
 export function dataViewKeys(snapshot,type){
  if(!snapshot)return [];
  if(type==="match-flow")return snapshot.flow?snapshot.rows.filter(r=>r.id===snapshot.flow.matchId).map(r=>({key:r.id,label:r.team+" – "+r.opponent+" · "+r.date})):[];
+ if(type==="opponent-check")return opponentPairs(snapshot.rows).map(p=>({key:p.key,label:p.team+" – "+p.opponent+" · "+p.rows.length+" Spiele"}));
  if(type==="result")return snapshot.rows.map(r=>({key:r.id,label:r.date+" · "+r.team+" – "+r.opponent+" ("+r.own+":"+r.other+")"}));
  if(standingTypes.includes(type))return snapshot.rows.filter(r=>r.dateHistory?.length).map(r=>({key:r.key,label:r.team+" · "+r.phaseName}));
  return [{key:"",label:"Gesamter eingefrorener Filter"}];
 }
 export function normalizeDataView(raw,snapshot){
  if(!snapshot||!raw||Object.getPrototypeOf(raw)!==Object.prototype||Object.keys(raw).some(k=>!["type","key","headline"].includes(k))||!dataViewOptions(snapshot).some(o=>o.type===raw.type)||typeof raw.key!=="string")throw Error("Ungültige Datenszene oder fehlender Projekt-Datenstand.");
- if(raw.type==="match-flow"?snapshot.flow?.matchId!==raw.key:raw.type==="result"?!snapshot.rows.some(r=>r.id===raw.key):standingTypes.includes(raw.type)?!snapshot.rows.some(r=>r.key===raw.key&&r.dateHistory?.length):raw.key!=="")throw Error("Datenszene verweist nicht auf eingefrorene Daten.");
+ if(raw.type==="opponent-check"?!opponentPairs(snapshot.rows).some(p=>p.key===raw.key):raw.type==="match-flow"?snapshot.flow?.matchId!==raw.key:raw.type==="result"?!snapshot.rows.some(r=>r.id===raw.key):standingTypes.includes(raw.type)?!snapshot.rows.some(r=>r.key===raw.key&&r.dateHistory?.length):raw.key!=="")throw Error("Datenszene verweist nicht auf eingefrorene Daten.");
  if(raw.headline!==undefined&&(typeof raw.headline!=="string"||raw.headline.length>100||!raw.headline.trim()))throw Error("Ungültige Themenüberschrift.");
  return {type:raw.type,key:raw.key,...(raw.headline?{headline:raw.headline.trim()}:{})};
 }
@@ -32,6 +42,10 @@ const rank=map=>[...map.values()].sort((a,b)=>b.value-a.value||a.label.localeCom
 export function prepareDataView(snapshot,raw){
  const view=normalizeDataView(raw,snapshot),rows=snapshot.rows,base={view,title:view.headline??DATA_VIEWS[view.type],scope:snapshot.filter.scope,source:snapshot.source,generatedAt:snapshot.generatedAt,filter:snapshot.filter};
  if(snapshot.kind==="standings"){const standing=rows.find(r=>r.key===view.key),points=standing.dateHistory.map(p=>({...p,day:calendarDay(p.date)}));return {...base,standing:{...standing,points,firstDay:points[0].day,lastDay:points.at(-1).day,teamCount:Math.max(...points.map(p=>p.teamCount))}};}
+ if(view.type==="opponent-check"){
+  const pair=opponentPairs(rows).find(p=>p.key===view.key);
+  return {...base,pair,totals:resultTotals(pair.rows),bars:[]};
+ }
  const totals=resultTotals(rows),chronological=[...rows].sort(order),groups=new Map();
  for(const r of chronological){let g=groups.get(r.teamId);if(!g){g={id:r.teamId,label:r.team,value:0};groups.set(r.teamId,g);}g.value+=r.own;}
  const bars=rank(groups);

@@ -36,7 +36,13 @@ function checkRows(kind,generatedAt,rows){
  if(kind==="results"){
   const restored=restoreCatalog({schema:1,generatedAt,matches:rows});
   if(restored.matches.some(m=>!id(m.teamId)||!date(m.date)))fail("Ungültige Ergebnis-Metadaten.");
-  return cacheCatalog(restored).matches;
+  const byId=new Map(rows.map(r=>[r.id,r]));
+  return cacheCatalog(restored).matches.map(r=>{
+   const opponentId=byId.get(r.id).opponentId;
+   if(opponentId===undefined)return r; // legacy projects have no verified identity
+   if(!id(opponentId)||opponentId===r.teamId)fail("Ungültige Gegner-ID.");
+   return {...r,opponentId};
+  });
  }
  if(rows.length>500)fail("Zu viele Ligaphasen.");
  // Revalidate the cached projection through the existing contract. No raw
@@ -59,7 +65,9 @@ export function adaptCatalog(kind,payload){
   const c=resultCatalog(payload);
   // A malformed completed result or duplicate ID must not silently reduce a total.
   if(c.matches.length!==eligible.length)fail("Unvollständige oder widersprüchliche Ergebnisse.");
-  return normalizeCatalog({schema:DATA_VERSION,kind,generatedAt:c.generatedAt,rows:cacheCatalog(c).matches});
+  const identities=new Map(eligible.map(m=>[String(m.id),String(String(m.home?.id)===String(m.ownTeamId)?m.away?.id:m.home?.id)]));
+  const rows=cacheCatalog(c).matches.map(r=>{const opponentId=identities.get(r.id);return id(opponentId)&&opponentId!==r.teamId?{...r,opponentId}:r;});
+  return normalizeCatalog({schema:DATA_VERSION,kind,generatedAt:c.generatedAt,rows});
  }
  const c=readStandings(payload);
  if(c.rejected)fail("Widersprüchliche Ligaphasen.");

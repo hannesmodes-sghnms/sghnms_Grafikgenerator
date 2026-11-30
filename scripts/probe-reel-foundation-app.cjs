@@ -463,7 +463,7 @@ async function main(){
   await p.locator("#history-redo").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Änderung wiederhergestellt."&&!document.getElementById("history-undo").disabled);assert.deepEqual((await readData()).project,frozen.project);
   assert.ok(requests.filter(u=>u.includes("/sghnms_analytics/data/")).every(u=>/\/(matches|standings)\.json$/.test(u)));
   console.log("DATA_FOUNDATION_RESULT",JSON.stringify({autoRefresh:true,scope:true,period:true,standings:true,frozen:true,refreshIsolation:true,invalidRetained:true,reopen:true,undo:true,redo:true,teamOnly:true}));
-  // All nine chart variants are actually rasterized by the shared renderer.
+  // All ten aggregate chart variants are actually rasterized by the shared renderer.
   // Two independent fixture snapshots; no extra backend calls or media.
   const charts=await p.evaluate(async ({testResults,testStandings})=>{
    const {adaptCatalog,freezeData}=await import("/reels/engine/data-catalog.js"),{dataViewOptions,dataViewKeys}=await import("/reels/engine/data-motion.js"),{createProject,createDataScene,normalizeProject}=await import("/reels/engine/project.js"),{createRenderer}=await import("/reels/engine/render.js");
@@ -480,7 +480,7 @@ async function main(){
     }
    }return output;
   },{testResults,testStandings});
-  assert.equal(charts.length,9);for(const row of charts){assert.deepEqual(row.last.stripe,[207,61,72,255],row.type);assert.ok(row.first.opaque&&row.last.opaque&&row.last.nonBackground>1000,row.type);assert.notEqual(row.first.hash,row.last.hash,row.type);}
+  assert.equal(charts.length,10);for(const row of charts){assert.deepEqual(row.last.stripe,[207,61,72,255],row.type);assert.ok(row.first.opaque&&row.last.opaque&&row.last.nonBackground>1000,row.type);assert.notEqual(row.first.hash,row.last.hash,row.type);}
   // Data-only project generated as a normal draft, adopted, edited and exported.
   await p.locator("#draft-template").selectOption("data-motion");await p.locator("#draft-template-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Template für neue Entwürfe gespeichert."&&!document.getElementById("draft-generate").disabled);
   await p.locator("#draft-seconds").fill("1");await p.locator("#draft-generate").click();await p.waitForFunction(()=>!document.getElementById("draft-apply").disabled);assert.equal(await p.locator("#draft-select option").count(),3);

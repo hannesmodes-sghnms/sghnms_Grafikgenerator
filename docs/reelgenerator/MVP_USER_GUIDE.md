@@ -48,3 +48,7 @@ Mannschaftsgruppe, Mannschaft und Wettbewerb wählen; Kalenderzeitraum per Bezug
 
 ### Verifizierte Torverläufe (Kandidat)
 Seniorenspiel im aktuellen Ergebnisfilter auswählen und ausdrücklich prüfen/übernehmen. Nur bei freigegebenen, übereinstimmenden Ereignissen und Spieluhr wird eine animierte Torfolge erzeugt. Andernfalls bleibt das offizielle Ergebnis unabhängig verfügbar. Ein geprüfter Torverlauf wird mit Quelle, Zeitstempel und Qualitätsstatus im Projekt gespeichert und kann offline erneut gerendert werden. Neue Prüfungen benötigen Internet. Keine Spieler- oder Aufstellungsdaten gespeichert; keine Jugend-Detailabfragen. Ein optionaler Aufholjagd-Titel bezieht sich ausschließlich auf tatsächlich belegte Ereignisse.
+
+
+### Direkte Gegnerbilanz (Kandidat)
+Offizielle Ergebnisse filtern und Datenstand einfrieren. Bei einer Datenszene „Direkte Gegnerbilanz“ und das konkrete Mannschaftspaar auswählen. Die Statistik enthält ausschließlich belegte Begegnungen innerhalb des eingefrorenen Filters mit eindeutiger Gegner-Mannschafts-ID. Gleichnamige Mannschaften werden nicht zusammengefasst. Ältere Projekte ohne IDs bleiben nutzbar; für die neue Ansicht bei Bedarf einen neuen Datenstand bewusst einfrieren. Keine automatische Aktualisierung oder Behauptung vollständiger historischer Daten.
