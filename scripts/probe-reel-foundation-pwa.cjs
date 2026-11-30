@@ -95,6 +95,13 @@ async function main(){
   const dq=integrated.waitForEvent("download");await host.locator("#export-download").click();const draftMp4=path.join(tmp,"offline-draft.mp4");await(await dq).saveAs(draftMp4);
   const ds=JSON.parse(execFileSync("ffprobe",["-v","error","-count_frames","-show_streams","-of","json",draftMp4],{encoding:"utf8"})).streams[0];assert.equal(ds.nb_read_frames,"90");assert.equal(ds.width,1080);assert.equal(ds.height,1920);execFileSync("ffmpeg",["-v","error","-xerror","-i",draftMp4,"-map","0:v:0","-f","null","-"],{timeout:120000});
   console.log("MVP_DRAFT_OFFLINE_RESULT",JSON.stringify({drafts:3,collage:true,adopted:true,frames:90,fullDecode:true}));
+  // Fixed timing and motion regeneration must also work in the offline root workspace.
+  await host.locator("#timing-mode").selectOption("fixed");await host.locator("#timing-frames").fill("100");await host.locator("#timing-save").click();
+  await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("status")?.textContent==="Feste Gesamtlänge gespeichert."&&!s.getElementById("timing-save").disabled;});
+  await host.locator("#motion-regenerate").click();await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("status")?.textContent==="1 Szenenbewegungen neu erzeugt."&&!s.getElementById("motion-regenerate").disabled;});
+  const fixed=await integrated.evaluate(async base=>{const api=await import(base+"/reels/storage/projects.js"),row=(await api.listProjects()).find(x=>x.title==="Offline Entwürfe");return (await api.getProject(row.projectId)).project;},prefix);
+  assert.equal(fixed.fixedFrames,100);assert.equal(fixed.scenes[0].durationFrames,100);assert.equal(fixed.scenes[0].mediaRefs.length,2);
+  console.log("MVP_SCENE_CONTROL_OFFLINE_RESULT",JSON.stringify({fixedFrames:100,regenerated:true,mediaPreserved:true}));
   assert.equal(hits.length,before);assert.deepEqual(external,[]);assert.deepEqual(nonRead,[]);assert.deepEqual(errors,[]);
   console.log("FOUNDATION_PWA_RESULT",JSON.stringify({browser:b.version(),assets:v2.assets.length,bytes:pack1.bytes,oldVersion:v1.version,newVersion:v2.version,corruptRejected:true,waitingWhileExport:true,singleSharedWorker:true,lazyGraphics:true,graphicsDataAndPocCachesPreserved:true,repair:true,offlineReopen:true,originalHashesMatch:true,offlineEdit:true,fontsLoaded:true,offlineFrames:150,fullDecode:true,offlineOriginHits:0,externalRequests:0,nonReadRequests:0,pageErrors:0}));
  }finally{await b.close();if(server.listening){server.close();server.closeAllConnections();}fs.rmSync(tmp,{recursive:true,force:true});}}
