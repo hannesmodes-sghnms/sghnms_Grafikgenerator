@@ -325,6 +325,33 @@ async function main(){
  console.log("ADVANCED_EDITOR_RESULT",JSON.stringify({batchAtomic:true,undo:true,redoAfterReload:true,jump:true,textPlacement:[overlay.x,overlay.y,overlay.size],originalMetadataPreserved:true}));
  console.log("MVP_MEDIA_WORKFLOW_RESULT",JSON.stringify({mediaFirst:true,reordered:true,templateSwitch:true,protectedAfterAdoption:true,sceneLastFrame:59,scrubPixels:[firstPixel,lastPixel],projectUnchanged:true}));
  }
+
+ {
+ // Exercise both new profiles through actual draft generation and renderer,
+ // then export a short 60-frame Product Showcase with optional title cards.
+ const red=Buffer.from(motionPhotos[0],"base64"),blue=Buffer.from(motionPhotos[1],"base64");
+ const waitReady=()=>p.waitForFunction(()=>!document.getElementById("files").disabled);
+ for(const id of ["editorial","product-showcase"]){
+  await p.locator("#new-title").fill("Creative "+id);await p.locator("#template").selectOption(id);await p.locator("#create-project").click();await p.waitForFunction(name=>document.getElementById("project-title").textContent===name&&!document.getElementById("files").disabled,"Creative "+id);
+  await p.locator("#files").setInputFiles([{name:"red.png",mimeType:"image/png",buffer:red},{name:"blue.png",mimeType:"image/png",buffer:blue}]);await p.waitForFunction(()=>document.querySelectorAll("#media li").length===2&&!document.getElementById("files").disabled);
+  await p.locator("#draft-seconds").fill("2");await p.locator("#draft-generate").click();await p.waitForFunction(()=>!document.getElementById("draft-apply").disabled);await p.locator("#draft-show").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Entwurf: erstes Bild angezeigt."&&!document.getElementById("draft-apply").disabled);
+  await p.locator("#draft-apply").click();await p.waitForFunction(()=>document.querySelectorAll("#scenes li").length===2&&!document.getElementById("files").disabled);
+  const initial=await read();assert.equal(initial.project.scenes[0].layout.composition,id==="editorial"?"editorial":"product");
+  const sample=async frame=>{await p.locator("#preview-frame").fill(String(frame));await p.locator("#preview-show").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Vorschau bereit."&&!document.getElementById("preview-show").disabled);return p.locator("#preview").evaluate(c=>{const x=c.getContext("2d");return [[20,20],[540,960],[120,400],[540,1500]].map(([a,b])=>Array.from(x.getImageData(a,b,1,1).data));});};
+  const first=await sample(0),later=await sample(15);assert.deepEqual(first[0],id==="editorial"?[241,238,232,255]:[237,241,245,255]);assert.ok(later[1][0]>170&&later[1][1]<60,JSON.stringify(later));if(id==="editorial")assert.notDeepEqual(first[1],later[1]);
+  await p.locator("#scenes li").first().getByRole("button",{name:"Bearbeiten"}).click();await p.locator("#scene-mask").selectOption("ellipse");await p.locator("#scene-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Szeneneinstellungen gespeichert."&&!document.getElementById("files").disabled);assert.equal((await read()).project.scenes[0].layout.mask,"ellipse");
+  const masked=await sample(15);assert.notDeepEqual(masked[2],later[1]);assert.ok(masked[1][0]>170&&masked[1][1]<60);
+  if(id==="product-showcase"){
+   await p.locator("#intro-enabled").check();await p.locator("#intro-text").fill("SG HANDBALL");await p.locator("#intro-frames").fill("8");await p.locator("#outro-enabled").check();await p.locator("#outro-text").fill("DANKE");await p.locator("#outro-frames").fill("8");await p.locator("#bookends-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Intro und Outro gespeichert."&&!document.getElementById("files").disabled);
+   const intro=await sample(0),end=await sample(59),middle=await sample(15);assert.deepEqual(intro[0],[32,56,91,255]);assert.deepEqual(end[0],[32,56,91,255]);assert.deepEqual(middle[0],[237,241,245,255]);
+   const saved=await read();assert.equal(saved.project.scenes.reduce((n,s)=>n+s.durationFrames,0),60);assert.equal(saved.project.scenes[0].transitionOut.type,"motion-blur");assert.deepEqual(saved.project.media,initial.project.media);
+   await p.locator("#export-avc").click();await p.waitForFunction(()=>!document.getElementById("export-avc").disabled,{},{timeout:180000});const run=JSON.parse(await p.locator("#export-report").textContent());assert.equal(run.status,"deterministic-output",run.error);assert.equal(run.track.packetCount,60);assert.ok(run.transitionFrames>0);
+   const dl=p.waitForEvent("download");await p.locator("#export-download").click();const f=path.join(tmp,"creative.mp4");await(await dl).saveAs(f);execFileSync("ffmpeg",["-v","error","-i",f,"-f","null","-"]);
+   await p.reload();await p.locator("#projects li").filter({hasText:"Creative product-showcase"}).getByRole("button",{name:"Öffnen"}).click();await p.waitForFunction(()=>document.getElementById("project-title").textContent==="Creative product-showcase"&&!document.getElementById("files").disabled);assert.deepEqual(await read(),saved);
+   console.log("CREATIVE_REEL_RESULT",JSON.stringify({templates:2,mask:true,animatedReveal:true,bookends:true,motionBlurTransitionFrames:run.transitionFrames,frames:60,fullDecode:true,reopen:true}));
+  }
+ }
+ }
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.deepEqual(nonRead,[]);
  console.log("FOUNDATION_APP_RESULT",JSON.stringify({browser:b.version(),flagIsolation:true,validImports:2,invalidRejected:1,originalHashesMatch:true,source25fpsSampledAt30:true,sceneFrames:[90,60],reopen:true,rename:true,scopedDelete:true,mobileWidth:390,externalRequests:0,nonReadRequests:0,pageErrors:0}));
  }finally{await b.close();server.close();server.closeAllConnections();fs.rmSync(tmp,{recursive:true,force:true});}}

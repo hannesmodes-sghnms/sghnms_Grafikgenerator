@@ -17,3 +17,5 @@ Owner decision 2026-11-30: Phase 2 conditionally accepted, Phase 3 authorized. T
 | OPS-11 | Update full-product instructions and limitations. |
 
 Phase 0/1/2 conditional acceptance is not actual device/legal/Instagram clearance. Further Phase 3–5 scope completion is tracked separately in the requirement audit. Keep exact `?reel=true` and graphics default unchanged. Private media stay local, no uploads to CI.
+
+Phase 3 package 2 candidate: real SG portrait/merch compositions, reveal/ellipse edges, motion trails, title-card legibility and performance with new effects require physical visual acceptance (ACC-02/04). Geometric reveal is not subject segmentation; automatic subject extraction remains a separate unresolved functional requirement MOT-06, not a passed acceptance gate.

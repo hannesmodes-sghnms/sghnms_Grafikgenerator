@@ -123,7 +123,7 @@ export function setGlobalMotion(raw,value){
 }
 export function cropEligible(project,scene,{explicit=false}={}){
  const m=project.media.find(m=>m.id===scene.mediaRefs[0]);
- return scene.enabled&&!scene.locked&&scene.mediaRefs.length===1&&m?.kind==="image"&&scene.motion.type!=="parallax"&&!scene.layout.composition&&!scene.layout.mask&&(explicit||!scene.manualOverrides.some(k=>k==="layout"||k==="motion"));
+ return scene.enabled&&!scene.locked&&scene.mediaRefs.length===1&&m?.kind==="image"&&scene.motion.type!=="parallax"&&!scene.layout.composition&&!scene.layout.mask&&!scene.layout.motionBlur&&(explicit||!scene.manualOverrides.some(k=>k==="layout"||k==="motion"));
 }
 
 
