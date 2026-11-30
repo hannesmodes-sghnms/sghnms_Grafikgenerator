@@ -383,6 +383,27 @@ async function main(){
   }
  }
  }
+
+ if(process.env.FOUNDATION_RENDER==="1"){
+  // A fresh project uses a stored preset without copying source media.
+  await p.locator("#brand-team").fill("WJE");await p.locator("#brand-claim").fill("SG HANDBALL");await p.locator("#brand-sponsor").fill("Partner");await p.locator("#brand-opponent").fill("Gast");await p.locator("#brand-x").fill("0.1");await p.locator("#brand-y").fill("0.2");await p.locator("#brand-scale").fill("0.8");await p.locator("#brand-background").fill("#112233");await p.locator("#brand-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Branding gespeichert."&&!document.getElementById("files").disabled);
+  await p.locator("#preset-name").fill("Creative CI");await p.locator("#preset-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Preset lokal gespeichert."&&!document.getElementById("files").disabled);
+  const presetId=await p.locator("#preset-select").inputValue();assert.ok(presetId);
+  await p.reload();await p.locator("#new-title").fill("Preset Target CI");await p.locator("#template").selectOption("documentary");await p.locator("#create-project").click();await p.waitForFunction(()=>document.getElementById("project-title").textContent==="Preset Target CI"&&!document.getElementById("files").disabled);
+  await p.locator("#preset-select").selectOption(presetId);await p.locator("#preset-apply").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Preset übernommen."&&!document.getElementById("files").disabled);
+  assert.equal(await p.locator("#draft-template").inputValue(),"product-showcase");assert.equal(await p.locator("#brand-claim").inputValue(),"SG HANDBALL");assert.equal(await p.locator("#brand-sponsor").inputValue(),"Partner");assert.equal(await p.locator("#media li").count(),0);
+  await p.locator("#files").setInputFiles([{name:"a.png",mimeType:"image/png",buffer:png},{name:"b.png",mimeType:"image/png",buffer:png}]);await p.waitForFunction(()=>document.querySelectorAll("#media li").length===2&&!document.getElementById("files").disabled);
+  await p.locator("#draft-seconds").fill("2");await p.locator("#draft-generate").click();await p.waitForFunction(()=>!document.getElementById("draft-apply").disabled);await p.locator("#draft-apply").click();await p.waitForFunction(()=>document.querySelectorAll("#scenes li").length===2&&!document.getElementById("files").disabled);assert.equal(await p.locator("#preset-apply").isDisabled(),true);
+  await p.locator("#scenes li").first().getByRole("button",{name:"Sperren",exact:true}).click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Szenensperre gespeichert."&&!document.getElementById("files").disabled);
+  const readCurrent=()=>p.evaluate(async()=>{const api=await import("/reels/storage/projects.js");const row=(await api.listProjects()).find(x=>x.title==="Preset Target CI");return api.getProject(row.projectId);});
+  const prior=await readCurrent();await p.locator("#arrangement-regenerate").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="1 Szenen vollständig neu inszeniert."&&!document.getElementById("files").disabled);
+  const regen=await readCurrent();assert.deepEqual(regen.project.scenes[0],prior.project.scenes[0]);assert.notDeepEqual(regen.project.scenes[1],prior.project.scenes[1]);assert.deepEqual(regen.project.media,prior.project.media);
+  await p.locator("#scenes li").nth(1).getByRole("button",{name:"Bearbeiten",exact:true}).click();await p.locator("#sound-type").selectOption("swoosh");await p.locator("#sound-volume").fill("70");await p.locator("#sound-duck").fill("30");await p.locator("#sound-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Soundeffekt gespeichert."&&!document.getElementById("files").disabled);
+  const changed=await readCurrent();assert.deepEqual(changed.project.scenes[1].soundEffect,{type:"swoosh",volume:.7,duck:.3});assert.deepEqual(changed.project.scenes[0],prior.project.scenes[0]);
+  await p.locator("#preview-frame").fill("15");await p.locator("#preview-show").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Vorschau bereit."&&!document.getElementById("preview-show").disabled);
+  const brandPixel=await p.locator("#preview").evaluate(c=>[...c.getContext("2d").getImageData(130,400,1,1).data]);assert.deepEqual(brandPixel,[17,34,51,255]);
+  console.log("PRODUCTION_COMFORT_RESULT",JSON.stringify({presetAfterReload:true,mediaIndependent:true,protectedRegeneration:true,syntheticEffect:true,brandingPixel:brandPixel}));
+ }
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.deepEqual(nonRead,[]);
  console.log("FOUNDATION_APP_RESULT",JSON.stringify({browser:b.version(),flagIsolation:true,validImports:2,invalidRejected:1,originalHashesMatch:true,source25fpsSampledAt30:true,sceneFrames:[90,60],reopen:true,rename:true,scopedDelete:true,mobileWidth:390,externalRequests:0,nonReadRequests:0,pageErrors:0}));
  }finally{await b.close();server.close();server.closeAllConnections();fs.rmSync(tmp,{recursive:true,force:true});}}

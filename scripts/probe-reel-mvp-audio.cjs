@@ -57,6 +57,15 @@ async function main(){
    ff(["-xerror","-i",f,"-map","0:v:0","-map","0:a:0","-max_muxing_queue_size","4096","-f","null","-"]);
    outcomes.push({kind,frames:180,markers,events,levels,fullDecode:true,audioValidated:true});
   }
+  // Real AAC export with synthetic effect only: no source audio on any scene.
+  await settings(1);await settings(3); // settings(false) does not toggle an existing checkbox
+  for(const i of [1,3]){await p.locator("#scenes li").nth(i).getByRole("button",{name:"Bearbeiten",exact:true}).click();await p.locator("#scene-audio-enabled").uncheck();await p.locator("#scene-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Szeneneinstellungen gespeichert."&&!document.getElementById("scene-save").disabled);}
+  await p.locator("#scenes li").first().getByRole("button",{name:"Bearbeiten",exact:true}).click();await p.locator("#sound-type").selectOption("swoosh");await p.locator("#sound-volume").fill("100");await p.locator("#sound-duck").fill("50");await p.locator("#sound-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Soundeffekt gespeichert."&&!document.getElementById("files").disabled);
+  const effectOnly=await read();assert.ok(effectOnly.project.scenes.every(s=>!s.originalAudioEnabled));assert.equal(effectOnly.project.scenes[0].soundEffect.type,"swoosh");
+  const cue=await exportFile("avc","effect-only",true);assert.equal(cue.r.audioValidated,true);assert.equal(cue.r.audioPreparation.scenes.length,0);assert.equal(cue.r.audioPreparation.effects.length,1);assert.equal(cue.r.audioPreparation.effects[0].length,14400);
+  const cuePcm=ff(["-xerror","-copyts","-i",cue.f,"-map","0:a:0","-vn","-af","aresample=48000:async=1:first_pts=0","-ac","1","-ar","48000","-f","s16le","-"]);
+  assert.ok(rms(cuePcm,.07,.23)>.025);assert.ok(rms(cuePcm,.5,.9)<.02);assert.ok(rms(cuePcm,2.1,2.5)<.02);ff(["-xerror","-i",cue.f,"-f","null","-"]);
+  console.log("SYNTHETIC_AUDIO_RESULT",JSON.stringify({effectOnly:true,frames:180,fullDecode:true,aac:true,shortCueRms:rms(cuePcm,.07,.23),silentAfter:rms(cuePcm,.5,.9)}));
   const hashes=await p.evaluate(async()=>{const api=await import("/reels/storage/projects.js"),e=await api.getProject((await api.listProjects())[0].projectId);return Promise.all(e.project.media.map(async m=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",await(await api.getOriginal(e.project.projectId,m.id,e.revision)).arrayBuffer())),v=>v.toString(16).padStart(2,"0")).join("")));});assert.deepEqual(hashes,[sha(png),...files.map(f=>sha(fs.readFileSync(f)))]);
   assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.deepEqual(nonRead,[]);
   console.log("MVP_AV_SYNC_RESULT",JSON.stringify({browser:b.version(),platform:os.platform(),defaultMuted:true,reopen:true,originalHashesMatch:true,outcomes}));
