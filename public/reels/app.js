@@ -4,16 +4,17 @@ import {SAFE_ZONES} from "./engine/design.js";
 import {playAdaptive} from "./engine/preview.js";
 import {NEUTRAL_PHOTO,photoSettings,setPhotoSettings} from "./engine/photo.js";
 import {generateDrafts} from "./engine/drafts.js";
-import {editScene,setTiming,appendScene,regenerateMotion,regenerateTransitions,regenerateStaging,cropEligible,setGlobalMotion,reorderDraftMedia,selectDraftTemplate,editScenes} from "./engine/edit.js";
-import {saveProject,getProject,listProjects,deleteProject,storageEstimate,getOriginal,getDepth,storeDepth,restoreProjectHistory} from "./storage/projects.js";
+import {editScene,setTiming,appendScene,regenerateMotion,regenerateTransitions,regenerateStaging,cropEligible,setGlobalMotion,reorderDraftMedia,selectDraftTemplate,editScenes,regenerateArrangement} from "./engine/edit.js";
+import {saveProject,getProject,listProjects,deleteProject,storageEstimate,getOriginal,getDepth,storeDepth,restoreProjectHistory,listPresets,savePreset,deletePreset} from "./storage/projects.js";
 import {inspectMedia} from "./media/import.js";
 import {isZip,readZip,makeZip} from "./media/zip.js";
 import {attachOffline} from "./offline.js";
+import {makePreset,applyPreset} from "./engine/presets.js";
 import {exportDiagnostic} from "./engine/diagnostics.js";
 const uid=()=>crypto.randomUUID(),size=n=>new Intl.NumberFormat("de-DE",{maximumFractionDigits:2}).format(n/1048576)+" MiB";
 export async function start({root=document,packVersion=document.querySelector('meta[name="reel-app-pack"]')?.content}={}){
  const $=id=>root.getElementById(id);
- let current=null,busy=false,controller=null,downloadUrl=null,drafts=[],draftRevision=null,sceneId=null,dragged=null,draftDepth=new Map(),scrubTimer=null,scrubbing=false,scrubWanted=0,selection=new Set(),selectionProject=null,positioning=false;
+ let current=null,busy=false,controller=null,downloadUrl=null,drafts=[],draftRevision=null,sceneId=null,dragged=null,draftDepth=new Map(),scrubTimer=null,scrubbing=false,scrubWanted=0,selection=new Set(),selectionProject=null,positioning=false,presets=[];
  const status=s=>$("status").textContent=s;
  const error=e=>e?.name==="QuotaExceededError"?"Nicht genug lokaler Speicher. Projekt unverändert.":e?.name==="InvalidStateError"?"Projekt wurde in einem anderen Tab geändert. Bitte neu öffnen.":(e instanceof DOMException?e.name+": ":"")+String(e?.message||e).slice(0,300);
  function controls(){for(const e of $("workspace").querySelectorAll("button,input,select,textarea"))e.disabled=busy;const ready=!!current&&compileTimeline(current.project).totalFrames>0;for(const id of ["preview-frame","preview-show","preview-play","cover-frame","export-cover","export-hevc","export-avc"])$(id).disabled=busy||!ready;$("render-cancel").disabled=!controller;$("export-zip").disabled=busy||!ready;$("export-diagnostic").disabled=busy||!$("export-report").textContent;$("paste-zone").disabled=busy||!current;
@@ -23,6 +24,8 @@ export async function start({root=document,packVersion=document.querySelector('m
   $("timing-save").disabled=busy||!ready;$("timing-frames").disabled=busy||$("timing-mode").value!=="fixed";$("motion-regenerate").disabled=$("transition-regenerate").disabled=$("staging-regenerate").disabled=busy||!ready;
   $("scene-regenerate").disabled=$("scene-transition-regenerate").disabled=$("scene-staging-regenerate").disabled=busy||!sceneId;$("global-motion-save").disabled=busy||!current;
   const p=current?.project,s=p?.scenes.find(s=>s.id===sceneId);$("scene-preview-play").disabled=busy||!s?.enabled;
+  $("arrangement-regenerate").disabled=busy||!ready;$("scene-arrangement-regenerate").disabled=busy||!s||s.locked||!s.enabled;$("sound-save").disabled=busy||!s;
+  $("preset-save").disabled=busy||!current;$("preset-apply").disabled=busy||!current||!!p?.scenes.length||!$("preset-select").value;$("preset-delete").disabled=busy||!$("preset-select").value;
   $("smart-crop-scene").disabled=busy||!s||!cropEligible(p,s,{explicit:true});
   $("smart-crop-all").disabled=busy||!p?.scenes.some(s=>cropEligible(p,s));
   $("smart-crop-cancel").disabled=!controller;
@@ -40,7 +43,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  function item(list,label,detail,actions){const li=document.createElement("li"),title=document.createElement("strong"),small=document.createElement("small"),row=document.createElement("div");title.textContent=label;small.textContent=detail;row.className="actions";row.append(...actions);li.append(title,small,row);list.append(li);return li;}
  async function task(fn){if(busy)return;clearTimeout(scrubTimer);busy=true;controls();try{await fn();}catch(e){status(error(e));}finally{busy=false;controls();}}
  async function refresh(){
-  const rows=await listProjects();$("projects").replaceChildren();
+  const rows=await listProjects();await refreshPresets();$("projects").replaceChildren();
   for(const p of rows)item($("projects"),p.title,p.mediaCount+" Medien · "+size(p.mediaBytes)+" · "+p.sceneCount+" Szenen",[button("Öffnen",()=>task(async()=>{current=await getProject(p.projectId);sceneId=null;$("import-errors").replaceChildren();render();status(current?"Projekt geöffnet.":"Projekt nicht mehr vorhanden.");}))]);
   try{const s=await storageEstimate();$("storage").textContent=s?.quota!=null?"Browser-Speicher (gesamte Website): "+size(s.usage??0)+" / "+size(s.quota):"Speicherquote nicht verfügbar.";}catch{$("storage").textContent="Speicherquote nicht verfügbar.";}
  }
@@ -85,6 +88,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   $("scene-trim-start").value=s.trim?.startFrame??0;$("scene-trim-start").max=s.trim?m.sourceFrames-1:0;
   $("scene-trim-end").value=s.trim?.endFrameExclusive??1;$("scene-trim-end").max=s.trim?m.sourceFrames:1;$("scene-trim-end").min=(s.trim?.startFrame??0)+1;
   $("scene-source-duration").textContent=s.trim?"Quelle: "+m.sourceFrames+" Frames · "+(m.sourceFrames/30).toLocaleString("de-DE",{maximumFractionDigits:2})+" s":"";
+  $("sound-type").value=s.soundEffect?.type??"none";$("sound-volume").value=(s.soundEffect?.volume??.5)*100;$("sound-duck").value=(s.soundEffect?.duck??.5)*100;
   const audio=s.audioSettings??DEFAULT_AUDIO;
   $("scene-audio-enabled").checked=s.originalAudioEnabled;$("scene-audio-volume").value=String(audio.volume*100);
   $("scene-audio-fade-in").value=audio.fadeInFrames;$("scene-audio-fade-out").value=audio.fadeOutFrames;
@@ -126,7 +130,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  });};
  $("text-delete").onclick=()=>task(async()=>{const s=current.project.scenes.find(s=>s.id===sceneId),id=$("text-select").value;if(!s||id==="new")return;await mutateScene(s.id,{type:"text",overlays:s.textOverlays.filter(o=>o.id!==id)},"Text entfernt.");});
  $("bookends-form").onsubmit=e=>{e.preventDefault();task(async()=>{const bookends={};for(const k of ["intro","outro"]){if($(k+"-enabled").checked){const text=$(k+"-text").value.trim();if(!text)throw Error("Bitte Titel für "+k+" eingeben.");bookends[k]={text,frames:Number($(k+"-frames").value)};}}await save({...current.project,bookends});status("Intro und Outro gespeichert.");});};
- $("brand-form").onsubmit=e=>{e.preventDefault();task(async()=>{await save({...current.project,branding:{logo:$("brand-logo").checked,team:$("brand-team").value.trim()}});status("Branding gespeichert.");});};
+ $("brand-form").onsubmit=e=>{e.preventDefault();task(async()=>{await save({...current.project,branding:{logo:$("brand-logo").checked,team:$("brand-team").value.trim(),claim:$("brand-claim").value.trim(),sponsor:$("brand-sponsor").value.trim(),opponent:$("brand-opponent").value.trim(),x:Number($("brand-x").value),y:Number($("brand-y").value),scale:Number($("brand-scale").value),background:$("brand-background").value,accent:$("brand-accent").value}});status("Branding gespeichert.");});};
  $("profile-form").onsubmit=e=>{e.preventDefault();task(async()=>{await save({...current.project,output:{...current.project.output,quality:$("export-quality").value,codecPreference:$("export-codec").value}});status("Exportprofil gespeichert.");});};
  function guides(){const mode=$("safe-zone").value,z=SAFE_ZONES[mode],el=$("safe-guide");el.hidden=!z;el.dataset.zone=mode;}
  $("safe-zone").onchange=guides;
@@ -164,6 +168,9 @@ export async function start({root=document,packVersion=document.querySelector('m
  $("staging-regenerate").onclick=()=>regenerateTransitionOrStaging(null,true);
  $("scene-transition-regenerate").onclick=()=>regenerateTransitionOrStaging(sceneId,false);
  $("scene-staging-regenerate").onclick=()=>regenerateTransitionOrStaging(sceneId,true);
+ async function arrangement(id){await task(async()=>{const result=regenerateArrangement(current.project,id);if(!result.changed){status("Keine automatisch änderbaren Szenen.");return;}await save(result.project);status(result.changed+" Szenen vollständig neu inszeniert.");});}
+ $("arrangement-regenerate").onclick=()=>arrangement(null);$("scene-arrangement-regenerate").onclick=()=>arrangement(sceneId);
+ $("sound-save").onclick=()=>task(async()=>{const type=$("sound-type").value;for(const id of ["sound-volume","sound-duck"])if(!$(id).checkValidity()||$(id).value==="")throw Error("Ungültige Audioeinstellung.");await mutateScene(sceneId,{type:"sound",effect:type==="none"?null:{type,volume:Number($("sound-volume").value)/100,duck:Number($("sound-duck").value)/100}},"Soundeffekt gespeichert.");});
  async function smartCrop(id){await rendering(async signal=>{
   const e=current,explicit=id!==null,eligible=e.project.scenes.filter(s=>(!explicit||s.id===id)&&cropEligible(e.project,s,{explicit}));
   if(!eligible.length)throw Error("Keine geeigneten Fotoszenen.");
@@ -210,6 +217,11 @@ export async function start({root=document,packVersion=document.querySelector('m
  $("photo-target").onchange=fillPhoto;
  async function updatePhoto(reset){const id=$("photo-target").value,settings=reset?null:Object.fromEntries(photoKeys.map(k=>[k,Number($("photo-"+k).value)/100]));await save(setPhotoSettings(current.project,id==="all"?null:id,settings));$("photo-target").value=id;fillPhoto();status(reset?"Bildoptimierung zurückgesetzt.":"Bildoptimierung gespeichert.");}
  $("photo-form").onsubmit=e=>{e.preventDefault();task(()=>updatePhoto(false));};$("photo-reset").onclick=()=>task(()=>updatePhoto(true));
+ async function refreshPresets(){presets=await listPresets();const sel=$("preset-select"),previous=sel.value;sel.replaceChildren();option(sel,"","Preset auswählen");for(const p of presets)option(sel,p.id,p.name);if(presets.some(p=>p.id===previous))sel.value=previous;}
+ $("preset-select").onchange=controls;
+ $("preset-save").onclick=()=>task(async()=>{const name=$("preset-name").value.trim();const existing=presets.find(p=>p.name.toLocaleLowerCase()===name.toLocaleLowerCase());if(existing&&!confirm("Vorhandenes Preset überschreiben?"))return;const preset=makePreset(current.project,{id:existing?.id??uid(),name,updatedAt:Date.now()});await savePreset(preset);await refreshPresets();$("preset-select").value=preset.id;status("Preset lokal gespeichert.");});
+ $("preset-apply").onclick=()=>task(async()=>{const p=presets.find(p=>p.id===$("preset-select").value);if(!p)throw Error("Preset nicht gefunden.");await save(applyPreset(current.project,p));status("Preset übernommen.");});
+ $("preset-delete").onclick=()=>task(async()=>{const p=presets.find(p=>p.id===$("preset-select").value);if(!p||!confirm("Lokales Preset löschen?"))return;await deletePreset(p.id);await refreshPresets();status("Preset gelöscht.");});
  function renderHistory(){const h=current?.history??{past:[],future:[]},sel=$("history-target");sel.replaceChildren();option(sel,"","Historieneintrag wählen");for(const [direction,items] of [["undo",h.past],["redo",h.future]])[...items].reverse().forEach((e,i)=>option(sel,direction+":"+(i+1),(direction==="undo"?"Zurück":"Vorwärts")+" "+(i+1)+" · "+e.label));$("history-count").textContent=h.past.length+" rückgängig · "+h.future.length+" wiederholbar";}
  async function restoreHistory(direction,count=1){current=await restoreProjectHistory(current.project.projectId,current.revision,direction,count);render();await refresh();status(direction==="undo"?"Änderung rückgängig gemacht.":"Änderung wiederhergestellt.");}
  $("history-undo").onclick=()=>task(()=>restoreHistory("undo"));$("history-redo").onclick=()=>task(()=>restoreHistory("redo"));$("history-target").onchange=controls;$("history-jump").onclick=()=>task(()=>{const [direction,n]=$("history-target").value.split(":");return restoreHistory(direction,Number(n));});
@@ -223,7 +235,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   $("project-title").textContent=p.title;$("rename").value=p.title;$("project-summary").textContent=p.template.id+" v"+p.template.version+" · "+p.media.length+" Medien · "+size(p.media.reduce((n,m)=>n+m.bytes,0));
   $("duration").textContent="· "+(t.totalFrames/30).toLocaleString("de-DE")+" s";
   for(const k of ["intro","outro"]){$(k+"-enabled").checked=!!p.bookends?.[k];$(k+"-text").value=p.bookends?.[k]?.text??"";$(k+"-frames").value=p.bookends?.[k]?.frames??30;}
-  $("brand-logo").checked=p.branding?.logo??false;$("brand-team").value=p.branding?.team??"";$("export-quality").value=p.output.quality;$("export-codec").value=p.output.codecPreference;
+  $("brand-logo").checked=p.branding?.logo??false;$("brand-team").value=p.branding?.team??"";for(const k of ["claim","sponsor","opponent"])$("brand-"+k).value=p.branding?.[k]??"";$("brand-x").value=p.branding?.x??72/1080;$("brand-y").value=p.branding?.y??260/1920;$("brand-scale").value=p.branding?.scale??1;$("brand-background").value=p.branding?.background??"#20385b";$("brand-accent").value=p.branding?.accent??"#cf3d48";$("export-quality").value=p.output.quality;$("export-codec").value=p.output.codecPreference;
   $("export-hevc").textContent=p.output.codecPreference==="hevc"?"MP4 H.265 (bevorzugt)":"MP4 H.265 (Alternative)";$("export-avc").textContent=p.output.codecPreference==="avc"?"MP4 H.264 (bevorzugt)":"MP4 H.264 (Alternative)";
   const co=p.cover.overlays?.[0];$("cover-text").value=co?.text??"";$("cover-font").value=co?.font??"Edo";$("cover-x").value=co?.x??.5;$("cover-y").value=co?.y??.55;$("cover-size").value=(co?.size??.12)*100;guides();
   $("global-motion").value=String(p.globalMotionIntensity*100);$("timing-mode").value=p.timingMode;$("timing-frames").value=p.fixedFrames??Math.max(1,t.totalFrames);dragged=null;
