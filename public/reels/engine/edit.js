@@ -60,6 +60,7 @@ export function editScene(raw,id,action){
    const mediaRefs=[...s.mediaRefs];mediaRefs[slot]=next.id;
    scenes[i]={...s,mediaRefs,manualOverrides:[...new Set([...s.manualOverrides,"media"])]};break;
   }
+  case "sound":{const {soundEffect:old,...rest}=s;const effect=action.effect??null;if(JSON.stringify(old??null)===JSON.stringify(effect))return p;scenes[i]={...rest,...(effect?{soundEffect:effect}:{}),manualOverrides:[...new Set([...s.manualOverrides,"audio"])]};break;}
   case "text":{
    scenes[i]={...s,textOverlays:action.overlays,manualOverrides:[...new Set([...s.manualOverrides,"text"])]};break;
   }
@@ -204,4 +205,30 @@ export function editScenes(raw,ids,action){
   return {...s,...change,manualOverrides:[...overrides]};
  });
  return withScenes(p,scenes,{protectedIds:selected});
+}
+
+
+// Full regeneration keeps the existing scene grouping/order and media,
+// all manual fields, text, disabled/locked scenes, and audio. Fixed timing
+// remains exact; flexible timing changes only automatic still durations.
+export function regenerateArrangement(raw,id=null){
+ const p=normalizeProject(raw);if(id!==null&&!p.scenes.some(s=>s.id===id))throw Error("Szene nicht gefunden.");
+ const cfg=templateProfile(p.template.id,p.template.version),eligible=s=>(id===null||s.id===id)&&s.enabled&&!s.locked;
+ let q=regenerateStaging(p,id).project;
+ const scenes=q.scenes.map(s=>{
+  if(!eligible(s)||s.trim)return s;
+  let next=s;
+  if(!s.manualOverrides.includes("layout")&&s.mediaRefs.length===1&&s.motion.type!=="parallax"){
+   const type=s.layout.type==="cover"?"contain":"cover";
+   const {background,...layout}=s.layout;
+   next={...next,layout:{...layout,type,...(type==="contain"&&background?{background}:{})}};
+  }
+  if(p.timingMode==="flexible"&&!s.manualOverrides.some(k=>k==="duration"||k==="trim")){
+   const typical=cfg.photoFrames,target=s.durationFrames<typical?typical:Math.max(15,Math.round(typical*.8));
+   next={...next,durationFrames:target};
+  }
+  return next;
+ });
+ q=withScenes(p,scenes,{protectedIds:new Set(scenes.map(s=>s.id))});
+ return {project:q,changed:q.scenes.filter((s,i)=>JSON.stringify(s)!==JSON.stringify(p.scenes[i])).length};
 }

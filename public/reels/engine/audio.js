@@ -1,7 +1,7 @@
-import {audioPlan,copyResampled,AUDIO_RATE} from "./audio-core.js";
+import {audioPlan,copyResampled,AUDIO_RATE,mixSoundEffects} from "./audio-core.js";
 const active=signal=>{if(signal?.aborted)throw new DOMException("Abgebrochen","AbortError");};
 export async function prepareProjectAudio({project,loadOriginal,signal}){
- const plan=audioPlan(project);if(!plan.entries.length)return {buffer:null,diagnostics:[]};
+ const plan=audioPlan(project);if(!plan.entries.length&&!plan.effects.length)return {buffer:null,diagnostics:[]};
  active(signal);const started=performance.now(),mb=await import("../../vendor/mediabunny/1.66.5/mediabunny.min.mjs");
  const buffer=new AudioBuffer({length:plan.length,numberOfChannels:2,sampleRate:AUDIO_RATE}),planes=[buffer.getChannelData(0),buffer.getChannelData(1)],scenes=[];
  for(const entry of plan.entries){
@@ -26,5 +26,5 @@ export async function prepareProjectAudio({project,loadOriginal,signal}){
    scenes.push({sceneId:entry.sceneId,sourceStart,sourceEnd,offset:entry.offset,length:entry.length,copied,decoded,rate,channels,volume:entry.volume,fadeInFrames:entry.fadeInFrames,fadeOutFrames:entry.fadeOutFrames});
   }finally{input.dispose();}
  }
- active(signal);return {buffer,diagnostics:{sampleRate:AUDIO_RATE,channels:2,samples:plan.length,scenes,preparationMs:Math.round(performance.now()-started)}};
+ active(signal);mixSoundEffects(planes,plan.effects);return {buffer,diagnostics:{sampleRate:AUDIO_RATE,channels:2,samples:plan.length,scenes,effects:plan.effects.map(({type,offset,length,volume,duck})=>({type,offset,length,volume,duck})),preparationMs:Math.round(performance.now()-started)}};
 }

@@ -1,12 +1,13 @@
 import {normalizeProject,mediaStorageKey} from "../engine/project.js";
 import {validateDepth} from "../engine/depth-artifact.js";
 import {readHistory,recordHistory,moveHistory} from "../engine/history.js";
-export const DB_NAME="sghnms-reels-projects-v1",DB_VERSION=2;
+import {normalizePreset,PRESET_LIMIT} from "../engine/presets.js";
+export const DB_NAME="sghnms-reels-projects-v1",DB_VERSION=3;
 function conflict(){return new DOMException("Projekt wurde in einem anderen Vorgang geändert.","InvalidStateError");}
 function open(){
  return new Promise((resolve,reject)=>{
   const r=indexedDB.open(DB_NAME,DB_VERSION);let blocked=false;
-  r.onupgradeneeded=()=>{const db=r.result;if(!db.objectStoreNames.contains("projects"))db.createObjectStore("projects",{keyPath:"projectId"});if(!db.objectStoreNames.contains("media"))db.createObjectStore("media",{keyPath:"storageKey"}).createIndex("projectId","projectId",{unique:false});if(!db.objectStoreNames.contains("depth"))db.createObjectStore("depth",{keyPath:"storageKey"}).createIndex("projectId","projectId",{unique:false});};
+  r.onupgradeneeded=()=>{const db=r.result;if(!db.objectStoreNames.contains("projects"))db.createObjectStore("projects",{keyPath:"projectId"});if(!db.objectStoreNames.contains("media"))db.createObjectStore("media",{keyPath:"storageKey"}).createIndex("projectId","projectId",{unique:false});if(!db.objectStoreNames.contains("depth"))db.createObjectStore("depth",{keyPath:"storageKey"}).createIndex("projectId","projectId",{unique:false});if(!db.objectStoreNames.contains("presets"))db.createObjectStore("presets",{keyPath:"id"});};
   r.onblocked=()=>{blocked=true;reject(new Error("Lokale Reel-Datenbank blockiert."));};
   r.onerror=()=>reject(r.error);
   r.onsuccess=()=>{const db=r.result;db.onversionchange=()=>db.close();if(blocked)db.close();else resolve(db);};
@@ -162,3 +163,8 @@ export async function storageEstimate(){
  if(!navigator.storage?.estimate)return null;
  const v=await navigator.storage.estimate();return {usage:v.usage??null,quota:v.quota??null,persisted:navigator.storage.persisted?await navigator.storage.persisted():null};
 }
+
+
+export async function listPresets(){return transaction(["presets"],"readonly",({store,request,finish})=>request(store("presets").getAll(),rows=>finish(rows.map(normalizePreset).sort((a,b)=>a.name.localeCompare(b.name)))));}
+export async function savePreset(raw){const p=normalizePreset(raw);return transaction(["presets"],"readwrite",({store,request,finish})=>{const s=store("presets");request(s.getAllKeys(),keys=>{if(!keys.includes(p.id)&&keys.length>=PRESET_LIMIT)throw Error("Maximal 50 lokale Presets. Bitte zuerst eines entfernen.");request(s.put(p),()=>finish(p));});});}
+export async function deletePreset(id){return transaction(["presets"],"readwrite",({store,request,finish})=>request(store("presets").delete(id),()=>finish(true)));}
