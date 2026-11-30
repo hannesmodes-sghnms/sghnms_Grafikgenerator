@@ -5,6 +5,7 @@ import {createHash} from "node:crypto";
 import {execFile} from "node:child_process";
 import {promisify} from "node:util";
 import os from "node:os";
+import {fetchVerifiedAsset} from "./fetch-verified-asset.js";
 const exec=promisify(execFile);
 const ROOT=fileURLToPath(new URL("../",import.meta.url));
 const dir=path.join(ROOT,"public","vendor","reel-depth","v1");
@@ -28,10 +29,7 @@ async function pack(spec,where){
 }
 async function copy(src,dst){await fs.mkdir(path.dirname(dst),{recursive:true});await fs.copyFile(src,dst);}
 async function retrieve(url,dest,expectedHash){
-  const res=await fetch(url,{signal:AbortSignal.timeout(60000)});
-  if(!res.ok)throw Error("Asset "+url+": HTTP "+res.status);
-  const bytes=Buffer.from(await res.arrayBuffer());
-  if(!bytes.length||expectedHash&&hash(bytes)!==expectedHash)throw Error("Asset integrity mismatch: "+url);
+  const bytes=await fetchVerifiedAsset(url,expectedHash);
   await fs.mkdir(path.dirname(dest),{recursive:true});await fs.writeFile(dest,bytes);
 }
 const ortVersion="1.22.0";
@@ -62,12 +60,14 @@ if(!(await valid())){
       await copy(path.join(ort.root,"dist",f),path.join(dir,"runtime",f));
     }
     const modelRoot="https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/"+revision+"/";
-    await Promise.all([
+    const results=await Promise.allSettled([
       ortNotice("LICENSE",path.join(dir,"licenses","onnxruntime-LICENSE")),
       ortNotice("ThirdPartyNotices.txt",path.join(dir,"licenses","onnxruntime-ThirdPartyNotices.txt")),
       retrieve("https://www.apache.org/licenses/LICENSE-2.0.txt",path.join(dir,"licenses","model-LICENSE")),
       ...["config.json","preprocessor_config.json","README.md","onnx/model_quantized.onnx"].map(f=>retrieve(modelRoot+f,path.join(modelDir,f),f.endsWith(".onnx")?modelHash:undefined))
     ]);
+    // Wait for every concurrent download before cleanup, even if one fails.
+    const failed=results.find(r=>r.status==="rejected");if(failed)throw failed.reason;
     const cfg=JSON.parse(await fs.readFile(path.join(modelDir,"preprocessor_config.json"),"utf8"));
     if(cfg.image_processor_type!=="DPTImageProcessor"||cfg.ensure_multiple_of!==14||cfg.size?.width!==518||cfg.size?.height!==518||!cfg.keep_aspect_ratio||!cfg.do_normalize||!cfg.do_rescale)throw Error("Unexpected model preprocessing contract");
     const notice="Depth Anything V2 Small (Apache-2.0), ONNX Community conversion at "+revision+"; https://huggingface.co/onnx-community/depth-anything-v2-small/tree/"+revision+"\nONNX Runtime Web "+ortVersion+" (MIT and third-party notices): https://github.com/microsoft/onnxruntime/tree/v"+ortVersion+"\nOfficial release notices and unmodified browser bundle. See licenses/ and model card.\n";
