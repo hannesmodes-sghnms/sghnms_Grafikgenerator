@@ -53,7 +53,7 @@ Status: **implemented** = core function present and prior evidence, not complete
 | EXP-02 | deferred | Phase 6 | Custom format after Instagram checks. |
 | EXP-04, EXP-09 | partial | Phase 2/6 | Preflight before depth/audio, explicit supported alternate guidance and manual confirmation #86; unsupported platforms still open. |
 | EXP-06 | partial | Phase 6 | 90s schema cap, actual MVP 90s stress test outstanding. |
-| EXP-07 | failed | Phase 2/6 | 3/16 within 120s on CI; physical reference device gate open; see ACC-02. |
+| EXP-07 | failed | Phase 2/6 | 7/16 within 120s on current #87 CI; physical reference device gate open; see ACC-02. |
 | EXP-14 | partial | Phase 2/6 | Track/timestamp checks, full CI decode, text/safe-zone/source warnings; missing media handling and device QA further verify. |
 | OPS-01, OPS-02, OPS-03, OPS-06, OPS-07, OPS-10 | technical | Phase 1/2 | Same root tab/PWA, flag isolation, scoped storage/cache, offline/update CI; physical install/eviction open. |
 | OPS-04 | partial | Phase 2/6 | Pinned local assets, pack checks; license decisions/size review remain release gates. |
@@ -66,7 +66,7 @@ Status: **implemented** = core function present and prior evidence, not complete
 | PLAN-03, PLAN-06 | partial | Phase 2/6 | Green CI squash merges; final public release/remaining manual gates not passed. |
 | PLAN-08 | partial | Phase 2/6 | Public-domain/synthetic CI media; real SG visual review not done. |
 | ACC-01 | open | Phase 2/6 | Active production time not measured. |
-| ACC-02 | failed | Phase 2/6 | 3/16 within target; actual MVP reference device not measured. |
+| ACC-02 | failed | Phase 2/6 | 7/16 within target on #87; actual MVP reference device not measured. |
 | ACC-03 | open | Phase 2/6 | Real desktop/mobile matrix incomplete; WebKit inference timeout confirmed. |
 | ACC-04 | open | Phase 2/6 | Real SG visual review outstanding. |
 | ACC-05, ACC-06, ACC-07 | technical | Phase 2/6 | Automated offline actual model/export/reopen, no external requests, graphics regression; physical acceptance remains open. |
@@ -92,3 +92,5 @@ Later phase items are deliberately mapped, not started. Full product acceptance 
 ## Current gate candidate after #85/#86
 
 FLOW-01/04 and EDIT-05 implemented with actual offline evidence. #86 (109/109) adds early native capability checks, privacy-preserving downloadable diagnostics and measured render/encode wall timings; no proof of speedup yet. WebKit 26.0 diagnostic on 46407138663 reports timeout at 120403 ms during model/runtime load; no network failures/external requests. No compatibility pass. Current PR reruns all eight codec/template combinations on the unchanged fixture and production code baseline 9b760ab4e2978ae8f08920dd2335358fb4f756d0, with fresh artifact aggregation. The original 3/16 performance result remains historical until the new run is verified. Full physical platform, legal, real visual and Instagram gates remain open. No unconditional acceptance or Phase 3 authorization.
+
+#87 fresh full matrix 46408055351: 16/16 integrity, 7200 frames, 7/16 within 120s. See MVP_ACCEPTANCE_GATE.md for actual evidence. Current runtime unchanged by selective CI policy; retain prior applicable results. Conditional owner decision and all actual manual gates remain open.

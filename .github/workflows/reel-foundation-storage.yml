@@ -5,9 +5,15 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: reel-foundation-storage-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
+  impact:
+    uses: ./.github/workflows/reel-ci-impact.yml
   storage:
-    if: github.head_ref == 'feat/reel-foundation-storage' || startsWith(github.head_ref, 'feat/reel-foundation-') || startsWith(github.head_ref, 'feat/reel-mvp-') || github.event_name == 'workflow_dispatch'
+    needs: impact
+    if: needs.impact.outputs.storage == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:

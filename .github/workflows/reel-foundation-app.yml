@@ -2,11 +2,18 @@ name: Reel Foundation application
 on:
   pull_request:
     branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: reel-foundation-app-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
+  impact:
+    uses: ./.github/workflows/reel-ci-impact.yml
   application:
-    if: startsWith(github.head_ref, 'feat/reel-foundation-') || startsWith(github.head_ref, 'feat/reel-mvp-')
+    needs: impact
+    if: needs.impact.outputs.application == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

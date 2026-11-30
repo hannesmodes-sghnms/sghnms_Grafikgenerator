@@ -18,6 +18,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: impact
+        env:
+          CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/reel-ci-impact.cjs
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -176,12 +182,15 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/graphics-probe" --ignore-scripts --no-audit --no-fund playwright@1.56.1
           export PLAYWRIGHT_PATH="$RUNNER_TEMP/graphics-probe/node_modules/playwright"
           node scripts/probe-graphics-regression.cjs
-      - name: Phase 0 entry isolation and full graphics regression
-        if: github.head_ref == 'spike/reel-phase0-device-qa' || github.head_ref == 'spike/reel-phase0-integrated-ci' || startsWith(github.head_ref, 'feat/reel-foundation-') || startsWith(github.head_ref, 'feat/reel-mvp-')
+      - name: Protect graphics core on Reel feature PRs
+        if: startsWith(github.head_ref, 'feat/reel-')
+        env:
+          CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: git diff --exit-code "$CI_BASE_SHA" HEAD -- public/app.js public/styles.css public/config.js public/match-utils.js public/single-match.js public/story-format.js public/pwa.js public/manifest.json public/slide.css public/slide-base.css public/single-slide.css public/assets public/data
+      - name: Entry isolation and full graphics regression
+        if: steps.impact.outputs.graphics == 'true' || github.head_ref == 'spike/reel-phase0-device-qa' || github.head_ref == 'spike/reel-phase0-integrated-ci'
         timeout-minutes: 10
         run: |
-          git fetch --no-tags --depth=1 origin f9a1fced9fab232a1500d25263232a4fb73cdc4e
-          git diff --exit-code f9a1fced9fab232a1500d25263232a4fb73cdc4e HEAD -- public/app.js public/styles.css public/config.js public/match-utils.js public/single-match.js public/story-format.js public/pwa.js public/manifest.json public/slide.css public/slide-base.css public/single-slide.css public/assets public/data
           npm install --prefix "$RUNNER_TEMP/graphics-probe" --ignore-scripts --no-audit --no-fund playwright@1.56.1
           export PLAYWRIGHT_PATH="$RUNNER_TEMP/graphics-probe/node_modules/playwright"
           node scripts/probe-graphics-regression.cjs
