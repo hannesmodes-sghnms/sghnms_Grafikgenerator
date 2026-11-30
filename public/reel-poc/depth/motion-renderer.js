@@ -68,16 +68,16 @@ export function createMotionRenderer(canvas,photo,depth,{releaseContext=false}={
     texture(0,photo,"photo");texture(1,depth,"depth");
     const uniforms=Object.fromEntries(["cover","center","shift","differential","dolly","zoom","depthPixel"].map(n=>[n,loc(n)]));
     gl.uniform2f(uniforms.depthPixel,1/depth.width,1/depth.height);
-    return {draw(phase,mode,strength,depthEnabled=true,focus=null){
+    return {draw(phase,mode,strength,depthEnabled=true,focus=null,depthStrength=strength){
       if(disposed||gl.isContextLost())throw Error("WebGL-Kontext verloren");
-      const m=motionAt(mode,phase,strength,depthEnabled);
+      const m=motionAt(mode,phase,strength,depthEnabled,depthStrength);
       gl.viewport(0,0,canvas.width,canvas.height);gl.useProgram(program);
       const cover=coverScale(photo.width,photo.height,canvas.width,canvas.height);
       gl.uniform2fv(uniforms.cover,cover);
       // Application only: base focus within conservative available crop travel;
       // reserve headroom for differential shift to avoid invented edge pixels.
       const clamp=v=>Math.max(0,Math.min(1,v));
-      const center=focus?cover.map((v,i)=>{const s=clamp(strength/100),half=v/(2*1.10),margin=Math.min(.5,half+.04*s);return margin+(1-2*margin)*clamp(i===0?focus.focusX:1-focus.focusY);}):[.5,.5];
+      const center=focus?cover.map((v,i)=>{const s=clamp(Math.max(strength,depthEnabled?depthStrength:0)/100),half=v/(2*1.10),margin=Math.min(.5,half+.04*s);return margin+(1-2*margin)*clamp(i===0?focus.focusX:1-focus.focusY);}):[.5,.5];
       gl.uniform2fv(uniforms.center,center);
       gl.uniform2f(uniforms.shift,m.x,m.y);gl.uniform2f(uniforms.differential,m.dx,m.dy);
       gl.uniform1f(uniforms.dolly,m.dolly);gl.uniform1f(uniforms.zoom,m.zoom);

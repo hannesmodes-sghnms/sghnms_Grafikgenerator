@@ -195,7 +195,7 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
   const transform=sceneTransform(s,at.phase,p.globalMotionIntensity);
   timings.paint2dMs+=performance.now()-tick;tick=performance.now();
   if(r.dataModel)drawDataScene(ctx,r.dataModel,s.durationFrames===1?1:at.phase);
-  else if(r.parallax){r.parallax.draw(motionPhase(at.phase,s.motion.curve),s.motion.direction,s.motion.intensity*p.globalMotionIntensity*100,true,{focusX:s.layout.focusX,focusY:s.layout.focusY});ctx.drawImage(r.glCanvas,0,0,1080,1920);parallaxFrames++;}
+  else if(r.parallax){r.parallax.draw(motionPhase(at.phase,s.motion.curve),s.motion.direction,s.motion.intensity*p.globalMotionIntensity*100,true,{focusX:s.layout.focusX,focusY:s.layout.focusY},(s.motion.depthIntensity??s.motion.intensity)*p.globalMotionIntensity*100);ctx.drawImage(r.glCanvas,0,0,1080,1920);parallaxFrames++;}
   else if(s.layout.type==="collage")animatedCollageRects(r.images.length,s,at.phase,p.globalMotionIntensity).forEach((box,i)=>paint(r.images[i],box,{mode:"cover",...transform}));
   else if(s.layout.composition||s.layout.mask||s.layout.motionBlur){
    // Compose from cached detached source pixels, never via a clipped

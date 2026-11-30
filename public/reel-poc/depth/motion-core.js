@@ -10,10 +10,10 @@ export function coverScale(sw,sh,dw,dh){
   const a=sw/sh,b=dw/dh;
   return a>b?[b/a,1]:[1,a/b];
 }
-export function motionAt(mode,phase,strength,depthEnabled=true){
-  if(!MOTION_MODES.includes(mode)||!Number.isFinite(phase)||!Number.isFinite(strength))throw Error("Invalid motion parameters");
-  const t=Math.min(1,Math.max(0,phase)),s=Math.min(1,Math.max(0,strength/100));
-  const wave=Math.sin(t*2*Math.PI),pulse=(1-Math.cos(t*2*Math.PI))/2,amount=depthEnabled?s:0;
+export function motionAt(mode,phase,strength,depthEnabled=true,depthStrength=strength){
+  if(!MOTION_MODES.includes(mode)||!Number.isFinite(phase)||!Number.isFinite(strength)||!Number.isFinite(depthStrength))throw Error("Invalid motion parameters");
+  const t=Math.min(1,Math.max(0,phase)),s=Math.min(1,Math.max(0,strength/100)),ds=Math.min(1,Math.max(0,depthStrength/100));
+  const wave=Math.sin(t*2*Math.PI),pulse=(1-Math.cos(t*2*Math.PI))/2,amount=depthEnabled?ds:0;
   let x=0,y=0,dx=0,dy=0,dolly=0,zoom=1.10;
   if(mode==="slide"){x=wave*.025*s;dx=wave*.025*amount;}
   else if(mode==="crane"){y=wave*.025*s;dy=wave*.025*amount;}

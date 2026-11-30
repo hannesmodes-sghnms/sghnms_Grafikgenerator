@@ -53,3 +53,14 @@ test("all Phase 5 motion outputs clamp phase and strength and stay finite",()=>{
  assert.deepEqual(motionAt("combined",3,100,true),motionAt("combined",1,100,true));
  assert.throws(()=>motionAt("unknown",.5,50,true));
 });
+
+
+test("depth strength is independent from camera radius and keeps the base camera path",()=>{
+ const low=motionAt("combined",.25,80,true,25),high=motionAt("combined",.25,80,true,100),flat=motionAt("combined",.25,80,true,0);
+ close(low.x,high.x);close(low.y,high.y);close(low.zoom,high.zoom);
+ close(flat.x,low.x);close(flat.y,low.y);close(flat.zoom,low.zoom);
+ assert.ok(Math.abs(low.dx)<Math.abs(high.dx));assert.ok(Math.abs(low.dy)<Math.abs(high.dy));assert.ok(low.dolly<high.dolly);
+ close(flat.dx,0);close(flat.dy,0);close(flat.dolly,0);
+ assert.deepEqual(motionAt("combined",.25,80,true),motionAt("combined",.25,80,true,80),"legacy caller must keep exact previous semantics");
+ assert.throws(()=>motionAt("combined",.5,50,true,NaN));
+});
