@@ -3,7 +3,7 @@ import {compileTimeline} from "./engine/timeline.js";
 import {SAFE_ZONES} from "./engine/design.js";
 import {NEUTRAL_PHOTO,photoSettings,setPhotoSettings} from "./engine/photo.js";
 import {generateDrafts} from "./engine/drafts.js";
-import {editScene,setTiming,appendScene,regenerateMotion,cropEligible,setGlobalMotion} from "./engine/edit.js";
+import {editScene,setTiming,appendScene,regenerateMotion,regenerateTransitions,regenerateStaging,cropEligible,setGlobalMotion} from "./engine/edit.js";
 import {saveProject,getProject,listProjects,deleteProject,storageEstimate,getOriginal,getDepth,storeDepth} from "./storage/projects.js";
 import {inspectMedia} from "./media/import.js";
 import {isZip,readZip,makeZip} from "./media/zip.js";
@@ -18,8 +18,8 @@ export async function start({root=document,packVersion=document.querySelector('m
   $("draft-generate").disabled=busy||!current?.project.media.length||!!current?.project.scenes.length;
   const d=selectedDraft();$("draft-select").disabled=busy||!drafts.length;$("draft-show").disabled=$("draft-play").disabled=busy||!d;$("draft-apply").disabled=busy||!d;$("draft-cancel").disabled=!controller;
   $("photo-save").disabled=$("photo-reset").disabled=busy||!current;$("scene-save").disabled=busy||!sceneId;$("text-save").disabled=busy||!sceneId;$("brand-save").disabled=busy||!current;$("profile-save").disabled=busy||!current;$("cover-design-save").disabled=$("cover-preview").disabled=busy||!ready;$("cover-design-remove").disabled=busy||!ready||current?.project.cover.type!=="designed";
-  $("timing-save").disabled=busy||!ready;$("timing-frames").disabled=busy||$("timing-mode").value!=="fixed";$("motion-regenerate").disabled=busy||!ready;
-  $("scene-regenerate").disabled=busy||!sceneId;$("global-motion-save").disabled=busy||!current;
+  $("timing-save").disabled=busy||!ready;$("timing-frames").disabled=busy||$("timing-mode").value!=="fixed";$("motion-regenerate").disabled=$("transition-regenerate").disabled=$("staging-regenerate").disabled=busy||!ready;
+  $("scene-regenerate").disabled=$("scene-transition-regenerate").disabled=$("scene-staging-regenerate").disabled=busy||!sceneId;$("global-motion-save").disabled=busy||!current;
   const p=current?.project,s=p?.scenes.find(s=>s.id===sceneId);
   $("smart-crop-scene").disabled=busy||!s||!cropEligible(p,s,{explicit:true});
   $("smart-crop-all").disabled=busy||!p?.scenes.some(s=>cropEligible(p,s));
@@ -154,6 +154,15 @@ export async function start({root=document,packVersion=document.querySelector('m
   await save(result.project);status(result.changed+" Szenenbewegungen neu erzeugt.");
  });}
  $("motion-regenerate").onclick=()=>regenerate(null);$("scene-regenerate").onclick=()=>regenerate(sceneId);
+ async function regenerateTransitionOrStaging(id,combined){await task(async()=>{
+  const result=combined?regenerateStaging(current.project,id):regenerateTransitions(current.project,id),motions=combined?result.motions:0,transitions=combined?result.transitions:result.changed;
+  if(!motions&&!transitions){status("Keine automatisch änderbaren Übergänge oder Bewegungen. Sperren und manuelle Einstellungen bleiben erhalten.");return;}
+  await save(result.project);status(combined?motions+" Bewegungen und "+transitions+" Übergänge neu erzeugt.":transitions+" Szenenübergänge neu erzeugt.");
+ });}
+ $("transition-regenerate").onclick=()=>regenerateTransitionOrStaging(null,false);
+ $("staging-regenerate").onclick=()=>regenerateTransitionOrStaging(null,true);
+ $("scene-transition-regenerate").onclick=()=>regenerateTransitionOrStaging(sceneId,false);
+ $("scene-staging-regenerate").onclick=()=>regenerateTransitionOrStaging(sceneId,true);
  async function smartCrop(id){await rendering(async signal=>{
   const e=current,explicit=id!==null,eligible=e.project.scenes.filter(s=>(!explicit||s.id===id)&&cropEligible(e.project,s,{explicit}));
   if(!eligible.length)throw Error("Keine geeigneten Fotoszenen.");

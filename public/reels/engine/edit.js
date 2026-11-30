@@ -107,7 +107,7 @@ export function regenerateMotion(raw,id=null){
  let changed=0;
  const scenes=p.scenes.map(s=>{
   if((id!==null&&s.id!==id)||s.locked||!s.enabled||s.manualOverrides.includes("motion")||s.mediaRefs.some(m=>byId.get(m).kind==="video"))return s;
-  const options=cfg.motion.filter(([type])=>!["parallax","rotate"].includes(type)||s.mediaRefs.length===1).filter(([type])=>type!=="split"||s.mediaRefs.length>1);
+  const options=cfg.motion.filter(([type])=>!["parallax","rotate"].includes(type)||s.mediaRefs.length===1).filter(([type])=>type!=="split"||s.mediaRefs.length>1).filter(([type])=>type!=="parallax"||(s.layout.type==="cover"&&(s.layout.zoom??1)===1));
   if(!options.length)return s;
   const i=options.findIndex(([type,direction])=>s.motion.type===type&&s.motion.direction===direction);
   const [type,direction]=options[(i+1)%options.length],motion={type,direction,intensity:type==="none"?0:cfg.intensity};
@@ -123,4 +123,34 @@ export function setGlobalMotion(raw,value){
 export function cropEligible(project,scene,{explicit=false}={}){
  const m=project.media.find(m=>m.id===scene.mediaRefs[0]);
  return scene.enabled&&!scene.locked&&scene.mediaRefs.length===1&&m?.kind==="image"&&scene.motion.type!=="parallax"&&(explicit||!scene.manualOverrides.some(k=>k==="layout"||k==="motion"));
+}
+
+
+// Keep scene order, frame allocations, source trims, covers, text and all
+// manual fields. Only still-to-still automatic transition boundaries rotate.
+const TRANSITION_CYCLES=Object.freeze({
+ "dynamic-sports":Object.freeze(["cut","slide","zoom","wipe"]),
+ "documentary":Object.freeze(["cut","crossfade"]),
+ "photo-collage":Object.freeze(["cut","wipe","slide","crossfade"]),
+ "cinematic-parallax":Object.freeze(["cut","crossfade","slide"])
+});
+export function regenerateTransitions(raw,id=null){
+ const p=normalizeProject(raw),cycle=TRANSITION_CYCLES[p.template.id],enabled=p.scenes.filter(s=>s.enabled),nextById=new Map(enabled.slice(0,-1).map((s,i)=>[s.id,enabled[i+1]]));
+ if(id!==null&&!p.scenes.some(s=>s.id===id))throw Error("Szene nicht gefunden.");
+ let changed=0;
+ const scenes=p.scenes.map(s=>{
+  if((id!==null&&s.id!==id)||!s.enabled||s.locked||s.manualOverrides.includes("transition"))return s;
+  const next=nextById.get(s.id);
+  if(!next||s.durationFrames<6||s.trim||next.trim)return s;
+  // Do not change the first displayed image of a locked incoming scene.
+  if(next.locked)return s;
+  const type=cycle[(cycle.indexOf(s.transitionOut.type)+1)%cycle.length];
+  if(type===s.transitionOut.type)return s;
+  changed++;return {...s,transitionOut:{type}};
+ });
+ return {project:withScenes(p,scenes),changed};
+}
+export function regenerateStaging(raw,id=null){
+ const motion=regenerateMotion(raw,id),transition=regenerateTransitions(motion.project,id);
+ return {project:transition.project,motions:motion.changed,transitions:transition.changed};
 }
