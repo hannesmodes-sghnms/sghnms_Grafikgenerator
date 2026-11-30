@@ -21,23 +21,16 @@ concurrency:
   cancel-in-progress: true
 jobs:
   benchmark:
-    if: github.head_ref == 'feat/reel-mvp-integrated-benchmark' || github.event_name == 'workflow_dispatch'
+    if: github.head_ref == 'feat/reel-mvp-integrated-acceptance' || github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix:
-        codec: ${{ fromJSON(github.event_name == 'pull_request' && '["hevc"]' || inputs.codec == 'avc' && '["avc"]' || inputs.codec == 'hevc' && '["hevc"]' || '["avc","hevc"]') }}
-        template: ${{ fromJSON(github.event_name == 'pull_request' && '["cinematic-parallax"]' || inputs.template != 'all' && format('["{0}"]', inputs.template) || '["dynamic-sports","documentary","photo-collage","cinematic-parallax"]') }}
+        codec: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.codec == 'avc' && '["avc"]' || inputs.codec == 'hevc' && '["hevc"]' || '["avc","hevc"]') }}
+        template: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.template != 'all' && format('["{0}"]', inputs.template) || '["dynamic-sports","documentary","photo-collage","cinematic-parallax"]') }}
     runs-on: macos-15-intel
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      # Targeted PR retry may reuse prior evidence only if nothing else changed.
-      - name: Verify unchanged production and fixture inputs
-        if: github.event_name == 'pull_request'
-        run: |
-          git diff --exit-code 0796f4d2c7235bf266feb517fbc927a017a083c0 HEAD -- . ':(exclude).github/workflows/reel-mvp-benchmark.yml' ':(exclude)scripts/probe-reel-mvp-benchmark.cjs' ':(exclude)docs/reelgenerator/MVP_INTEGRATED_BENCHMARK.md'
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -65,8 +58,29 @@ jobs:
           path: mvp-benchmark-${{ matrix.codec }}.json
           retention-days: 7
 
+  acceptance-summary:
+    if: github.head_ref == 'feat/reel-mvp-integrated-acceptance' || (github.event_name == 'workflow_dispatch' && inputs.codec == 'all' && inputs.template == 'all')
+    needs: benchmark
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: mvp-benchmark-*
+          path: benchmark-results
+      - run: node scripts/summarize-reel-mvp-benchmark.cjs benchmark-results
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mvp-acceptance-summary
+          path: mvp-acceptance-summary.json
+          retention-days: 7
+
   webkit-depth-diagnostic:
-    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'feat/reel-mvp-hardening'
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-15-intel
     timeout-minutes: 8
     steps:

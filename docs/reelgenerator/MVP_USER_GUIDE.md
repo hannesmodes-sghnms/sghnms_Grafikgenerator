@@ -1,0 +1,26 @@
+# Reelgenerator – Bedienung des MVP
+
+Stand 30.11.2026. Nur opt-in, keine öffentliche Freigabe. [Generator öffnen](https://hannesmodes-sghnms.github.io/sghnms_Grafikgenerator/?reel=true), dann Reel-Tab wählen. Ohne exakten Parameter bleibt der Grafikgenerator Standard. Der Parameter ist keine Zugangskontrolle.
+
+## Ein Reel erstellen
+
+1. Projekttitel eingeben. Entweder Template wählen und Projekt anlegen oder direkt Dateien über „Oder direkt mit Medien starten“ auswählen. Beim Medieneinstieg ist Dynamic Sports vorläufig gesetzt; vor Szenenerstellung kann das Template gewechselt werden.
+2. Fotos/Videos per Auswahl, Drag & Drop, ZIP oder dateibasierter Zwischenablage hinzufügen. Fehler werden pro Datei gemeldet. JPEG, PNG, WebP; HEIC/HEIF und MP4/MOV nur bei nativer Dekodierbarkeit. Bei nicht unterstütztem HEIC lokal in JPEG/PNG konvertieren. Originaldateien bleiben unverändert.
+3. Vor dem ersten Entwurf Medien in der Bibliothek nach oben/unten verschieben. Danach Szenen sortieren; das Template ist vor versehentlicher Neugenerierung geschützt.
+4. Zieldauer optional einstellen und drei Entwürfe erzeugen. Vorschau vergleichen, einen Entwurf übernehmen. Alle ausgewählten Medien bleiben berücksichtigt. Je nach Material können Varianten ähnlich sein.
+5. Szenen bearbeiten: Reihenfolge, Dauer, Layout/Ausschnitt, Bewegung/Richtung, Übergang, Bildoptimierung, Text und optionales SG-Branding. Sperren und manuelle Overrides schützen vor automatischer Regenerierung. Bewegungen und Übergänge können separat oder gemeinsam regeneriert werden; keine vollständige Neugruppierung. Bei fester Gesamtlänge werden nur zulässige Szenen angepasst.
+6. Smart Crop analysiert lokal Fotos ohne Identifizierung. Gruppen/unklare Motive bleiben konservativ vollständig sichtbar; manuell kontrollieren. Cinematic Parallax benötigt WebGL2 und echte lokal berechnete Tiefenkarten. Erstberechnung kann lange dauern. Wenn 3D nicht funktioniert, manuell 2D wählen oder einen unterstützten Browser verwenden; keine stille Umstellung.
+7. Bei Videos Ausschnitt über Start-/Endframe setzen, 30 Frames = 1 Sekunde. Originalton ist standardmäßig aus; pro Szene aktivieren, Lautstärke/Fades einstellen. Die Vorschau bleibt stumm. Keine Musikimporte, Musik anschließend außerhalb des Generators.
+8. Gesamtes Reel oder ausgewählte Szene abspielen. Direkte Frame-Auswahl, optionales Scrubbing, Full-HD-Einzelbild und Safe-Zone-Hilfe. Hilfslinien erscheinen nicht im Export.
+9. Cover als Frame oder mit eigenständigem Titel gestalten. Standardauflösung 1080 × 1920, 30 FPS. Qualität kompakt/Standard/hoch; HEVC bevorzugt, AVC ausdrücklich auswählen, wenn erforderlich. Kein stiller Codec- oder Audio-Fallback. Export als MP4, PNG oder ZIP. Datei im Browser herunterladen und manuell veröffentlichen. Fortschritt und Abbruch verfügbar.
+10. Projekte bleiben in diesem Browser; später über Projektliste öffnen. Gezieltes Löschen entfernt Originale und Tiefenkarten. Kein Cloud-Backup oder geräteübergreifender Transfer.
+
+## Offline und Fehler
+
+Vor dem Offline-Einsatz online das Offline-Paket bereitstellen und vollständigen Status prüfen. Optional dauerhaften Speicher anfragen. Updates werden beim Schließen aller Generator-Tabs aktiviert. Browserdaten können trotz lokaler Speicherung verloren gehen; Originale separat behalten. Keine privaten Medien in GitHub, Codespaces, CI oder Diagnosen hochladen.
+
+Bei Fehlern zunächst Status/technische Exportdiagnose prüfen. JSON über „Technische Diagnose als JSON herunterladen“ sichern. Der exportierte Bericht enthält technische Werte, keine Projekttitel, Dateinamen, Texte oder Medien; vor Weitergabe trotzdem prüfen. Bei Codec-/AAC-Fehler explizit andere unterstützte Option wählen. Bei Tiefen-Timeout keine Wiederholungsschleife, anderen Browser oder manuell bestätigte 2D-Bewegung verwenden.
+
+## Bekannte Grenzen
+
+MVP hat vier Templates; erweiterte Historie, eigene Presets, Daten-Reels und weitere 3D-Funktionen später. Realgeräte-/Instagram-/visuelle Abnahme, 120s-Performanceziel und WebKit-Modellinitialisierung nicht vollständig bestätigt. Aktueller Stand in [Anforderungsmatrix](MVP_REQUIREMENT_AUDIT.md) und [Abnahmekandidat](MVP_ACCEPTANCE_GATE.md). 
