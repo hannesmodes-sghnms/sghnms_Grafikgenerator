@@ -17,7 +17,7 @@ async function main(){
  const today=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Berlin"}).format(new Date());
  const pick=(data,complete)=>data.matches.filter(m=>valid(m)&&m.date<=today&&(!complete||finished(m))).sort((a,b)=>b.date.localeCompare(a.date))[0]?.date;
  const normalDay=pick(regular,true),incDay=pick(inclusion,true);assert.ok(normalDay&&incDay);
- // Minimal in-memory contracts for the four deliberate Reel reads. Keep
+ // Minimal in-memory contracts for the five deliberate Reel reads. Keep
  // graphics fixtures and the existing published read-only snapshot unchanged.
  const stamp="2026-11-29T12:00:00Z",point={round:1,position:1,played:1,points:2};
  const analytics=new Map([
@@ -26,6 +26,7 @@ async function main(){
  ]);
  analytics.set("/sghnms_analytics/data/coverage.json",{generatedAt:stamp,finishedMatches:1,analysesAvailable:1,endpointCoverage:{eventsAvailable:1,lineupsAvailable:1,bothAvailable:1},verifiedAnalytics:{eligibleMatches:1,excludedMatches:0},verification:{eventScoreMatchesOfficial:1,durationMatchesExpected:1},teams:[{id:"86805",label:"HERREN 1",finishedMatches:1,eventsAvailable:1,lineupsAvailable:1,bothAvailable:1,analyticsEligible:1,analyticsExcluded:0}],warningSummary:[]});
  analytics.set("/sghnms_analytics/data/quality.json",{generatedAt:stamp,matches:[{id:1,date:"2026-11-29",ownTeamId:"86805",quality:{status:"verified",officialScore:{home:1,away:2},eventsAvailable:true,lineupsAvailable:true,analyticsEligible:true,eventScoreMatchesOfficial:true,durationMatchesExpected:true,warnings:[]}}]});
+ analytics.set("/sghnms_analytics/data/upcoming-team-matches.json",{generatedAt:stamp,matches:[]});
  const analyticsRequests=urls=>urls.filter(u=>new URL(u).pathname.startsWith("/sghnms_analytics/data/"));
  const server=http.createServer((req,res)=>{
   const u=new URL(req.url,"http://127.0.0.1"),f=path.resolve(root,"."+u.pathname+(u.pathname.endsWith("/")?"index.html":""));
@@ -85,7 +86,7 @@ async function main(){
      await page.locator("#reel-editor-host").locator("#create-project").click();
      await page.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("project-title")?.textContent?.startsWith("Tab CI")&&!s.getElementById("create-project").disabled;});
      await page.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("data-source").textContent.startsWith("Aktuell geladen")&&!s.getElementById("data-refresh").disabled;});
-     assert.deepEqual(analyticsRequests(requests).map(u=>new URL(u).pathname).sort(),[...analytics.keys()].sort(),"Exactly four allowlisted aggregate reads after deliberate entry");
+     assert.deepEqual(analyticsRequests(requests).map(u=>new URL(u).pathname).sort(),[...analytics.keys()].sort(),"Exactly five allowlisted aggregate reads after deliberate entry");
      assert.ok(!requests.some(u=>/\/vendor\/(mediabunny|reel-depth|reel-person)\//.test(u)));
      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
      assert.match(await page.locator('#reel-panel a[href="./reel-poc/offline/reference.html?reel=true"]').getAttribute("href"),/^\.\/reel-poc\/offline\/reference\.html\?reel=true$/);
@@ -96,7 +97,7 @@ async function main(){
      await page.locator("#reel-tab").click();await page.locator("#reel-editor-host").locator("#project-title").waitFor();
      assert.equal(await page.locator("#reel-editor-host").locator("#project-title").textContent(),"Tab CI "+viewport.width);
      assert.equal(requests.filter(u=>/\/reels\//.test(u)).length,n,"Editor not remounted");
-     assert.equal(analyticsRequests(requests).length,4,"No duplicate catalog refresh on tab switch");
+     assert.equal(analyticsRequests(requests).length,5,"No duplicate catalog refresh on tab switch");
      await page.locator("#graphics-tab").click();
     }
    }
