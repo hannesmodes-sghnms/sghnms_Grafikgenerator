@@ -2,6 +2,7 @@ import {normalizeProject,FPS} from "./project.js";
 import {compileTimeline,frameAt} from "./timeline.js";
 import {loadEdo} from "../../reel-poc/shared/edo.js";
 import {drawText,textLayout,SG_COLORS} from "./design.js";
+import {photoSettings,adjustPixels,blurPixels} from "./photo.js";
 const active=signal=>{if(signal?.aborted)throw new DOMException("Abgebrochen","AbortError");};
 const ease=t=>t*t*(3-2*t);
 const clamp=n=>Math.max(0,Math.min(1,n));
@@ -29,14 +30,14 @@ export function fit(sw,sh,dw,dh,{mode="cover",focusX=.5,focusY=.5,zoom=1}={}){
  return {x:w>dw?(dw-w)*clamp(focusX):(dw-w)/2,y:h>dh?(dh-h)*clamp(focusY):(dh-h)/2,w,h};
 }
 export function sceneTransform(scene,phase,global){
- const t=motionPhase(phase,scene.motion.curve),strength=scene.motion.intensity*global;let {focusX,focusY}=scene.layout,zoom=1;
+ const t=motionPhase(phase,scene.motion.curve),strength=scene.motion.intensity*global;let {focusX,focusY}=scene.layout,zoom=scene.layout.zoom??1;
  if(scene.motion.type==="pan"){
   const p=(t-.5)*strength;
   if(scene.motion.direction==="left-to-right")focusX=clamp(focusX+p);
   if(scene.motion.direction==="right-to-left")focusX=clamp(focusX-p);
   if(scene.motion.direction==="up")focusY=clamp(focusY-p);
   if(scene.motion.direction==="down")focusY=clamp(focusY+p);
- }else if(scene.motion.type==="zoom")zoom=1+.18*strength*(scene.motion.direction==="in"?t:1-t);
+ }else if(scene.motion.type==="zoom")zoom*=1+.18*strength*(scene.motion.direction==="in"?t:1-t);
  const angle=scene.motion.type==="rotate"?(t-.5)*Math.PI/30*strength*(scene.motion.direction==="clockwise"?1:-1):0;
  return {focusX,focusY,zoom,angle};
 }
@@ -82,12 +83,12 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
  }
  async function closeResident(){
   if(!resident)return;const r=resident;resident=null;
-  try{await r.iterator?.return?.();}finally{r.input?.dispose();try{r.parallax?.dispose();}finally{if(r.depthCanvas){r.depthCanvas.width=1;r.depthCanvas.height=1;}if(r.glCanvas){r.glCanvas.width=1;r.glCanvas.height=1;}for(const image of r.images||[]){image.width=1;image.height=1;}}}
+  try{await r.iterator?.return?.();}finally{r.input?.dispose();try{r.parallax?.dispose();}finally{if(r.depthCanvas){r.depthCanvas.width=1;r.depthCanvas.height=1;}if(r.glCanvas){r.glCanvas.width=1;r.glCanvas.height=1;}if(r.background){r.background.width=1;r.background.height=1;}for(const image of r.images||[]){image.width=1;image.height=1;}}}
  }
  async function imageProxy(blob,meta){
   const u=URL.createObjectURL(blob),im=new Image();
   try{im.src=u;await im.decode();active(signal);if(im.naturalWidth!==meta.width||im.naturalHeight!==meta.height)throw Error("Bildmetadaten stimmen nicht mehr überein.");
-   const scale=Math.min(1,1920/Math.max(meta.width,meta.height)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(meta.width*scale));c.height=Math.max(1,Math.round(meta.height*scale));c.getContext("2d",{alpha:false}).drawImage(im,0,0,c.width,c.height);return c;
+   const scale=Math.min(1,1920/Math.max(meta.width,meta.height)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(meta.width*scale));c.height=Math.max(1,Math.round(meta.height*scale));const x=c.getContext("2d",{alpha:false}),settings=photoSettings(p,meta.id);x.drawImage(im,0,0,c.width,c.height);if(Object.values(settings).some(Boolean)){const pixels=x.getImageData(0,0,c.width,c.height);adjustPixels(pixels.data,c.width,c.height,settings);x.putImageData(pixels,0,0);}return c;
   }finally{im.removeAttribute("src");URL.revokeObjectURL(u);}
  }
  async function openScene(s,localFrame){
@@ -102,6 +103,7 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
     if(w!==m.width||h!==m.height||Math.floor((end-first)*FPS+1e-6)!==m.sourceFrames)throw Error("Videometadaten stimmen nicht mehr überein.");
     const scale=Math.min(1,1920/Math.max(w,h));r.sink=new mb.CanvasSink(track,{width:Math.max(1,Math.round(w*scale)),height:Math.max(1,Math.round(h*scale)),fit:"contain",poolSize:1});r.first=first;
    }
+   if(s.layout.background==="blur"){const c=document.createElement("canvas");c.width=64;c.height=114;const x=c.getContext("2d",{alpha:false}),im=r.images[0],f=fit(im.width,im.height,c.width,c.height);x.drawImage(im,f.x,f.y,f.w,f.h);const pixels=x.getImageData(0,0,c.width,c.height);blurPixels(pixels.data,c.width,c.height);x.putImageData(pixels,0,0);r.background=c;}
    if(s.motion.type==="parallax"){
     const m=media.get(s.mediaRefs[0]),artifact=await loadDepth(m.id);active(signal);
     const {depthCanvas}=await import("./depth-artifact.js"),{createMotionRenderer}=await import("../../reel-poc/depth/motion-renderer.js");
@@ -141,6 +143,7 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
   if(resident?.id!==s.id){clearTransition();await openScene(s,at.localFrame);}
   const r=resident,video=r.sink?await sampleVideo(r,s,at.localFrame):null;active(signal);
   ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";ctx.fillStyle="#20385b";ctx.fillRect(0,0,1080,1920);
+  if(r.background){ctx.drawImage(r.background,0,0,1080,1920);ctx.fillStyle="rgba(0,0,0,.25)";ctx.fillRect(0,0,1080,1920);}
   const transform=sceneTransform(s,at.phase,p.globalMotionIntensity);
   if(r.parallax){r.parallax.draw(motionPhase(at.phase,s.motion.curve),s.motion.direction,s.motion.intensity*p.globalMotionIntensity*100,true,{focusX:s.layout.focusX,focusY:s.layout.focusY});ctx.drawImage(r.glCanvas,0,0);parallaxFrames++;}
   else if(s.layout.type==="collage")animatedCollageRects(r.images.length,s,at.phase,p.globalMotionIntensity).forEach((box,i)=>paint(r.images[i],box,{mode:"cover",...transform}));

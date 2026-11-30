@@ -72,7 +72,7 @@ export function editScene(raw,id,action){
    if(s.trim&&(!Number.isSafeInteger(start)||start<0))throw Error("Ungültiger Trim-Start.");
    const trim=s.trim?{startFrame:start,endFrameExclusive:start+d}:null;
    if(trim&&trim.endFrameExclusive>m.sourceFrames)throw Error("Szenendauer überschreitet den Videoclip.");
-   const layout={...s.layout,type:action.layout,focusX:action.focusX??s.layout.focusX,focusY:action.focusY??s.layout.focusY},motion={type:action.motionType,direction:action.direction,intensity:action.intensity,...((action.curve??s.motion.curve??"smooth")==="smooth"?{}:{curve:action.curve??s.motion.curve})};
+   const layout={type:action.layout,focusX:action.focusX??s.layout.focusX,focusY:action.focusY??s.layout.focusY,...((action.zoom??s.layout.zoom??1)===1?{}:{zoom:action.zoom??s.layout.zoom}),...(action.layout==="contain"&&(action.background??s.layout.background)==="blur"?{background:"blur"}:{})},motion={type:action.motionType,direction:action.direction,intensity:action.intensity,...((action.curve??s.motion.curve??"smooth")==="smooth"?{}:{curve:action.curve??s.motion.curve})};
    const transitionOut={type:action.transition??s.transitionOut.type};
    const overrides=new Set(s.manualOverrides);
    if(d!==s.durationFrames)overrides.add("duration");

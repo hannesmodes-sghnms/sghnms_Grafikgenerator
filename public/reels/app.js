@@ -1,6 +1,7 @@
 import {createProject,createScene,MAX_FRAMES,DEFAULT_AUDIO} from "./engine/project.js";
 import {compileTimeline} from "./engine/timeline.js";
 import {SAFE_ZONES} from "./engine/design.js";
+import {NEUTRAL_PHOTO,photoSettings,setPhotoSettings} from "./engine/photo.js";
 import {generateDrafts} from "./engine/drafts.js";
 import {editScene,setTiming,appendScene,regenerateMotion,cropEligible,setGlobalMotion} from "./engine/edit.js";
 import {saveProject,getProject,listProjects,deleteProject,storageEstimate,getOriginal,getDepth,storeDepth} from "./storage/projects.js";
@@ -16,7 +17,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  function controls(){for(const e of $("workspace").querySelectorAll("button,input,select,textarea"))e.disabled=busy;const ready=!!current&&compileTimeline(current.project).totalFrames>0;for(const id of ["preview-frame","preview-show","preview-play","cover-frame","export-cover","export-hevc","export-avc"])$(id).disabled=busy||!ready;$("render-cancel").disabled=!controller;$("export-zip").disabled=busy||!ready;$("paste-zone").disabled=busy||!current;
   $("draft-generate").disabled=busy||!current?.project.media.length||!!current?.project.scenes.length;
   const d=selectedDraft();$("draft-select").disabled=busy||!drafts.length;$("draft-show").disabled=$("draft-play").disabled=busy||!d;$("draft-apply").disabled=busy||!d;$("draft-cancel").disabled=!controller;
-  $("scene-save").disabled=busy||!sceneId;$("text-save").disabled=busy||!sceneId;$("brand-save").disabled=busy||!current;$("profile-save").disabled=busy||!current;$("cover-design-save").disabled=$("cover-preview").disabled=busy||!ready;$("cover-design-remove").disabled=busy||!ready||current?.project.cover.type!=="designed";
+  $("photo-save").disabled=$("photo-reset").disabled=busy||!current;$("scene-save").disabled=busy||!sceneId;$("text-save").disabled=busy||!sceneId;$("brand-save").disabled=busy||!current;$("profile-save").disabled=busy||!current;$("cover-design-save").disabled=$("cover-preview").disabled=busy||!ready;$("cover-design-remove").disabled=busy||!ready||current?.project.cover.type!=="designed";
   $("timing-save").disabled=busy||!ready;$("timing-frames").disabled=busy||$("timing-mode").value!=="fixed";$("motion-regenerate").disabled=busy||!ready;
   $("scene-regenerate").disabled=busy||!sceneId;$("global-motion-save").disabled=busy||!current;
   const p=current?.project,s=p?.scenes.find(s=>s.id===sceneId);
@@ -100,7 +101,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   if(m.kind==="image"&&s.mediaRefs.length===1)options.push(["rotate:clockwise","Dezente Rotation rechts"],["rotate:counterclockwise","Dezente Rotation links"]);
   if(m.kind==="image"&&s.mediaRefs.length===1)options.push(["parallax:slide","3D Slide"],["parallax:crane","3D Crane"],["parallax:dolly","3D Dolly"]);
   for(const [v,label] of options)option($("scene-motion"),v,label);$("scene-motion").value=s.motion.type+":"+s.motion.direction;$("scene-intensity").value=String(s.motion.intensity*100);$("scene-curve").value=s.motion.curve??"smooth";$("scene-transition").value=s.transitionOut.type;
-  $("scene-focus-x").value=String(s.layout.focusX);$("scene-focus-y").value=String(s.layout.focusY);
+  $("scene-focus-x").value=String(s.layout.focusX);$("scene-focus-y").value=String(s.layout.focusY);$("scene-zoom").value=s.layout.zoom??1;$("scene-background").value=s.layout.background??"sg";
   const replacements=$("scene-replacements");replacements.replaceChildren();
   s.mediaRefs.forEach((ref,slot)=>{
    const old=current.project.media.find(m=>m.id===ref),label=document.createElement("label"),select=document.createElement("select"),apply=button("Medium "+(slot+1)+" austauschen",()=>task(()=>mutateScene(s.id,{type:"replace",slot,mediaId:select.value},"Medium ausgetauscht. Original bleibt erhalten.")));
@@ -192,8 +193,13 @@ export async function start({root=document,packVersion=document.querySelector('m
   const trimStart=s?Number($("scene-trim-start").value):null,durationFrames=Number($("scene-frames").value);
   if(s&&Number($("scene-trim-end").value)-trimStart!==durationFrames)throw Error("Trim und Szenendauer stimmen nicht überein.");
   const audio=s?{originalAudioEnabled:$("scene-audio-enabled").checked,audioSettings:{volume:Number($("scene-audio-volume").value)/100,fadeInFrames:Number($("scene-audio-fade-in").value),fadeOutFrames:Number($("scene-audio-fade-out").value)},trimStart}:{};
-  await mutateScene(sceneId,{type:"settings",durationFrames,...audio,layout:$("scene-layout").value,motionType,direction,intensity:Number($("scene-intensity").value)/100,focusX:Number($("scene-focus-x").value),focusY:Number($("scene-focus-y").value),curve:$("scene-curve").value,transition:$("scene-transition").value},"Szeneneinstellungen gespeichert.");
+  await mutateScene(sceneId,{type:"settings",durationFrames,...audio,layout:$("scene-layout").value,motionType,direction,intensity:Number($("scene-intensity").value)/100,focusX:Number($("scene-focus-x").value),focusY:Number($("scene-focus-y").value),zoom:Number($("scene-zoom").value),background:$("scene-background").value,curve:$("scene-curve").value,transition:$("scene-transition").value},"Szeneneinstellungen gespeichert.");
  });};
+ const photoKeys=Object.keys(NEUTRAL_PHOTO);
+ function fillPhoto(){if(!current)return;const id=$("photo-target").value,settings=id==="all"?current.project.photoDefaults??NEUTRAL_PHOTO:photoSettings(current.project,id);for(const k of photoKeys)$("photo-"+k).value=Math.round(settings[k]*100);$("photo-hint").textContent=id==="all"?"Projektstandard für alle Fotos ohne individuellen Wert.":current.project.photoOverrides?.some(x=>x.mediaId===id)?"Individuelle Einstellungen aktiv.":"Verwendet den Projektstandard.";}
+ $("photo-target").onchange=fillPhoto;
+ async function updatePhoto(reset){const id=$("photo-target").value,settings=reset?null:Object.fromEntries(photoKeys.map(k=>[k,Number($("photo-"+k).value)/100]));await save(setPhotoSettings(current.project,id==="all"?null:id,settings));$("photo-target").value=id;fillPhoto();status(reset?"Bildoptimierung zurückgesetzt.":"Bildoptimierung gespeichert.");}
+ $("photo-form").onsubmit=e=>{e.preventDefault();task(()=>updatePhoto(false));};$("photo-reset").onclick=()=>task(()=>updatePhoto(true));
  function render(){
   clearDrafts();$("draft-seconds").value="";$("crop-report").textContent="";$("depth-report").textContent="";hideDepth();
   $("editor").hidden=!current;if(!current){clearOutput();sceneId=null;$("scene-form").hidden=true;$("text-form").hidden=true;return;}const p=current.project,t=compileTimeline(p);resetPreview(t);
@@ -204,14 +210,14 @@ export async function start({root=document,packVersion=document.querySelector('m
   const co=p.cover.overlays?.[0];$("cover-text").value=co?.text??"";$("cover-font").value=co?.font??"Edo";$("cover-y").value=co?.y??.55;$("cover-size").value=(co?.size??.12)*100;guides();
   $("global-motion").value=String(p.globalMotionIntensity*100);$("timing-mode").value=p.timingMode;$("timing-frames").value=p.fixedFrames??Math.max(1,t.totalFrames);dragged=null;
   $("draft-hint").textContent=p.scenes.length?"Bestehende Szenen bleiben geschützt. Neue Entwürfe nur ohne Szenen.":p.media.length?"Automatische Empfehlung oder eigene Zieldauer. Alle Medien bleiben in Importreihenfolge.":"Zuerst Medien importieren.";
-  $("media").replaceChildren();$("scenes").replaceChildren();
+  $("media").replaceChildren();$("scenes").replaceChildren();const previousPhoto=$("photo-target").value;$("photo-target").replaceChildren();option($("photo-target"),"all","Projektstandard");p.media.forEach((m,i)=>{if(m.kind==="image")option($("photo-target"),m.id,"Foto "+(i+1));});$("photo-target").value=p.media.some(m=>m.id===previousPhoto&&m.kind==="image")?previousPhoto:"all";fillPhoto();
   p.media.forEach((m,i)=>{
    const refs=p.scenes.filter(s=>s.mediaRefs.includes(m.id)).length,actions=[button("Szene hinzufügen",()=>task(async()=>{
     const available=current.project.timingMode==="fixed"?current.project.fixedFrames:MAX_FRAMES-compileTimeline(current.project).totalFrames,d=Math.min(90,available,m.kind==="video"?m.sourceFrames:90);if(d<1)throw Error("Maximale Reel-Länge erreicht.");
     const s=createScene({sceneId:uid(),mediaId:m.id,durationFrames:d,trim:m.kind==="video"?{startFrame:0,endFrameExclusive:d}:null});
     await save(appendScene(current.project,s));status("Szene hinzugefügt.");
    }))];
-   if(!refs)actions.push(button("Medium entfernen",()=>task(async()=>{if(!confirm("Dieses lokale Medium entfernen?"))return;await save({...current.project,media:current.project.media.filter(x=>x.id!==m.id)});status("Medium entfernt.");}),"danger"));
+   if(!refs)actions.push(button("Medium entfernen",()=>task(async()=>{if(!confirm("Dieses lokale Medium entfernen?"))return;const next=m.kind==="image"?setPhotoSettings(current.project,m.id,null):current.project;await save({...next,media:next.media.filter(x=>x.id!==m.id)});status("Medium entfernt.");}),"danger"));
    item($("media"),(m.kind==="image"?"Foto ":"Video ")+(i+1),m.width+" × "+m.height+" · "+size(m.bytes)+" · "+refs+" Szenen",actions);
   });
   p.scenes.forEach((s,i)=>{
