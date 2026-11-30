@@ -36,9 +36,9 @@ export function drawDataScene(ctx,model,phase){
   });
   text(n(t.goalsFor)+" : "+n(t.goalsAgainst),540,1080,150,WHITE,936,"center");
   text("TORE IN DER AUSWAHL",540,1180,46,MUTED,936,"center");
-  const latest=model.pair.rows.at(-1);
-  text("LETZTES DUELL IN DER AUSWAHL",72,1330,36,MUTED);
-  text(latest.date+" · "+latest.own+":"+latest.other,72,1395,54,WHITE);
+  const latest=model.pair.rows.at(-1),sameDay=model.pair.rows.filter(r=>r.date===latest.date);
+  text(sameDay.length===1?"LETZTES DUELL IN DER AUSWAHL":"MEHRERE DUELLE AM LETZTEN DATUM",72,1330,36,MUTED);
+  text(latest.date+" · "+(sameDay.length===1?latest.own+":"+latest.other:sameDay.length+" Spiele"),72,1395,54,WHITE);
   text("NUR BELEGTE SPIELE MIT MANNSCHAFTS-ID",72,1450,32,MUTED);
  }else if(type==="count-up"||type==="result"){
   const own=type==="result"?state.own:state.totals.goalsFor,other=type==="result"?state.other:state.totals.goalsAgainst;
