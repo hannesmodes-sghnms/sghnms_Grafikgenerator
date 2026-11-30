@@ -2,9 +2,9 @@
 import {normalizePhoto} from "./photo.js";
 export const SCHEMA_VERSION=1,FPS=30,MAX_FRAMES=90*FPS;
 export const DEFAULT_AUDIO=Object.freeze({volume:1,fadeInFrames:3,fadeOutFrames:3});
-export const TRANSITION_TYPES=Object.freeze(["cut","crossfade","slide","zoom","wipe"]);
+export const TRANSITION_TYPES=Object.freeze(["cut","crossfade","slide","zoom","wipe","motion-blur"]);
 export const MOTION_CURVES=Object.freeze(["smooth","linear","accelerate","decelerate"]);
-export const TEMPLATE_IDS=Object.freeze(["dynamic-sports","documentary","photo-collage","cinematic-parallax"]);
+export const TEMPLATE_IDS=Object.freeze(["dynamic-sports","documentary","photo-collage","cinematic-parallax","editorial","product-showcase"]);
 const fail=message=>{throw new Error(message);};
 const object=(v,keys,label)=>{if(!v||typeof v!=="object"||Array.isArray(v)||Object.getPrototypeOf(v)!==Object.prototype||Object.keys(v).some(k=>!keys.includes(k)))fail("Invalid "+label);return v;};
 const integer=(v,min,max,label)=>{if(!Number.isSafeInteger(v)||v<min||v>max)fail("Invalid "+label);return v;};
@@ -30,7 +30,7 @@ function readOverlays(input){
   const color=v=>{if(typeof v!=="string"||!/^#[0-9A-Fa-f]{6}$/.test(v))fail("Invalid overlay color");return v.toUpperCase();};
   const font=choice(o.font,["Edo","Bebas Neue"],"overlay font"),fill=color(o.fill),stroke=color(o.stroke);
   if(font==="Edo"&&(fill!=="#FFFFFF"||stroke!=="#000000"))fail("Edo overlay requires white fill and black stroke");
-  return {id:id(o.id,"overlay ID"),text:text(o.text,500,"overlay text"),font,x:number(o.x,0,1,"overlay x"),y:number(o.y,0,1,"overlay y"),size:number(o.size,.005,.5,"overlay size"),fill,stroke,...(o.animation!==undefined&&choice(o.animation,["static","fade","rise"],"text animation")!=="static"?{animation:o.animation}:{}),...(o.wrap!==undefined&&bool(o.wrap,"wrap")?{wrap:true}:{})};
+  return {id:id(o.id,"overlay ID"),text:text(o.text,500,"overlay text"),font,x:number(o.x,0,1,"overlay x"),y:number(o.y,0,1,"overlay y"),size:number(o.size,.005,.5,"overlay size"),fill,stroke,...(o.animation!==undefined&&choice(o.animation,["static","fade","rise","scale"],"text animation")!=="static"?{animation:o.animation}:{}),...(o.wrap!==undefined&&bool(o.wrap,"wrap")?{wrap:true}:{})};
  });
  unique(overlays.map(o=>o.id),"overlay ID");
  return overlays;
@@ -42,16 +42,18 @@ function readScene(raw,media){
  const durationFrames=integer(s.durationFrames,1,MAX_FRAMES,"scene duration");
  const assets=refs.map(x=>media.get(x)),video=assets.some(x=>x.kind==="video");
  if(video&&(refs.length!==1||assets[0].kind!=="video"))fail("Video scene requires exactly one video");
- const layout=object(s.layout,["type","focusX","focusY","zoom","background"],"layout"),layoutType=choice(layout.type,["contain","cover","collage"],"layout type");
+ const layout=object(s.layout,["type","focusX","focusY","zoom","background","composition","mask","motionBlur"],"layout"),layoutType=choice(layout.type,["contain","cover","collage"],"layout type");
  if((layoutType==="collage")!==(refs.length>1))fail("Collage requires multiple images");
  const zoom=number(layout.zoom??1,1,3,"layout zoom"),background=choice(layout.background??"sg",["sg","blur"],"layout background");
  if(layoutType!=="contain"&&background!=="sg")fail("Blur background requires contain layout");
  if(video&&background==="blur")fail("Blur background currently requires a photo");
+ const composition=choice(layout.composition??"full",["full","editorial","product"],"composition"),mask=choice(layout.mask??"none",["none","rounded","ellipse","reveal"],"mask"),motionBlur=bool(layout.motionBlur??false,"motion blur");
+ if((composition!=="full"||mask!=="none"||motionBlur)&&(video||refs.length!==1))fail("Creative composition requires a single photo");
  const motion=object(s.motion,["type","direction","intensity","curve"],"motion"),motionType=choice(motion.type,["none","pan","zoom","rotate","split","parallax"],"motion type");
  const direction=choice(motion.direction,["none","left-to-right","right-to-left","up","down","in","out","clockwise","counterclockwise","open","close","slide","crane","dolly"],"motion direction");
  const compatible={none:["none"],pan:["left-to-right","right-to-left","up","down"],zoom:["in","out"],rotate:["clockwise","counterclockwise"],split:["open","close"],parallax:["slide","crane","dolly"]};
  if(!compatible[motionType].includes(direction)||(motionType==="parallax"||motionType==="rotate")&&(video||refs.length!==1)||motionType==="split"&&refs.length<2)fail("Invalid motion for scene");
- if(motionType==="parallax"&&zoom!==1)fail("Manual zoom not supported with parallax");
+ if(motionType==="parallax"&&(zoom!==1||composition!=="full"||mask!=="none"||motionBlur))fail("Manual zoom or creative composition not supported with parallax");
  const curve=choice(motion.curve===undefined?"smooth":motion.curve,MOTION_CURVES,"motion curve");
  const transition=object(s.transitionOut,["type"],"transition"),transitionType=choice(transition.type,TRANSITION_TYPES,"transition type");
  let trim=null;
@@ -63,11 +65,11 @@ function readScene(raw,media){
  if(s.audioSettings!==undefined){if(!video)fail("Image cannot have audio settings");const a=object(s.audioSettings,["volume","fadeInFrames","fadeOutFrames"],"audio settings");audioSettings={volume:number(a.volume,0,1,"audio volume"),fadeInFrames:integer(a.fadeInFrames,0,30,"audio fade in"),fadeOutFrames:integer(a.fadeOutFrames,0,30,"audio fade out")};if(JSON.stringify(audioSettings)===JSON.stringify(DEFAULT_AUDIO))audioSettings=null;}
  const overlays=readOverlays(s.textOverlays);
  const overrides=unique(array(s.manualOverrides,8,"manual overrides").map(x=>choice(x,["duration","media","layout","motion","transition","trim","audio","text"],"manual override")),"override");
- return {id:id(s.id,"scene ID"),durationFrames,enabled:bool(s.enabled,"enabled"),locked:bool(s.locked,"locked"),mediaRefs:refs,layout:{type:layoutType,focusX:number(layout.focusX,0,1,"focus x"),focusY:number(layout.focusY,0,1,"focus y"),...(zoom===1?{}:{zoom}),...(background==="sg"?{}:{background})},motion:{type:motionType,direction,intensity:number(motion.intensity,0,1,"motion intensity"),...(curve==="smooth"?{}:{curve})},transitionOut:{type:transitionType},trim,originalAudioEnabled,...(audioSettings?{audioSettings}:{}),textOverlays:overlays,manualOverrides:overrides};
+ return {id:id(s.id,"scene ID"),durationFrames,enabled:bool(s.enabled,"enabled"),locked:bool(s.locked,"locked"),mediaRefs:refs,layout:{type:layoutType,focusX:number(layout.focusX,0,1,"focus x"),focusY:number(layout.focusY,0,1,"focus y"),...(zoom===1?{}:{zoom}),...(background==="sg"?{}:{background}),...(composition==="full"?{}:{composition}),...(mask==="none"?{}:{mask}),...(motionBlur?{motionBlur}:{})},motion:{type:motionType,direction,intensity:number(motion.intensity,0,1,"motion intensity"),...(curve==="smooth"?{}:{curve})},transitionOut:{type:transitionType},trim,originalAudioEnabled,...(audioSettings?{audioSettings}:{}),textOverlays:overlays,manualOverrides:overrides};
 }
 export function normalizeProject(raw){
  if(raw?.schemaVersion!==SCHEMA_VERSION)fail("Unsupported project schema version");
- const p=object(raw,["schemaVersion","projectId","title","template","seed","output","timingMode","fixedFrames","globalMotionIntensity","media","dataSnapshot","scenes","cover","branding","photoDefaults","photoOverrides"],"project");
+ const p=object(raw,["schemaVersion","projectId","title","template","seed","output","timingMode","fixedFrames","globalMotionIntensity","media","dataSnapshot","scenes","cover","branding","photoDefaults","photoOverrides","bookends"],"project");
  const projectId=id(p.projectId,"project ID"),template=object(p.template,["id","version"],"template"),output=object(p.output,["width","height","fps","codecPreference","quality"],"output");
  if(output.width!==1080||output.height!==1920||output.fps!==FPS)fail("Foundation supports 1080x1920 at 30 fps only");
  if(![1,2].includes(template.version))fail("Unsupported template version");
@@ -83,11 +85,12 @@ export function normalizeProject(raw){
  const coverOverlays=cover.type==="designed"?readOverlays(cover.overlays):[];if(cover.type==="frame"&&cover.overlays!==undefined)fail("Frame cover cannot contain independent overlays");
  if(cover.type==="designed"&&(!coverOverlays.length||!total))fail("Designed cover requires text");
  let branding=null;if(p.branding!==undefined){const b=object(p.branding,["logo","team"],"branding");const logo=bool(b.logo,"brand logo"),team=text(b.team,60,"team label",true);if(logo||team)branding={logo,team};}
+ let bookends=null;if(p.bookends!==undefined){const b=object(p.bookends,["intro","outro"],"bookends");const read=v=>{if(v===undefined)return null;const t=object(v,["text","frames"],"title card");return {text:text(t.text,120,"title card text"),frames:integer(t.frames,6,90,"title card frames")};};const intro=read(b.intro),outro=read(b.outro);if(intro||outro)bookends={...(intro?{intro}:{}),...(outro?{outro}:{})};}
  if(total===0&&cover.frame!==null||total>0&&cover.frame===null)fail("Cover frame requires non-empty timeline");
  if(total>0)integer(cover.frame,0,total-1,"cover frame");
  const photoDefaults=p.photoDefaults===undefined?null:normalizePhoto(p.photoDefaults);
  const photoOverrides=p.photoOverrides===undefined?[]:array(p.photoOverrides,1000,"photo overrides").map(raw=>{const o=object(raw,["mediaId","settings"],"photo override");if(byId.get(o.mediaId)?.kind!=="image")fail("Photo override requires image");return {mediaId:o.mediaId,settings:normalizePhoto(o.settings)};});unique(photoOverrides.map(x=>x.mediaId),"photo override");
- return {schemaVersion:SCHEMA_VERSION,projectId,title:text(p.title,80,"project title"),template:{id:choice(template.id,TEMPLATE_IDS,"template ID"),version:template.version},seed:integer(p.seed,0,0xffffffff,"seed"),output:{width:1080,height:1920,fps:FPS,codecPreference:choice(output.codecPreference,["hevc","avc"],"codec preference"),quality:choice(output.quality,["compact","standard","high"],"quality")},timingMode,fixedFrames,globalMotionIntensity:number(p.globalMotionIntensity,0,1,"global motion intensity"),media,dataSnapshot:null,scenes,cover:{type:cover.type,frame:cover.frame,...(cover.type==="designed"?{overlays:coverOverlays}:{})},...(branding?{branding}:{}),...(photoDefaults?{photoDefaults}:{}),...(photoOverrides.length?{photoOverrides}:{})};
+ return {schemaVersion:SCHEMA_VERSION,projectId,title:text(p.title,80,"project title"),template:{id:choice(template.id,TEMPLATE_IDS,"template ID"),version:template.version},seed:integer(p.seed,0,0xffffffff,"seed"),output:{width:1080,height:1920,fps:FPS,codecPreference:choice(output.codecPreference,["hevc","avc"],"codec preference"),quality:choice(output.quality,["compact","standard","high"],"quality")},timingMode,fixedFrames,globalMotionIntensity:number(p.globalMotionIntensity,0,1,"global motion intensity"),media,dataSnapshot:null,scenes,cover:{type:cover.type,frame:cover.frame,...(cover.type==="designed"?{overlays:coverOverlays}:{})},...(branding?{branding}:{}),...(bookends?{bookends}:{}),...(photoDefaults?{photoDefaults}:{}),...(photoOverrides.length?{photoOverrides}:{})};
 }
 export function createProject({projectId,title="Neues Reel",templateId="dynamic-sports",seed=0}){
  return normalizeProject({schemaVersion:1,projectId,title,template:{id:templateId,version:2},seed,output:{width:1080,height:1920,fps:30,codecPreference:"hevc",quality:"standard"},timingMode:"flexible",fixedFrames:null,globalMotionIntensity:.65,media:[],dataSnapshot:null,scenes:[],cover:{type:"frame",frame:null}});

@@ -30,6 +30,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   $("depth-view").disabled=busy||!s||!s.enabled||s.motion.type!=="parallax";$("depth-cancel").disabled=!controller;
   $("text-delete").disabled=busy||!sceneId||$("text-select").value==="new";enforceEdo();
   $("history-undo").disabled=busy||!current?.history?.past.length;$("history-redo").disabled=busy||!current?.history?.future.length;$("history-jump").disabled=busy||!current?.history||!$("history-target").value;$("batch-apply").disabled=busy||!selection.size;$("batch-count").textContent=selection.size+" Szenen ausgewählt";for(const box of $("scenes").querySelectorAll(".batch-select"))box.disabled=busy||box.dataset.locked==="true";$("text-position").disabled=busy||!s?.enabled;
+  for(const id of ["scene-composition","scene-mask","scene-blur"])$(id).disabled=busy||!s||!!s.trim||s.mediaRefs.length!==1;
   const video=!!s?.trim,hasAudio=video&&p.media.find(m=>m.id===s.mediaRefs[0])?.hasAudio;
   $("scene-trim-start").disabled=$("scene-trim-end").disabled=busy||!video;
   $("scene-audio-enabled").disabled=busy||!hasAudio;
@@ -94,7 +95,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   if(m.kind==="image"&&s.mediaRefs.length===1)options.push(["rotate:clockwise","Dezente Rotation rechts"],["rotate:counterclockwise","Dezente Rotation links"]);
   if(m.kind==="image"&&s.mediaRefs.length===1)options.push(["parallax:slide","3D Slide"],["parallax:crane","3D Crane"],["parallax:dolly","3D Dolly"]);
   for(const [v,label] of options)option($("scene-motion"),v,label);$("scene-motion").value=s.motion.type+":"+s.motion.direction;$("scene-intensity").value=String(s.motion.intensity*100);$("scene-curve").value=s.motion.curve??"smooth";$("scene-transition").value=s.transitionOut.type;
-  $("scene-focus-x").value=String(s.layout.focusX);$("scene-focus-y").value=String(s.layout.focusY);$("scene-zoom").value=s.layout.zoom??1;$("scene-background").value=s.layout.background??"sg";
+  $("scene-focus-x").value=String(s.layout.focusX);$("scene-focus-y").value=String(s.layout.focusY);$("scene-zoom").value=s.layout.zoom??1;$("scene-background").value=s.layout.background??"sg";$("scene-composition").value=s.layout.composition??"full";$("scene-mask").value=s.layout.mask??"none";$("scene-blur").checked=s.layout.motionBlur??false;
   const replacements=$("scene-replacements");replacements.replaceChildren();
   s.mediaRefs.forEach((ref,slot)=>{
    const old=current.project.media.find(m=>m.id===ref),label=document.createElement("label"),select=document.createElement("select"),apply=button("Medium "+(slot+1)+" austauschen",()=>task(()=>mutateScene(s.id,{type:"replace",slot,mediaId:select.value},"Medium ausgetauscht. Original bleibt erhalten.")));
@@ -124,6 +125,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   $("text-select").value=id;fillText();
  });};
  $("text-delete").onclick=()=>task(async()=>{const s=current.project.scenes.find(s=>s.id===sceneId),id=$("text-select").value;if(!s||id==="new")return;await mutateScene(s.id,{type:"text",overlays:s.textOverlays.filter(o=>o.id!==id)},"Text entfernt.");});
+ $("bookends-form").onsubmit=e=>{e.preventDefault();task(async()=>{const bookends={};for(const k of ["intro","outro"]){if($(k+"-enabled").checked){const text=$(k+"-text").value.trim();if(!text)throw Error("Bitte Titel für "+k+" eingeben.");bookends[k]={text,frames:Number($(k+"-frames").value)};}}await save({...current.project,bookends});status("Intro und Outro gespeichert.");});};
  $("brand-form").onsubmit=e=>{e.preventDefault();task(async()=>{await save({...current.project,branding:{logo:$("brand-logo").checked,team:$("brand-team").value.trim()}});status("Branding gespeichert.");});};
  $("profile-form").onsubmit=e=>{e.preventDefault();task(async()=>{await save({...current.project,output:{...current.project.output,quality:$("export-quality").value,codecPreference:$("export-codec").value}});status("Exportprofil gespeichert.");});};
  function guides(){const mode=$("safe-zone").value,z=SAFE_ZONES[mode],el=$("safe-guide");el.hidden=!z;el.dataset.zone=mode;}
@@ -201,7 +203,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   const trimStart=s?Number($("scene-trim-start").value):null,durationFrames=Number($("scene-frames").value);
   if(s&&Number($("scene-trim-end").value)-trimStart!==durationFrames)throw Error("Trim und Szenendauer stimmen nicht überein.");
   const audio=s?{originalAudioEnabled:$("scene-audio-enabled").checked,audioSettings:{volume:Number($("scene-audio-volume").value)/100,fadeInFrames:Number($("scene-audio-fade-in").value),fadeOutFrames:Number($("scene-audio-fade-out").value)},trimStart}:{};
-  await mutateScene(sceneId,{type:"settings",durationFrames,...audio,layout:$("scene-layout").value,motionType,direction,intensity:Number($("scene-intensity").value)/100,focusX:Number($("scene-focus-x").value),focusY:Number($("scene-focus-y").value),zoom:Number($("scene-zoom").value),background:$("scene-background").value,curve:$("scene-curve").value,transition:$("scene-transition").value},"Szeneneinstellungen gespeichert.");
+  await mutateScene(sceneId,{type:"settings",durationFrames,...audio,layout:$("scene-layout").value,motionType,direction,intensity:Number($("scene-intensity").value)/100,focusX:Number($("scene-focus-x").value),focusY:Number($("scene-focus-y").value),zoom:Number($("scene-zoom").value),background:$("scene-background").value,composition:$("scene-composition").value,mask:$("scene-mask").value,motionBlur:$("scene-blur").checked,curve:$("scene-curve").value,transition:$("scene-transition").value},"Szeneneinstellungen gespeichert.");
  });};
  const photoKeys=Object.keys(NEUTRAL_PHOTO);
  function fillPhoto(){if(!current)return;const id=$("photo-target").value,settings=id==="all"?current.project.photoDefaults??NEUTRAL_PHOTO:photoSettings(current.project,id);for(const k of photoKeys)$("photo-"+k).value=Math.round(settings[k]*100);$("photo-hint").textContent=id==="all"?"Projektstandard für alle Fotos ohne individuellen Wert.":current.project.photoOverrides?.some(x=>x.mediaId===id)?"Individuelle Einstellungen aktiv.":"Verwendet den Projektstandard.";}
@@ -220,6 +222,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   $("editor").hidden=!current;if(!current){clearOutput();sceneId=null;$("scene-form").hidden=true;$("text-form").hidden=true;return;}const p=current.project,t=compileTimeline(p);resetPreview(t);
   $("project-title").textContent=p.title;$("rename").value=p.title;$("project-summary").textContent=p.template.id+" v"+p.template.version+" · "+p.media.length+" Medien · "+size(p.media.reduce((n,m)=>n+m.bytes,0));
   $("duration").textContent="· "+(t.totalFrames/30).toLocaleString("de-DE")+" s";
+  for(const k of ["intro","outro"]){$(k+"-enabled").checked=!!p.bookends?.[k];$(k+"-text").value=p.bookends?.[k]?.text??"";$(k+"-frames").value=p.bookends?.[k]?.frames??30;}
   $("brand-logo").checked=p.branding?.logo??false;$("brand-team").value=p.branding?.team??"";$("export-quality").value=p.output.quality;$("export-codec").value=p.output.codecPreference;
   $("export-hevc").textContent=p.output.codecPreference==="hevc"?"MP4 H.265 (bevorzugt)":"MP4 H.265 (Alternative)";$("export-avc").textContent=p.output.codecPreference==="avc"?"MP4 H.264 (bevorzugt)":"MP4 H.264 (Alternative)";
   const co=p.cover.overlays?.[0];$("cover-text").value=co?.text??"";$("cover-font").value=co?.font??"Edo";$("cover-x").value=co?.x??.5;$("cover-y").value=co?.y??.55;$("cover-size").value=(co?.size??.12)*100;guides();
@@ -323,7 +326,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  async function rendering(fn){await task(async()=>{if(!current)return;positioning=false;positionMarker();controller=new AbortController();controls();try{await fn(controller.signal);}finally{controller=null;controls();}});}
  $("render-cancel").onclick=()=>controller?.abort();
  $("preview-show").onclick=()=>rendering(async signal=>{
-  const {createRenderer}=await import("./engine/render.js"),r=await createRenderer({...await snapshot(signal),signal});
+  status("Vorschau wird erstellt …");const {createRenderer}=await import("./engine/render.js"),r=await createRenderer({...await snapshot(signal),signal});
   try{const i=Number($("preview-frame").value);await r.draw(i);frameLabel(i,r.timeline.totalFrames);showWarnings(r);$("preview-quality").textContent="Einzelbild und Export: Full HD.";status("Vorschau bereit.");}finally{await r.dispose();}
  });
  async function scrub(){if(busy||!current||!$("scrub-live").checked)return;scrubbing=true;try{await rendering(async signal=>{

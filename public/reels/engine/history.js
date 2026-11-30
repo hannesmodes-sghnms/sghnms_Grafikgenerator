@@ -33,6 +33,7 @@ function label(a,b){
  if(!equal(a.photoDefaults,b.photoDefaults)||!equal(a.photoOverrides,b.photoOverrides))changes.push("Bildoptimierung");
  if(!equal(a.cover,b.cover))changes.push("Cover");
  if(!equal(a.branding,b.branding))changes.push("Branding");
+ if(!equal(a.bookends,b.bookends))changes.push("Intro / Outro");
  if(!equal(a.output,b.output))changes.push("Exportprofil");
  return (changes.join(" · ")||"Projekteinstellungen").slice(0,120);
 }

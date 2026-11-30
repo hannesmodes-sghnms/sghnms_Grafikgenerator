@@ -23,6 +23,32 @@ async function main(){
  const before=await p.evaluate(async()=>{const api=await import("/reels/storage/projects.js"),list=await api.listProjects(),e=await api.getProject(list[0].projectId),hashes=[];for(const m of e.project.media){const b=await api.getOriginal(e.project.projectId,m.id,e.revision);hashes.push(Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",await b.arrayBuffer())),v=>v.toString(16).padStart(2,"0")).join(""));}return {project:e.project,hashes};});
  assert.deepEqual(before.hashes,[createHash("sha256").update(png).digest("hex"),createHash("sha256").update(fs.readFileSync(clip)).digest("hex")]);assert.deepEqual(before.project.scenes.map(s=>s.durationFrames),[90,60]);assert.equal(before.project.media[1].sourceFrames,60);assert.equal(before.project.scenes[1].originalAudioEnabled,false);
  if(process.env.FOUNDATION_RENDER==="1"){
+  // Fast, isolated reproduction of the failed creative frame before expensive
+  // legacy model/codec probes. Use the same real renderer and repeated disposals.
+  const creativeEarly=await p.evaluate(async()=>{
+   const {createProject,normalizeProject}=await import("/reels/engine/project.js"),{planTemplate}=await import("/reels/engine/templates.js"),{createRenderer}=await import("/reels/engine/render.js");
+   const source=document.createElement("canvas");source.width=360;source.height=640;const x=source.getContext("2d");x.fillStyle="#e02020";x.fillRect(0,0,360,640);x.fillStyle="#f09030";x.fillRect(0,0,60,640);
+   const blob=await new Promise(resolve=>source.toBlob(resolve,"image/png"));const media=["a","b"].map(id=>({id,storageKey:"creative-ci/"+id,kind:"image",mime:"image/png",bytes:blob.size,width:360,height:640,sourceFrames:null,hasAudio:false}));
+   const project=planTemplate(normalizeProject({...createProject({projectId:"creative-ci",templateId:"product-showcase",seed:42}),media}),{targetFrames:60}).project;
+   const canvas=document.createElement("canvas");canvas.width=1080;canvas.height=1920;const report=[];
+   const sample=c=>{const ctx=c.getContext("2d");return {background:[...ctx.getImageData(20,20,1,1).data],center:[...ctx.getImageData(Math.floor(c.width/2),Math.floor(c.height/2),1,1).data]};};
+   // The original failure sequence reads ONLY after disposal, without a
+   // prior readback that could hide a deferred-source lifetime problem.
+   for(const frame of [0,15,0,15,25,30,59,15]){
+    const r=await createRenderer({project,canvas,loadOriginal:async()=>blob});try{await r.draw(frame);}finally{await r.dispose();}
+    report.push({frame,stage:"after-dispose",...sample(canvas)});
+   }
+   // Additional independent lifetime/reuse check, with both full and
+   // adaptive-size output, using one resident renderer over several frames.
+   for(const [width,height] of [[1080,1920],[540,960]]){
+    const c=document.createElement("canvas");c.width=width;c.height=height;
+    const r=await createRenderer({project,canvas:c,loadOriginal:async()=>blob,playback:width!==1080});
+    try{for(const frame of [0,15,25,30,45,59,15]){await r.draw(frame);report.push({frame,width,stage:"resident",...sample(c)});}}finally{await r.dispose();}
+    report.push({frame:15,width,stage:"after-resident-dispose",...sample(c)});
+   }return report;
+  });
+  for(const entry of creativeEarly){assert.deepEqual(entry.background,[237,241,245,255],JSON.stringify(creativeEarly));assert.equal(entry.center[3],255,JSON.stringify(creativeEarly));}
+  console.log("CREATIVE_EARLY_RASTER_RESULT",JSON.stringify(creativeEarly));
   // Actual shared renderer on generated plans, with temporary in-memory second image reference.
   const templateReport=await p.evaluate(async()=>{
    const api=await import("/reels/storage/projects.js"),{planTemplate}=await import("/reels/engine/templates.js"),{createRenderer}=await import("/reels/engine/render.js");
@@ -324,6 +350,38 @@ async function main(){
  await p.locator("#history-target").selectOption("undo:2");await p.locator("#history-jump").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Änderung rückgängig gemacht."&&!document.getElementById("history-redo").disabled);assert.deepEqual((await read()).project,adopted.project);
  console.log("ADVANCED_EDITOR_RESULT",JSON.stringify({batchAtomic:true,undo:true,redoAfterReload:true,jump:true,textPlacement:[overlay.x,overlay.y,overlay.size],originalMetadataPreserved:true}));
  console.log("MVP_MEDIA_WORKFLOW_RESULT",JSON.stringify({mediaFirst:true,reordered:true,templateSwitch:true,protectedAfterAdoption:true,sceneLastFrame:59,scrubPixels:[firstPixel,lastPixel],projectUnchanged:true}));
+ }
+
+ {
+ // Exercise both new profiles through actual draft generation and renderer,
+ // then export a short 60-frame Product Showcase with optional title cards.
+ const red=Buffer.from(motionPhotos[0],"base64"),blue=Buffer.from(motionPhotos[1],"base64");
+ const waitReady=()=>p.waitForFunction(()=>!document.getElementById("files").disabled);
+ for(const id of ["editorial","product-showcase"]){
+  // Isolate the creative profile from the long preceding sequence of GPU/codec
+  // fixtures while retaining the same browser, origin, storage and UI paths.
+  await p.reload();await p.locator("#create-project").waitFor();
+  await p.locator("#new-title").fill("Creative "+id);await p.locator("#template").selectOption(id);await p.locator("#create-project").click();await p.waitForFunction(name=>document.getElementById("project-title").textContent===name&&!document.getElementById("files").disabled,"Creative "+id);
+  await p.locator("#files").setInputFiles([{name:"red.png",mimeType:"image/png",buffer:red},{name:"blue.png",mimeType:"image/png",buffer:blue}]);await p.waitForFunction(()=>document.querySelectorAll("#media li").length===2&&!document.getElementById("files").disabled);
+  await p.locator("#draft-seconds").fill("2");await p.locator("#draft-generate").click();await p.waitForFunction(()=>!document.getElementById("draft-apply").disabled);await p.locator("#draft-show").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Entwurf: erstes Bild angezeigt."&&!document.getElementById("draft-apply").disabled);
+  await p.locator("#draft-apply").click();await p.waitForFunction(()=>document.querySelectorAll("#scenes li").length===2&&!document.getElementById("files").disabled);
+  const initial=await read();assert.equal(initial.project.scenes[0].layout.composition,id==="editorial"?"editorial":"product");
+  const sample=async frame=>{await p.locator("#preview-frame").fill(String(frame));await p.locator("#preview-show").click();await p.waitForFunction(f=>document.getElementById("status").textContent==="Vorschau bereit."&&!document.getElementById("preview-show").disabled&&document.getElementById("frame-label").textContent==="Frame "+(f+1)+" / 60",frame);
+   const report=await p.locator("#preview").evaluate(c=>{const x=c.getContext("2d"),lost=x.isContextLost?.()??false,im=x.getImageData(20,20,521,1481);return {width:c.width,height:c.height,lost,pixels:[[20,20],[540,960],[120,400],[540,1500]].map(([a,b])=>{const i=((b-20)*im.width+a-20)*4;return Array.from(im.data.slice(i,i+4));})};});
+   assert.equal(report.width,1080,JSON.stringify(report));assert.equal(report.height,1920,JSON.stringify(report));assert.equal(report.lost,false,JSON.stringify(report));assert.ok(report.pixels.every(x=>x[3]===255),JSON.stringify({id,frame,...report}));return report.pixels;};
+  const first=await sample(0),later=await sample(15);assert.deepEqual(first[0],id==="editorial"?[241,238,232,255]:[237,241,245,255]);assert.deepEqual(later[0],first[0],JSON.stringify({id,first,later}));assert.ok(later[1][0]>170&&later[1][1]<60,JSON.stringify(later));if(id==="editorial")assert.notDeepEqual(first[1],later[1]);
+  await p.locator("#scenes li").first().getByRole("button",{name:"Bearbeiten"}).click();await p.locator("#scene-mask").selectOption("ellipse");await p.locator("#scene-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Szeneneinstellungen gespeichert."&&!document.getElementById("files").disabled);assert.equal((await read()).project.scenes[0].layout.mask,"ellipse");
+  const masked=await sample(15);assert.notDeepEqual(masked[2],later[1]);assert.ok(masked[1][0]>170&&masked[1][1]<60);
+  if(id==="product-showcase"){
+   await p.locator("#intro-enabled").check();await p.locator("#intro-text").fill("SG HANDBALL");await p.locator("#intro-frames").fill("8");await p.locator("#outro-enabled").check();await p.locator("#outro-text").fill("DANKE");await p.locator("#outro-frames").fill("8");await p.locator("#bookends-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Intro und Outro gespeichert."&&!document.getElementById("files").disabled);
+   const intro=await sample(0),end=await sample(59),middle=await sample(15),duringTransition=await sample(25);assert.ok(duringTransition.every(x=>x[3]===255));assert.deepEqual(intro[0],[32,56,91,255]);assert.deepEqual(end[0],[32,56,91,255]);assert.deepEqual(middle[0],[237,241,245,255],JSON.stringify({intro,end,middle}));
+   const saved=await read();assert.equal(saved.project.scenes.reduce((n,s)=>n+s.durationFrames,0),60);assert.equal(saved.project.scenes[0].transitionOut.type,"motion-blur");assert.deepEqual(saved.project.media,initial.project.media);
+   await p.locator("#export-avc").click();await p.waitForFunction(()=>!document.getElementById("export-avc").disabled,{},{timeout:180000});const run=JSON.parse(await p.locator("#export-report").textContent());assert.equal(run.status,"deterministic-output",run.error);assert.equal(run.track.packetCount,60);assert.ok(run.transitionFrames>0);
+   const dl=p.waitForEvent("download");await p.locator("#export-download").click();const f=path.join(tmp,"creative.mp4");await(await dl).saveAs(f);execFileSync("ffmpeg",["-v","error","-i",f,"-f","null","-"]);
+   await p.reload();await p.locator("#projects li").filter({hasText:"Creative product-showcase"}).getByRole("button",{name:"Öffnen"}).click();await p.waitForFunction(()=>document.getElementById("project-title").textContent==="Creative product-showcase"&&!document.getElementById("files").disabled);assert.deepEqual(await read(),saved);
+   console.log("CREATIVE_REEL_RESULT",JSON.stringify({templates:2,mask:true,animatedReveal:true,bookends:true,motionBlurTransitionFrames:run.transitionFrames,opaqueBackground:true,opaqueTransition:true,frames:60,fullDecode:true,reopen:true}));
+  }
+ }
  }
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.deepEqual(nonRead,[]);
  console.log("FOUNDATION_APP_RESULT",JSON.stringify({browser:b.version(),flagIsolation:true,validImports:2,invalidRejected:1,originalHashesMatch:true,source25fpsSampledAt30:true,sceneFrames:[90,60],reopen:true,rename:true,scopedDelete:true,mobileWidth:390,externalRequests:0,nonReadRequests:0,pageErrors:0}));

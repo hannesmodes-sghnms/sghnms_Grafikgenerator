@@ -73,7 +73,7 @@ export function editScene(raw,id,action){
    if(s.trim&&(!Number.isSafeInteger(start)||start<0))throw Error("Ungültiger Trim-Start.");
    const trim=s.trim?{startFrame:start,endFrameExclusive:start+d}:null;
    if(trim&&trim.endFrameExclusive>m.sourceFrames)throw Error("Szenendauer überschreitet den Videoclip.");
-   const layout={type:action.layout,focusX:action.focusX??s.layout.focusX,focusY:action.focusY??s.layout.focusY,...((action.zoom??s.layout.zoom??1)===1?{}:{zoom:action.zoom??s.layout.zoom}),...(action.layout==="contain"&&(action.background??s.layout.background)==="blur"?{background:"blur"}:{})},motion={type:action.motionType,direction:action.direction,intensity:action.intensity,...((action.curve??s.motion.curve??"smooth")==="smooth"?{}:{curve:action.curve??s.motion.curve})};
+   const layout={type:action.layout,focusX:action.focusX??s.layout.focusX,focusY:action.focusY??s.layout.focusY,...((action.zoom??s.layout.zoom??1)===1?{}:{zoom:action.zoom??s.layout.zoom}),...(action.layout==="contain"&&(action.background??s.layout.background)==="blur"?{background:"blur"}:{}),...((action.composition??s.layout.composition??"full")!=="full"?{composition:action.composition??s.layout.composition}:{}),...((action.mask??s.layout.mask??"none")!=="none"?{mask:action.mask??s.layout.mask}:{}),...((action.motionBlur??s.layout.motionBlur??false)?{motionBlur:true}:{})},motion={type:action.motionType,direction:action.direction,intensity:action.intensity,...((action.curve??s.motion.curve??"smooth")==="smooth"?{}:{curve:action.curve??s.motion.curve})};
    const transitionOut={type:action.transition??s.transitionOut.type};
    const overrides=new Set(s.manualOverrides);
    if(d!==s.durationFrames)overrides.add("duration");
@@ -108,7 +108,7 @@ export function regenerateMotion(raw,id=null){
  let changed=0;
  const scenes=p.scenes.map(s=>{
   if((id!==null&&s.id!==id)||s.locked||!s.enabled||s.manualOverrides.includes("motion")||s.mediaRefs.some(m=>byId.get(m).kind==="video"))return s;
-  const options=cfg.motion.filter(([type])=>!["parallax","rotate"].includes(type)||s.mediaRefs.length===1).filter(([type])=>type!=="split"||s.mediaRefs.length>1).filter(([type])=>type!=="parallax"||(s.layout.type==="cover"&&(s.layout.zoom??1)===1));
+  const options=cfg.motion.filter(([type])=>!["parallax","rotate"].includes(type)||s.mediaRefs.length===1).filter(([type])=>type!=="split"||s.mediaRefs.length>1).filter(([type])=>type!=="parallax"||(s.layout.type==="cover"&&(s.layout.zoom??1)===1&&!s.layout.composition&&!s.layout.mask&&!s.layout.motionBlur));
   if(!options.length)return s;
   const i=options.findIndex(([type,direction])=>s.motion.type===type&&s.motion.direction===direction);
   const [type,direction]=options[(i+1)%options.length],motion={type,direction,intensity:type==="none"?0:cfg.intensity};
@@ -123,7 +123,7 @@ export function setGlobalMotion(raw,value){
 }
 export function cropEligible(project,scene,{explicit=false}={}){
  const m=project.media.find(m=>m.id===scene.mediaRefs[0]);
- return scene.enabled&&!scene.locked&&scene.mediaRefs.length===1&&m?.kind==="image"&&scene.motion.type!=="parallax"&&(explicit||!scene.manualOverrides.some(k=>k==="layout"||k==="motion"));
+ return scene.enabled&&!scene.locked&&scene.mediaRefs.length===1&&m?.kind==="image"&&scene.motion.type!=="parallax"&&!scene.layout.composition&&!scene.layout.mask&&!scene.layout.motionBlur&&(explicit||!scene.manualOverrides.some(k=>k==="layout"||k==="motion"));
 }
 
 
@@ -133,7 +133,9 @@ const TRANSITION_CYCLES=Object.freeze({
  "dynamic-sports":Object.freeze(["cut","slide","zoom","wipe"]),
  "documentary":Object.freeze(["cut","crossfade"]),
  "photo-collage":Object.freeze(["cut","wipe","slide","crossfade"]),
- "cinematic-parallax":Object.freeze(["cut","crossfade","slide"])
+ "cinematic-parallax":Object.freeze(["cut","crossfade","slide"]),
+ "editorial":Object.freeze(["cut","crossfade","wipe"]),
+ "product-showcase":Object.freeze(["cut","motion-blur","zoom"])
 });
 export function regenerateTransitions(raw,id=null){
  const p=normalizeProject(raw),cycle=TRANSITION_CYCLES[p.template.id],enabled=p.scenes.filter(s=>s.enabled),nextById=new Map(enabled.slice(0,-1).map((s,i)=>[s.id,enabled[i+1]]));

@@ -27,3 +27,6 @@ MVP hat vier Templates; erweiterte Historie, eigene Presets, Daten-Reels und wei
 
 ## Phase 3 Editor-Erweiterung (Kandidat)
 Änderungshistorie: Rückgängig/Wiederholen oder gezielt einen Stand auswählen. Lokal über Projekt-Neuöffnung erhalten, 30 Schritte bzw. 2 MiB Metadaten. Originalimport und endgültiges Entfernen setzen die Historie zurück; Szenenentfernung bleibt rückgängig machbar. Szenen über Checkboxen auswählen und Dauer, Bewegung, Übergang oder Fotooptimierung als einen Schritt anwenden. Gesperrte Szenen zuerst entsperren; bei gemeinsam genutzten Fotos alle betreffenden Szenen auswählen. Textposition im tatsächlichen Vorschaubild tippen/ziehen, Größe per Regler einstellen, danach ausdrücklich speichern. Die Markierung wird nicht exportiert.
+
+## Creative Reel (Phase 3 candidate)
+Editorial und Product Showcase ergänzen die vier MVP-Templates. Für einzelne Fotos Bildkomposition, Rechteck-/Ellipsen-/animierte Wischmaske oder Bewegungsunschärfe auswählen. Bei Parallax müssen diese Effekte deaktiviert sein. Keine automatische Hintergrundentfernung. Motion Blur steht auch als Übergang zur Verfügung. Optional Intro/Outro mit eigenem Text und Dauer einschalten; die Titelkarten liegen über bestehenden Frames, die Gesamtlänge und Tonspur ändern sich nicht. Für ältere Projekte bleibt alles standardmäßig unverändert. 
