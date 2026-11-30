@@ -32,6 +32,28 @@ async function main(){
  console.log("STORAGE_ROUNDTRIP_VERIFIED",JSON.stringify({originalBytes:created.bytes,revisionConflict:true,immutableOriginal:true,reopened:true}));
  // Reuse the proven #54 actual Chromium quota protocol: the IndexedDB BucketContext
  // caches remaining write allowance for up to 30 seconds. Expire it before writing.
+ // Exercise lossless retry after an injected unsupported-Blob write in a real
+ // transaction. The first queued media add must roll back, then both retry as
+ // bytes, with original hashes and no duplicate records. The WebKit suite
+ // separately exercises its native failure/success without injection.
+ const fallback=await p.evaluate(async()=>{
+  const {createProject,mediaStorageKey}=model,pid="binary-retry",blob=new Blob([new Uint8Array([0,255,1,7,9])],{type:"image/png"});
+  const meta=id=>({id,storageKey:mediaStorageKey(pid,id),kind:"image",mime:blob.type,bytes:blob.size,width:1,height:1,sourceFrames:null,hasAudio:false});
+  const base=await api.saveProject(createProject({projectId:pid})),raw={...base.project,media:[meta("a"),meta("b")]};
+  const add=IDBObjectStore.prototype.add;let blobAdds=0,byteAdds=0;
+  IDBObjectStore.prototype.add=function(value,...args){
+   if(this.name==="media"&&value.projectId===pid){
+    if(value.blob instanceof Blob&&++blobAdds===2)throw new DOMException("Injected unsupported Blob","UnknownError");
+    if(value.bytes instanceof ArrayBuffer)byteAdds++;
+   }
+   return add.call(this,value,...args);
+  };
+  let saved;try{saved=await api.saveProject(raw,{expectedRevision:base.revision,newMedia:new Map([["a",blob],["b",blob]])});}finally{IDBObjectStore.prototype.add=add;}
+  const hashes=await Promise.all(["a","b"].map(async id=>digest(await api.getOriginal(pid,id,saved.revision))));
+  const expected=await digest(blob);check(hashes.every(h=>h===expected),"fallback hashes");
+  await api.deleteProject(pid,saved.revision);return {blobAdds,byteAdds,hashesMatch:true};
+ });
+ assert.deepEqual(fallback,{blobAdds:2,byteAdds:2,hashesMatch:true});console.log("MVP_BINARY_RETRY_RESULT",JSON.stringify(fallback));
  const cdp=await ctx.newCDPSession(p),beforeQuota=await cdp.send("Storage.getUsageAndQuota",{origin}),quotaSize=Math.ceil(beforeQuota.usage)+1024*1024;
  try{
   await cdp.send("Storage.overrideQuotaForOrigin",{origin,quotaSize});

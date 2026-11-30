@@ -10,3 +10,6 @@ All enabled parallax source maps are prepared before preview playback/export, de
 
 ## CI
 Unit artifact geometry/hash and rejection tests; real v1-to-v2 IndexedDB migration, revision and cleanup; actual public-domain NASA model inference in editor with zero preadoption writes, reuse across drafts and adoption/reopen/camera change without new model requests, all three depth-dependent modes compared with disabled-depth control pixels and reference, mixed 60-frame AVC independent decode. New actual offline Cinematic draft/inference/30-frame AVC decode after origin shutdown, zero origin hits. Existing full regression and pinned build integrity gates retained. Chromium uses SwiftShader explicitly for headless tests; not mobile performance evidence. CI pending.
+
+
+#76 verified and merged: actual model and differential modes, frozen artifact reuse and offline 30-frame full decode, all four suites green. See PHASE2_MVP.md.

@@ -5,8 +5,13 @@ export async function exportVideo({project,canvas,loadOriginal,loadDepth=null,ki
  const {timeline}=assertRenderable(project,{exporting:true,loadDepth}),r=await createRenderer({project,canvas,loadOriginal,loadDepth,signal,exporting:true});
  try{
   Object.assign(run,{kind,workload:"foundation-v1",status:"running"});
-  const blob=await encodeDeterministic({canvas,kind,seconds:timeline.durationSeconds,run,draw:i=>r.draw(i),cancelled:()=>!!signal?.aborted,progress});
-  if(!run.trackValidated||r.metrics().drawnFrames!==timeline.totalFrames)throw Error("Exportvalidierung fehlgeschlagen.");
+  let audioBuffer=null;
+  if(project.scenes.some(s=>s.enabled&&s.originalAudioEnabled)){
+   const {prepareProjectAudio}=await import("./audio.js");const a=await prepareProjectAudio({project,loadOriginal,signal});audioBuffer=a.buffer;run.audioPreparation=a.diagnostics;
+   if(!audioBuffer)throw Error("Aktivierter Originalton fehlt.");
+  }
+  const blob=await encodeDeterministic({canvas,kind,seconds:timeline.durationSeconds,run,audioBuffer,draw:i=>r.draw(i),cancelled:()=>!!signal?.aborted,progress});
+  if(!run.trackValidated||(audioBuffer&&run.audioValidated!==true)||r.metrics().drawnFrames!==timeline.totalFrames)throw Error("Exportvalidierung fehlgeschlagen.");
   run.status="deterministic-output";return blob;
  }catch(e){run.status=signal?.aborted?"cancelled":"failed";run.error=String(e?.message||e);throw e;}
  finally{Object.assign(run,r.metrics());await r.dispose();}

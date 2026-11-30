@@ -12,3 +12,5 @@
 .crop-panel{border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0;min-width:0}.crop-panel h4{margin:0}#crop-report{overflow-wrap:anywhere}
 
 #depth-preview{display:block;width:min(100%,300px);height:auto;margin:8px auto}#depth-preview[hidden]{display:none}#depth-report{overflow-wrap:anywhere}
+
+#scene-video-settings{min-width:0;border:1px solid var(--line);border-radius:8px;padding:10px;margin:12px 0}#scene-video-settings[hidden]{display:none}.audio-toggle{display:flex;align-items:center;gap:8px}.audio-toggle input{width:auto;min-width:0}

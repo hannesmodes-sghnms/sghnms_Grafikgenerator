@@ -1,4 +1,4 @@
-import {normalizeProject,MAX_FRAMES} from "./project.js";
+import {normalizeProject,MAX_FRAMES,DEFAULT_AUDIO} from "./project.js";
 import {compileTimeline,frameAt} from "./timeline.js";
 import {templateProfile} from "./templates.js";
 // Fixed length: adjust only enabled, unlocked scenes without manual timing/trim.
@@ -65,16 +65,21 @@ export function editScene(raw,id,action){
   case "settings":{
    const d=action.durationFrames;if(!Number.isSafeInteger(d)||d<1||d>MAX_FRAMES)throw Error("Ungültige Szenendauer.");
    const m=p.media.find(m=>m.id===s.mediaRefs[0]);
-   const trim=s.trim?{startFrame:s.trim.startFrame,endFrameExclusive:s.trim.startFrame+d}:null;
+   const start=action.trimStart??s.trim?.startFrame;
+   if(s.trim&&(!Number.isSafeInteger(start)||start<0))throw Error("Ungültiger Trim-Start.");
+   const trim=s.trim?{startFrame:start,endFrameExclusive:start+d}:null;
    if(trim&&trim.endFrameExclusive>m.sourceFrames)throw Error("Szenendauer überschreitet den Videoclip.");
    const layout={...s.layout,type:action.layout,focusX:action.focusX??s.layout.focusX,focusY:action.focusY??s.layout.focusY},motion={type:action.motionType,direction:action.direction,intensity:action.intensity,...((action.curve??s.motion.curve??"smooth")==="smooth"?{}:{curve:action.curve??s.motion.curve})};
    const transitionOut={type:action.transition??s.transitionOut.type};
    const overrides=new Set(s.manualOverrides);
-   if(d!==s.durationFrames){overrides.add("duration");if(trim)overrides.add("trim");}
+   if(d!==s.durationFrames)overrides.add("duration");
+   if(JSON.stringify(trim)!==JSON.stringify(s.trim))overrides.add("trim");
+   const originalAudioEnabled=action.originalAudioEnabled??s.originalAudioEnabled,audioSettings=action.audioSettings??s.audioSettings;
+   if(originalAudioEnabled!==s.originalAudioEnabled||JSON.stringify(audioSettings??DEFAULT_AUDIO)!==JSON.stringify(s.audioSettings??DEFAULT_AUDIO))overrides.add("audio");
    if(JSON.stringify(layout)!==JSON.stringify(s.layout))overrides.add("layout");
    if(JSON.stringify(motion)!==JSON.stringify(s.motion))overrides.add("motion");
    if(transitionOut.type!==s.transitionOut.type)overrides.add("transition");
-   scenes[i]={...s,durationFrames:d,trim,layout,motion,transitionOut,manualOverrides:[...overrides]};break;
+   scenes[i]={...s,durationFrames:d,trim,layout,motion,transitionOut,originalAudioEnabled,...(audioSettings?{audioSettings}:{}),manualOverrides:[...overrides]};break;
   }
   default:throw Error("Unbekannte Szenenaktion.");
  }

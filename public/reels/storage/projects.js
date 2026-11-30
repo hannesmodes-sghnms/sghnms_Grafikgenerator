@@ -19,7 +19,9 @@ async function transaction(stores,mode,body){
   const tx=db.transaction(stores,mode);let value,reason;
   const abort=e=>{reason=e;try{tx.abort();}catch{}};
   const guard=fn=>{try{fn();}catch(e){abort(e);}};
-  const request=(r,fn=()=>{})=>{r.onsuccess=()=>guard(()=>fn(r.result));r.onerror=()=>{reason=r.error;};};
+  const remember=e=>{if(e&&(!reason||(reason.name==="AbortError"&&e.name!=="AbortError")))reason=e;};
+  const request=(r,fn=()=>{})=>{r.onsuccess=()=>guard(()=>fn(r.result));r.onerror=()=>remember(r.error);};
+  tx.onerror=e=>remember(e.target?.error);
   tx.oncomplete=()=>resolve(value);tx.onabort=()=>reject(reason||tx.error||new Error("Lokaler Vorgang abgebrochen."));
   guard(()=>body({store:n=>tx.objectStore(n),request,finish:v=>{value=v;},abort}));
  });}finally{db.close();}
@@ -33,6 +35,32 @@ function envelope(row){
 function blobMatches(blob,meta){
  if(!(blob instanceof Blob)||blob.size!==meta.bytes||blob.type!==meta.mime)throw Error("Originalmedium stimmt nicht mit Medienmetadaten überein.");
 }
+// IndexedDB implementations (notably some WebKit contexts) can reject Blob
+// persistence even when ordinary records work. Retry only after transaction
+// abort, with the same revision guard and lossless ArrayBuffer representation.
+const BYTE_RETRY_LIMIT=256*1024*1024;
+function readBinary(record,mime){
+ if(record.blob instanceof Blob&&record.bytes===undefined)return record.blob;
+ if(record.blob===undefined&&record.bytes instanceof ArrayBuffer)return new Blob([record.bytes],{type:mime});
+ throw Error("Ungültige lokale Binärdaten.");
+}
+const readDepthRecord=d=>({...d,blob:readBinary(d,"application/octet-stream")});
+async function withBinaryRetry(blobs,write){
+ let attempted=false;
+ try{return await write(new Map([...blobs].map(([key,blob])=>[key,{blob}])),()=>{attempted=true;});}
+ catch(e){
+  if(!attempted||!blobs.size||!["AbortError","UnknownError","DataCloneError"].includes(e?.name))throw e;
+  // Do not retry quota, revision, integrity or constraint failures. Every
+  // request is rolled back before converting bytes and opening another tx.
+  const size=[...blobs.values()].reduce((n,b)=>n+b.size,0);
+  if(size>BYTE_RETRY_LIMIT)throw Error("Dieser Browser benötigt eine alternative lokale Speicherung. Bitte Medien in kleineren Gruppen (max. 256 MiB) importieren.",{cause:e});
+  console.warn("REEL_STORAGE_BINARY_RETRY",e.name,String(e.message||e),size);
+  const bytes=new Map();
+  for(const [key,blob] of blobs){const buffer=await blob.arrayBuffer();if(buffer.byteLength!==blob.size)throw Error("Originalbytes unvollständig.");bytes.set(key,{bytes:buffer});}
+  return write(bytes,()=>{});
+ }
+}
+function depthPayload(d,payload){const {blob,...meta}=d;return {...meta,...payload};}
 function validateId(projectId){mediaStorageKey(projectId,"validation");return projectId;}
 export async function saveProject(raw,{expectedRevision=null,newMedia=new Map(),newDepth=new Map()}={}){
  const project=normalizeProject(raw),projectId=project.projectId;
@@ -42,8 +70,9 @@ export async function saveProject(raw,{expectedRevision=null,newMedia=new Map(),
  for(const [id,blob] of incoming){const m=byId.get(id);if(!m)throw Error("Medium fehlt in Projekt.");blobMatches(blob,m);}
  if(!(newDepth instanceof Map))throw Error("Tiefenkarten müssen als Map vorliegen.");
  const artifacts=new Map();for(const [id,d] of newDepth){const m=byId.get(id);if(!m)throw Error("Tiefenmedium fehlt im Projekt.");artifacts.set(id,await validateDepth(d,m));}
- const revision=crypto.randomUUID();
- return transaction(["projects","media","depth"],"readwrite",({store,request,finish})=>{
+ const revision=crypto.randomUUID(),binary=new Map([...incoming].map(([id,blob])=>["media/"+id,blob]));
+ for(const [id,d] of artifacts)binary.set("depth/"+id,d.blob);
+ return withBinaryRetry(binary,(payload,markBinary)=>transaction(["projects","media","depth"],"readwrite",({store,request,finish})=>{
   const projects=store("projects"),media=store("media"),depth=store("depth");
   request(projects.get(projectId),row=>{
    const old=envelope(row);if((old?.revision??null)!==expectedRevision)throw conflict();
@@ -54,15 +83,15 @@ export async function saveProject(raw,{expectedRevision=null,newMedia=new Map(),
      request(media.getKey(m.storageKey),key=>{if(key!==m.storageKey)throw Error("Gespeichertes Originalmedium fehlt.");});
     }else{
      if(!incoming.has(m.id))throw Error("Neues Originalmedium fehlt.");
-     request(media.add({storageKey:m.storageKey,projectId,mediaId:m.id,blob:incoming.get(m.id)}));
+     markBinary();request(media.add({storageKey:m.storageKey,projectId,mediaId:m.id,...payload.get("media/"+m.id)}));
     }
    }
    for(const m of prior.values())if(!byId.has(m.id)){request(media.delete(m.storageKey));request(depth.delete(m.storageKey));}
-   for(const [id,d] of artifacts){const m=byId.get(id);request(depth.get(m.storageKey),old=>{if(old){if(old.sha256!==d.sha256||old.model!==d.model)throw Error("Tiefenkarte wurde bereits anders berechnet. Projekt bitte neu öffnen.");}else request(depth.add({...d,storageKey:m.storageKey,projectId,mediaId:id}));});}
+   for(const [id,d] of artifacts){const m=byId.get(id);request(depth.get(m.storageKey),old=>{if(old){if(old.sha256!==d.sha256||old.model!==d.model)throw Error("Tiefenkarte wurde bereits anders berechnet. Projekt bitte neu öffnen.");}else{markBinary();request(depth.add({...depthPayload(d,payload.get("depth/"+id)),storageKey:m.storageKey,projectId,mediaId:id}));}});}
    const now=Date.now(),next={projectId,project,revision,createdAt:old?.createdAt??now,updatedAt:now};
    request(projects.put(next));finish(envelope(next));
   });
- });
+ }));
 }
 export async function getProject(projectId){
  validateId(projectId);return transaction(["projects"],"readonly",({store,request,finish})=>request(store("projects").get(projectId),row=>finish(envelope(row))));
@@ -81,7 +110,7 @@ export async function getOriginal(projectId,mediaId,expectedRevision){
    const m=e.project.media.find(m=>m.id===mediaId);if(!m)throw Error("Medium nicht im Projekt.");
    request(store("media").get(key),record=>{
     if(!record||record.projectId!==projectId||record.mediaId!==mediaId||record.storageKey!==key)throw Error("Gespeichertes Originalmedium fehlt.");
-    blobMatches(record.blob,m);finish(record.blob);
+    const blob=readBinary(record,m.mime);blobMatches(blob,m);finish(blob);
    });
   });
  });
@@ -98,23 +127,23 @@ export async function getDepth(projectId,mediaId,expectedRevision){
    });
   });
  });
- return r.artifact?validateDepth(r.artifact,r.media):null;
+ return r.artifact?validateDepth(readDepthRecord(r.artifact),r.media):null;
 }
 export async function storeDepth(projectId,mediaId,expectedRevision,artifact){
  // Validate outside the IndexedDB transaction. Recheck revision and immutable media inside.
  const e=await getProject(projectId);if(!e||e.revision!==expectedRevision)throw conflict();
  const m=e.project.media.find(m=>m.id===mediaId);if(!m)throw Error("Tiefenmedium nicht im Projekt.");
  const d=await validateDepth(artifact,m),key=m.storageKey;
- const stored=await transaction(["projects","depth"],"readwrite",({store,request,finish})=>{
+ const stored=await withBinaryRetry(new Map([[mediaId,d.blob]]),(payload,markBinary)=>transaction(["projects","depth"],"readwrite",({store,request,finish})=>{
   request(store("projects").get(projectId),row=>{
    if(envelope(row)?.revision!==expectedRevision)throw conflict();
    const depth=store("depth");request(depth.get(key),old=>{
     if(old){if(old.projectId!==projectId||old.mediaId!==mediaId||old.storageKey!==key)throw Error("Ungültige lokale Tiefenkarte.");finish(old);}
-    else{request(depth.add({...d,storageKey:key,projectId,mediaId}));finish(d);}
+    else{markBinary();request(depth.add({...depthPayload(d,payload.get(mediaId)),storageKey:key,projectId,mediaId}));finish(d);}
    });
   });
- });
- return validateDepth(stored,m);
+ }));
+ return validateDepth(readDepthRecord(stored),m);
 }
 export async function deleteProject(projectId,expectedRevision){
  validateId(projectId);

@@ -1,4 +1,4 @@
-import {createProject,createScene,MAX_FRAMES} from "./engine/project.js";
+import {createProject,createScene,MAX_FRAMES,DEFAULT_AUDIO} from "./engine/project.js";
 import {compileTimeline} from "./engine/timeline.js";
 import {generateDrafts} from "./engine/drafts.js";
 import {editScene,setTiming,appendScene,regenerateMotion,cropEligible,setGlobalMotion} from "./engine/edit.js";
@@ -10,7 +10,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  const $=id=>root.getElementById(id);
  let current=null,busy=false,controller=null,downloadUrl=null,drafts=[],draftRevision=null,sceneId=null,dragged=null,draftDepth=new Map();
  const status=s=>$("status").textContent=s;
- const error=e=>e?.name==="QuotaExceededError"?"Nicht genug lokaler Speicher. Projekt unverändert.":e?.name==="InvalidStateError"?"Projekt wurde in einem anderen Tab geändert. Bitte neu öffnen.":String(e?.message||e).slice(0,300);
+ const error=e=>e?.name==="QuotaExceededError"?"Nicht genug lokaler Speicher. Projekt unverändert.":e?.name==="InvalidStateError"?"Projekt wurde in einem anderen Tab geändert. Bitte neu öffnen.":(e instanceof DOMException?e.name+": ":"")+String(e?.message||e).slice(0,300);
  function controls(){for(const e of $("workspace").querySelectorAll("button,input,select"))e.disabled=busy;const ready=!!current&&compileTimeline(current.project).totalFrames>0;for(const id of ["preview-frame","preview-show","preview-play","cover-frame","export-cover","export-hevc","export-avc"])$(id).disabled=busy||!ready;$("render-cancel").disabled=!controller;
   $("draft-generate").disabled=busy||!current?.project.media.length||!!current?.project.scenes.length;
   const d=selectedDraft();$("draft-select").disabled=busy||!drafts.length;$("draft-show").disabled=$("draft-play").disabled=busy||!d;$("draft-apply").disabled=busy||!d;$("draft-cancel").disabled=!controller;
@@ -23,6 +23,10 @@ export async function start({root=document,packVersion=document.querySelector('m
   $("smart-crop-cancel").disabled=!controller;
   $("depth-prepare").disabled=busy||!p?.scenes.some(s=>s.enabled&&s.motion.type==="parallax");
   $("depth-view").disabled=busy||!s||!s.enabled||s.motion.type!=="parallax";$("depth-cancel").disabled=!controller;
+  const video=!!s?.trim,hasAudio=video&&p.media.find(m=>m.id===s.mediaRefs[0])?.hasAudio;
+  $("scene-trim-start").disabled=$("scene-trim-end").disabled=busy||!video;
+  $("scene-audio-enabled").disabled=busy||!hasAudio;
+  for(const id of ["scene-audio-volume","scene-audio-fade-in","scene-audio-fade-out"])$(id).disabled=busy||!hasAudio||!$("scene-audio-enabled").checked;
  }
  function button(label,fn,cls=""){const e=document.createElement("button");e.type="button";e.textContent=label;e.className=cls;e.onclick=fn;return e;}
  function item(list,label,detail,actions){const li=document.createElement("li"),title=document.createElement("strong"),small=document.createElement("small"),row=document.createElement("div");title.textContent=label;small.textContent=detail;row.className="actions";row.append(...actions);li.append(title,small,row);list.append(li);return li;}
@@ -78,6 +82,14 @@ export async function start({root=document,packVersion=document.querySelector('m
   $("scene-form").hidden=!s;if(!s){sceneId=null;return;}
   const m=current.project.media.find(m=>m.id===s.mediaRefs[0]);$("scene-edit-title").textContent="Szene "+(current.project.scenes.indexOf(s)+1)+" bearbeiten";
   $("scene-frames").value=s.durationFrames;$("scene-frames").max=s.trim?Math.min(MAX_FRAMES,m.sourceFrames-s.trim.startFrame):MAX_FRAMES;
+  $("scene-video-settings").hidden=!s.trim;
+  $("scene-trim-start").value=s.trim?.startFrame??0;$("scene-trim-start").max=s.trim?m.sourceFrames-1:0;
+  $("scene-trim-end").value=s.trim?.endFrameExclusive??1;$("scene-trim-end").max=s.trim?m.sourceFrames:1;$("scene-trim-end").min=(s.trim?.startFrame??0)+1;
+  $("scene-source-duration").textContent=s.trim?"Quelle: "+m.sourceFrames+" Frames · "+(m.sourceFrames/30).toLocaleString("de-DE",{maximumFractionDigits:2})+" s":"";
+  const audio=s.audioSettings??DEFAULT_AUDIO;
+  $("scene-audio-enabled").checked=s.originalAudioEnabled;$("scene-audio-volume").value=String(audio.volume*100);
+  $("scene-audio-fade-in").value=audio.fadeInFrames;$("scene-audio-fade-out").value=audio.fadeOutFrames;
+  $("scene-audio-hint").textContent=m.hasAudio?"Nur Originalton dieses Clips. Standardmäßig stumm; Hallenmusik kann geschützt sein.":"Keine Originaltonspur vorhanden.";
   $("scene-layout").replaceChildren();for(const type of s.mediaRefs.length>1?["collage"]:["contain","cover"])option($("scene-layout"),type,{contain:"Ganzes Motiv",cover:"Vollbild",collage:"Collage"}[type]);$("scene-layout").value=s.layout.type;
   $("scene-motion").replaceChildren();const options=[["none:none","Keine"],["zoom:in","Zoom In"],["zoom:out","Zoom Out"],["pan:left-to-right","Pan nach rechts"],["pan:right-to-left","Pan nach links"],["pan:up","Pan nach oben"],["pan:down","Pan nach unten"]];
   if(s.mediaRefs.length>1)options.push(["split:open","Split Screen öffnen"],["split:close","Split Screen schließen"]);
@@ -128,9 +140,22 @@ export async function start({root=document,packVersion=document.querySelector('m
  $("smart-crop-scene").onclick=()=>smartCrop(sceneId);
  $("smart-crop-cancel").onclick=()=>controller?.abort();
  async function mutateScene(id,action,message){await save(editScene(current.project,id,action));status(message);}
+ function currentVideoScene(){const s=current?.project.scenes.find(s=>s.id===sceneId);return s?.trim?s:null;}
+ function syncTrim(from){
+  const s=currentVideoScene();if(!s)return;
+  const m=current.project.media.find(m=>m.id===s.mediaRefs[0]),start=Number($("scene-trim-start").value);
+  if(!Number.isSafeInteger(start)||start<0||start>=m.sourceFrames)return;
+  $("scene-trim-end").min=start+1;$("scene-frames").max=Math.min(MAX_FRAMES,m.sourceFrames-start);
+  if(from==="duration"){const d=Number($("scene-frames").value);if(Number.isSafeInteger(d)&&d>0)$("scene-trim-end").value=start+d;}
+  else{const end=Number($("scene-trim-end").value);if(Number.isSafeInteger(end))$("scene-frames").value=end-start;}
+ }
+ $("scene-trim-start").oninput=()=>syncTrim("range");$("scene-trim-end").oninput=()=>syncTrim("range");$("scene-frames").oninput=()=>syncTrim("duration");$("scene-audio-enabled").onchange=controls;
  $("scene-form").onsubmit=e=>{e.preventDefault();task(async()=>{
-  if(!sceneId)return;const [motionType,direction]=$("scene-motion").value.split(":");
-  await mutateScene(sceneId,{type:"settings",durationFrames:Number($("scene-frames").value),layout:$("scene-layout").value,motionType,direction,intensity:Number($("scene-intensity").value)/100,focusX:Number($("scene-focus-x").value),focusY:Number($("scene-focus-y").value),curve:$("scene-curve").value,transition:$("scene-transition").value},"Szeneneinstellungen gespeichert.");
+  if(!sceneId)return;const [motionType,direction]=$("scene-motion").value.split(":"),s=currentVideoScene();
+  const trimStart=s?Number($("scene-trim-start").value):null,durationFrames=Number($("scene-frames").value);
+  if(s&&Number($("scene-trim-end").value)-trimStart!==durationFrames)throw Error("Trim und Szenendauer stimmen nicht überein.");
+  const audio=s?{originalAudioEnabled:$("scene-audio-enabled").checked,audioSettings:{volume:Number($("scene-audio-volume").value)/100,fadeInFrames:Number($("scene-audio-fade-in").value),fadeOutFrames:Number($("scene-audio-fade-out").value)},trimStart}:{};
+  await mutateScene(sceneId,{type:"settings",durationFrames,...audio,layout:$("scene-layout").value,motionType,direction,intensity:Number($("scene-intensity").value)/100,focusX:Number($("scene-focus-x").value),focusY:Number($("scene-focus-y").value),curve:$("scene-curve").value,transition:$("scene-transition").value},"Szeneneinstellungen gespeichert.");
  });};
  function render(){
   clearDrafts();$("draft-seconds").value="";$("crop-report").textContent="";$("depth-report").textContent="";hideDepth();
@@ -159,7 +184,7 @@ export async function start({root=document,packVersion=document.querySelector('m
     action(s.locked?"Entsperren":"Sperren",{type:"lock"},"Szenensperre gespeichert."),
     action("Szene entfernen",{type:"remove"},"Szene entfernt. Originalmedium bleibt erhalten.","danger"));
    const names=s.mediaRefs.map(id=>{const n=p.media.findIndex(m=>m.id===id);return (p.media[n].kind==="image"?"Foto ":"Video ")+(n+1);}).join(", ");
-   const li=item($("scenes"),"Szene "+(i+1)+(s.enabled?"":" · deaktiviert")+(s.locked?" · gesperrt":""),names+" · "+s.durationFrames+" Frames · "+(s.durationFrames/30).toLocaleString("de-DE")+" s",actions);
+   const li=item($("scenes"),"Szene "+(i+1)+(s.enabled?"":" · deaktiviert")+(s.locked?" · gesperrt":""),names+" · "+s.durationFrames+" Frames · "+(s.durationFrames/30).toLocaleString("de-DE")+" s"+(s.trim?" · Trim "+s.trim.startFrame+"–"+s.trim.endFrameExclusive+" · "+(s.originalAudioEnabled?"Originalton an":"stumm"):""),actions);
    const grip=document.createElement("span");grip.className="scene-grip";grip.textContent="↕ Ziehen zum Sortieren";grip.draggable=true;grip.title="Alternativ Nach oben / Nach unten verwenden";li.prepend(grip);
    grip.ondragstart=e=>{if(busy){e.preventDefault();return;}dragged={id:s.id,revision:current.revision};e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",s.id);};
    grip.ondragend=()=>{dragged=null;for(const x of $("scenes").children)x.classList.remove("scene-drop");};
@@ -181,7 +206,7 @@ export async function start({root=document,packVersion=document.querySelector('m
    try{const {meta,blob}=await inspectMedia(files[i],project.projectId);metas.push(meta);blobs.set(meta.id,blob);}
    catch(e){const li=document.createElement("li");li.textContent="Datei "+(i+1)+": "+error(e);$("import-errors").append(li);}
   }
-  if(metas.length)await save({...project,media:[...project.media,...metas]},blobs);
+  if(metas.length){status("Speichere "+metas.length+" Originalmedien lokal …");try{await save({...project,media:[...project.media,...metas]},blobs);}catch(e){if(["QuotaExceededError","InvalidStateError"].includes(e.name))throw e;throw Error("Lokale Speicherung fehlgeschlagen: "+e.name+": "+e.message,{cause:e});}}
   status(metas.length+" von "+files.length+" Dateien lokal importiert.");
  });}
  // Precompute all selected 3D scenes before wall-clock playback; never infer during playback.

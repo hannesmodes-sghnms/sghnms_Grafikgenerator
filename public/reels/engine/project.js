@@ -1,5 +1,6 @@
 // Application Foundation v1: canonical JSON metadata, no media bytes or browser dependencies.
 export const SCHEMA_VERSION=1,FPS=30,MAX_FRAMES=90*FPS;
+export const DEFAULT_AUDIO=Object.freeze({volume:1,fadeInFrames:3,fadeOutFrames:3});
 export const TRANSITION_TYPES=Object.freeze(["cut","crossfade","slide","zoom","wipe"]);
 export const MOTION_CURVES=Object.freeze(["smooth","linear","accelerate","decelerate"]);
 export const TEMPLATE_IDS=Object.freeze(["dynamic-sports","documentary","photo-collage","cinematic-parallax"]);
@@ -23,7 +24,7 @@ function readMedia(raw,projectId){
  return {id:mid,storageKey:m.storageKey,kind,mime,bytes:integer(m.bytes,1,Number.MAX_SAFE_INTEGER,"media bytes"),width:integer(m.width,1,65536,"media width"),height:integer(m.height,1,65536,"media height"),sourceFrames,hasAudio:bool(m.hasAudio,"audio availability")};
 }
 function readScene(raw,media){
- const s=object(raw,["id","durationFrames","enabled","locked","mediaRefs","layout","motion","transitionOut","trim","originalAudioEnabled","textOverlays","manualOverrides"],"scene");
+ const s=object(raw,["id","durationFrames","enabled","locked","mediaRefs","layout","motion","transitionOut","trim","originalAudioEnabled","audioSettings","textOverlays","manualOverrides"],"scene");
  const refs=unique(array(s.mediaRefs,4,"media references").map(x=>id(x,"media reference")),"scene media reference");
  if(!refs.length||refs.some(x=>!media.has(x)))fail("Missing scene media reference");
  const durationFrames=integer(s.durationFrames,1,MAX_FRAMES,"scene duration");
@@ -42,6 +43,8 @@ function readScene(raw,media){
  else if(s.trim!==null)fail("Image cannot have video trim");
  const originalAudioEnabled=bool(s.originalAudioEnabled,"original audio");
  if(originalAudioEnabled&&(!video||!assets[0].hasAudio))fail("No original audio available");
+ let audioSettings=null;
+ if(s.audioSettings!==undefined){if(!video)fail("Image cannot have audio settings");const a=object(s.audioSettings,["volume","fadeInFrames","fadeOutFrames"],"audio settings");audioSettings={volume:number(a.volume,0,1,"audio volume"),fadeInFrames:integer(a.fadeInFrames,0,30,"audio fade in"),fadeOutFrames:integer(a.fadeOutFrames,0,30,"audio fade out")};if(JSON.stringify(audioSettings)===JSON.stringify(DEFAULT_AUDIO))audioSettings=null;}
  const overlays=array(s.textOverlays,20,"overlays").map(raw=>{
   const o=object(raw,["id","text","font","x","y","size","fill","stroke"],"overlay");
   const color=v=>{if(typeof v!=="string"||!/^#[0-9A-Fa-f]{6}$/.test(v))fail("Invalid overlay color");return v.toUpperCase();};
@@ -51,7 +54,7 @@ function readScene(raw,media){
  });
  unique(overlays.map(o=>o.id),"overlay ID");
  const overrides=unique(array(s.manualOverrides,8,"manual overrides").map(x=>choice(x,["duration","media","layout","motion","transition","trim","audio","text"],"manual override")),"override");
- return {id:id(s.id,"scene ID"),durationFrames,enabled:bool(s.enabled,"enabled"),locked:bool(s.locked,"locked"),mediaRefs:refs,layout:{type:layoutType,focusX:number(layout.focusX,0,1,"focus x"),focusY:number(layout.focusY,0,1,"focus y")},motion:{type:motionType,direction,intensity:number(motion.intensity,0,1,"motion intensity"),...(curve==="smooth"?{}:{curve})},transitionOut:{type:transitionType},trim,originalAudioEnabled,textOverlays:overlays,manualOverrides:overrides};
+ return {id:id(s.id,"scene ID"),durationFrames,enabled:bool(s.enabled,"enabled"),locked:bool(s.locked,"locked"),mediaRefs:refs,layout:{type:layoutType,focusX:number(layout.focusX,0,1,"focus x"),focusY:number(layout.focusY,0,1,"focus y")},motion:{type:motionType,direction,intensity:number(motion.intensity,0,1,"motion intensity"),...(curve==="smooth"?{}:{curve})},transitionOut:{type:transitionType},trim,originalAudioEnabled,...(audioSettings?{audioSettings}:{}),textOverlays:overlays,manualOverrides:overrides};
 }
 export function normalizeProject(raw){
  if(raw?.schemaVersion!==SCHEMA_VERSION)fail("Unsupported project schema version");
