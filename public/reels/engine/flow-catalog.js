@@ -40,7 +40,7 @@ function row(r,generatedAt){
  return {...b,status:"verified",flow,facts:{...facts,drawRecovery:facts.maxDeficit>=3&&b.own===b.other}};
 }
 export function normalizeFlowCatalog(raw){
- if(!plain(raw,["schema","kind","generatedAt","totals","rows"])||raw.schema!==1||raw.kind!=="flows"||!stamp(raw.generatedAt)||!Array.isArray(raw.rows)||!raw.rows.length||raw.rows.length>1000)fail();
+ if(!plain(raw,["schema","kind","generatedAt","totals","rows"])||raw.schema!==1||raw.kind!=="flows"||!stamp(raw.generatedAt)||!Array.isArray(raw.rows)||raw.rows.length>1000)fail();
  const rows=raw.rows.map(r=>row(r,raw.generatedAt));
  if(new Set(rows.map(r=>r.id)).size!==rows.length)fail();
  const verified=rows.filter(r=>r.status==="verified");
