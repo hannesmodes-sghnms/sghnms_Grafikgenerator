@@ -11,7 +11,7 @@ import {isZip,readZip,makeZip} from "./media/zip.js";
 import {attachOffline} from "./offline.js";
 import {sceneNeedsDepth} from "./engine/depth-artifact.js";
 import {makePreset,applyPreset} from "./engine/presets.js";
-import {DATA_VIEWS,dataViewOptions,dataViewKeys,MANUAL_METRICS,manualOriginal,createManualView} from "./engine/data-motion.js";
+import {DATA_VIEWS,dataViewOptions,dataViewKeys,MANUAL_METRICS,manualOriginal,createManualView,dataViewUsesSnapshot} from "./engine/data-motion.js";
 import {fetchVerifiedFlow} from "./engine/flow-client.js";
 import {flowFacts} from "./engine/match-flow.js";
 import {GROUPS,periodBounds,teamGroup} from "./engine/data-periods.js";
@@ -19,6 +19,7 @@ import {storySuggestions,adoptStory,readRotation,recordRotation} from "./engine/
 import {berlinDataDay,freezeData,selectData,resultTotals} from "./engine/data-catalog.js";
 import {loadDataCatalog,refreshDataCatalog} from "./engine/data-client.js";
 import {qualityForSelection} from "./engine/data-quality.js";
+import {selectUpcoming,createUpcomingView} from "./engine/upcoming.js";
 import {exportDiagnostic} from "./engine/diagnostics.js";
 const uid=()=>crypto.randomUUID(),size=n=>new Intl.NumberFormat("de-DE",{maximumFractionDigits:2}).format(n/1048576)+" MiB";
 export async function start({root=document,packVersion=document.querySelector('meta[name="reel-app-pack"]')?.content}={}){
@@ -68,7 +69,39 @@ export async function start({root=document,packVersion=document.querySelector('m
   if([...keys.options].some(o=>o.value===prior))keys.value=prior;
   if(view)$(prefix+"-headline").value=view.headline??"";
  }
- const protectsData=s=>s.dataView&&(s.dataView.type!=="manual-count"||s.dataView.manual.original!==null);
+ const protectsData=s=>dataViewUsesSnapshot(s.dataView);
+ let upcoming=loadDataCatalog("upcoming"),upcomingState=upcoming?"Letzter gültiger Stand":"Noch nicht geladen",upcomingBusy=false;
+ function upcomingRows(){try{return selectUpcoming(upcoming,{teamId:$("upcoming-team").value,from:$("upcoming-from").value,to:$("upcoming-to").value});}catch{return [];}}
+ function upcomingDetails(){
+  const rows=upcomingRows(),r=rows.find(r=>r.id===$("upcoming-match").value);
+  $("upcoming-source").textContent=upcomingState+(upcoming?" · "+new Date(upcoming.generatedAt).toLocaleString("de-DE",{timeZone:"Europe/Berlin"}):"");
+  $("upcoming-summary").textContent=rows.length+" kommende Ligaspiele · "+rows.filter(r=>r.profile?.season.games).length+" mit auswertbarem Profil";
+  const s=r?.profile?.season;
+  $("upcoming-detail").textContent=!r?"Begegnung bewusst auswählen.":!s?"Kein Gegnerprofil veröffentlicht.":!s.games?"Noch keine Spiele im Gegnerprofil.":r.team+" – "+r.opponent+" · "+r.phase+" · Gegner: "+s.games+" Spiele, "+s.wins+" S / "+s.draws+" U / "+s.losses+" N · "+s.goalsFor+":"+s.goalsAgainst+" Tore. Letzte Ergebnisse (neueste zuerst): "+(r.profile.recent.map(x=>x.date+" "+x.own+":"+x.other).join(" · ")||"unbekannt");
+  $("upcoming-add").disabled=busy||upcomingBusy||!current||!s?.games;
+ }
+ function upcomingDisplay({teams=false}={}){
+  const team=$("upcoming-team"),prior=team.value;
+  if(teams){team.replaceChildren();option(team,"","Gesamte SG");for(const [id,label] of [...new Map(selectUpcoming(upcoming).map(r=>[r.teamId,r.team])).entries()].sort((a,b)=>a[1].localeCompare(b[1],"de")))option(team,id,label);if([...team.options].some(o=>o.value===prior))team.value=prior;}
+  const select=$("upcoming-match"),old=select.value,rows=upcomingRows();
+  select.replaceChildren();option(select,"","Begegnung auswählen");
+  for(const r of rows)option(select,r.id,r.date+" "+r.time+" · "+r.team+" – "+r.opponent+(r.profile?.season.games?"":" · kein auswertbares Profil"));
+  if([...select.options].some(o=>o.value===old))select.value=old;
+  upcomingDetails();
+ }
+ $("upcoming-team").onchange=$("upcoming-from").onchange=$("upcoming-to").onchange=()=>upcomingDisplay();
+ $("upcoming-match").onchange=upcomingDetails;
+ $("upcoming-refresh").onclick=()=>task(async()=>{
+  upcomingBusy=true;upcomingState="Aktualisiere Gegnerprofile …";upcomingDetails();
+  try{const r=await refreshDataCatalog("upcoming",{previous:upcoming});upcoming=r.catalog;upcomingState=({fresh:"Aktuell geladen",cached:"Letzter gültiger Stand",volatile:"Nur aktuell im Speicher",unavailable:"Nicht verfügbar"})[r.state]+(r.reason?" · "+r.reason:"");}
+  finally{upcomingBusy=false;upcomingDisplay({teams:true});}
+ });
+ $("upcoming-add").onclick=()=>task(async()=>{
+  const selected=upcomingRows().find(r=>r.id===$("upcoming-match").value);if(!selected)throw Error("Bitte kommende Begegnung auswählen.");
+  const view=createUpcomingView(upcoming,selected.id,$("upcoming-headline").value);
+  if(!navigator.onLine&&!confirm("Letzten lokal gespeicherten Stand verwenden? Spielansetzung und Gegnerprofil können sich geändert haben."))return;
+  await save(appendScene(current.project,createDataScene({sceneId:uid(),dataView:view,durationFrames:Number($("upcoming-frames").value)})));status("Gegnerprofil als Datenszene übernommen.");
+ });
  function manualFields(prefix,view=null){
   const snapshot=current?.project.dataSnapshot,select=$(prefix+"-metric"),prior=view?view.manual.original?.metric??"":select.value;
   select.replaceChildren();option(select,"","Eigene Statistik");
@@ -130,7 +163,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   $("data-team").disabled=busy||!c;$("data-group").disabled=busy||!c;$("data-period").disabled=busy||standings;$("data-anchor").disabled=busy||standings||["free","last"].includes($("data-period").value);$("data-last").disabled=busy||standings||$("data-period").value!=="last";let valid=false;try{valid=!!c&&selectData(c,dataFilter()).length>0;}catch{}
   const used=!!current?.project.scenes.some(protectsData),snapshot=current?.project.dataSnapshot;
   $("data-freeze").disabled=busy||dataBusy||!current||!valid||used;$("data-clear").disabled=busy||!snapshot||used;
-  manualControls("manual");$("manual-add").disabled=busy||!current;const available=dataViewOptions(snapshot).length>0;$("data-scene-add").disabled=busy||!available;for(const id of ["data-scene-view","data-scene-key","data-scene-frames","data-scene-headline"])$(id).disabled=busy||!available;
+  $("upcoming-refresh").disabled=busy||upcomingBusy;for(const id of ["upcoming-team","upcoming-match","upcoming-from","upcoming-to"])$(id).disabled=busy||upcomingBusy||!upcoming;upcomingDetails();manualControls("manual");$("manual-add").disabled=busy||!current;const available=dataViewOptions(snapshot).length>0;$("data-scene-add").disabled=busy||!available;for(const id of ["data-scene-view","data-scene-key","data-scene-frames","data-scene-headline"])$(id).disabled=busy||!available;
   $("flow-match").disabled=busy||dataBusy||!flowCandidates.length;$("flow-add").disabled=busy||dataBusy||!current||used||!navigator.onLine||!flowCandidates.some(r=>r.id===$("flow-match").value);
   $("story-select").disabled=busy||dataBusy||!stories.length;$("story-adopt").disabled=busy||dataBusy||!current||used||!stories.some(s=>s.id===$("story-select").value);
   $("data-snapshot-lock").textContent=used?"Datenstand durch vorhandene Datenszenen geschützt. Erst diese Szenen entfernen, um die Quelle zu wechseln.":snapshot?.kind==="standings"&&!available?"Keine datierte Tabellenhistorie im Snapshot. Bitte aktualisieren und erneut einfrieren.":"";
@@ -164,7 +197,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   try{const rows=c?selectData(c,dataFilter()):[];if(standings)$("data-summary").textContent=rows.length+" Ligaphasen (ohne Turniere) · "+rows.filter(r=>r.dateHistory?.length).length+" mit datierter Historie";else{const t=resultTotals(rows);$("data-summary").textContent=t.games+" Spiele · "+t.wins+" S / "+t.draws+" U / "+t.losses+" N · "+t.goalsFor+":"+t.goalsAgainst+" Tore";}}catch(e){$("data-summary").textContent=String(e.message);}
   const snap=current?.project.dataSnapshot;$("data-frozen").textContent=snap?"Projekt eingefroren: "+snap.source+" · "+new Date(snap.generatedAt).toLocaleString("de-DE",{timeZone:"Europe/Berlin"})+" · "+snap.rows.length+" Datensätze · "+snap.filter.scope+(snap.filter.teamId?" · Team "+snap.filter.teamId:"")+(snap.filter.group?" · "+GROUPS[snap.filter.group]:"")+(snap.filter.last?" · max. "+snap.filter.last+" Spiele":"")+(snap.filter.from||snap.filter.to?" · "+(snap.filter.from||"…")+" bis "+(snap.filter.to||"…"):""):"Projekt ohne eingefrorenen Datenstand.";
   $("flow-quality").textContent=snap?.flow?"Eingefroren: "+snap.flow.source+" · "+snap.flow.goals.length+" Tore · Endstand und Spieluhr geprüft"+(snap.flow.quality==="warning"?" · weitere Datenwarnung":"")+" · "+new Date(snap.flow.generatedAt).toLocaleString("de-DE",{timeZone:"Europe/Berlin"}):"Nur nach ausdrücklicher Auswahl und aktueller Qualitätsprüfung. Offizielle Ergebnisse bleiben unabhängig nutzbar.";
-  qualityDisplay();renderStories();flowOptions();viewSelect("data-scene");manualFields("manual");dataControls();
+  qualityDisplay();renderStories();flowOptions();viewSelect("data-scene");manualFields("manual");upcomingDisplay({teams:true});dataControls();
  }
  async function refreshData(){
   if(dataBusy)return;dataBusy=true;dataDisplay();
@@ -245,9 +278,11 @@ export async function start({root=document,packVersion=document.querySelector('m
   const source=$("annotation-text-source");source.replaceChildren();option(source,"","Medienbeschriftung auswählen");for(const ref of s.mediaRefs){const text=mediaAnnotationText(current.project,ref);if(text)option(source,ref,text.replace(/\s+/g," ").slice(0,70));}
 
   const m=current.project.media.find(m=>m.id===s.mediaRefs[0])??{};$("scene-data-fields").hidden=!s.dataView;$("scene-photo-fields").hidden=!!s.dataView;const manual=s.dataView?.type==="manual-count";
-  $("scene-manual-fields").hidden=!manual;$("scene-data-selectors").hidden=manual;
+  const upcomingView=s.dataView?.type==="upcoming-opponent";
+  $("scene-manual-fields").hidden=!manual;$("scene-data-selectors").hidden=manual||upcomingView;$("scene-upcoming-info").hidden=!upcomingView;
+  if(upcomingView){const u=s.dataView.upcoming;$("scene-upcoming-info").textContent="Eingefroren: "+u.match.team+" – "+u.match.opponent+" · "+u.match.date+" · Quelle "+u.source+" · "+new Date(u.generatedAt).toLocaleString("de-DE",{timeZone:"Europe/Berlin"});$("scene-data-headline").value=s.dataView.headline??"";}
   if(manual){manualFields("scene-manual",s.dataView);$("scene-data-headline").value=s.dataView.headline??"";}
-  else if(s.dataView)viewSelect("scene-data",{view:s.dataView});$("scene-edit-title").textContent="Szene "+(current.project.scenes.indexOf(s)+1)+" bearbeiten";
+  else if(s.dataView&&!upcomingView)viewSelect("scene-data",{view:s.dataView});$("scene-edit-title").textContent="Szene "+(current.project.scenes.indexOf(s)+1)+" bearbeiten";
   $("scene-frames").value=s.durationFrames;$("scene-frames").max=s.trim?Math.min(MAX_FRAMES,m.sourceFrames-s.trim.startFrame):MAX_FRAMES;
   $("scene-video-settings").hidden=!s.trim;
   $("scene-trim-start").value=s.trim?.startFrame??0;$("scene-trim-start").max=s.trim?m.sourceFrames-1:0;
@@ -382,7 +417,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  $("scene-trim-start").oninput=()=>syncTrim("range");$("scene-trim-end").oninput=()=>syncTrim("range");$("scene-frames").oninput=()=>syncTrim("duration");$("scene-audio-enabled").onchange=controls;
  $("scene-form").onsubmit=e=>{e.preventDefault();task(async()=>{
   if(!sceneId)return;const selected=current.project.scenes.find(s=>s.id===sceneId);if(selected?.dataView){
-   const view=selected.dataView.type==="manual-count"?readManual("scene-manual",$("scene-data-headline").value.trim(),selected.dataView):dataSceneView("scene-data");
+   const view=selected.dataView.type==="manual-count"?readManual("scene-manual",$("scene-data-headline").value.trim(),selected.dataView):selected.dataView.type==="upcoming-opponent"?{type:selected.dataView.type,key:selected.dataView.key,upcoming:selected.dataView.upcoming,...($("scene-data-headline").value.trim()?{headline:$("scene-data-headline").value.trim()}:{})}:dataSceneView("scene-data");
    if(view.manual?.original&&JSON.stringify(view.manual)!==JSON.stringify(selected.dataView.manual)&&!confirm("Manuellen Wert dieser Szene ausdrücklich ändern?"))return;
    await mutateScene(sceneId,{type:"data-settings",durationFrames:Number($("scene-frames").value),transition:$("scene-transition").value,dataView:view},"Szeneneinstellungen gespeichert.");return;}
   const [motionType,direction]=$("scene-motion").value.split(":"),s=currentVideoScene();
