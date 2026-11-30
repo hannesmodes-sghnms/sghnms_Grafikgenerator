@@ -37,3 +37,17 @@ test("opaque directional motion trail preserves uniform colors and mixes only ho
  const source=new Uint8ClampedArray([224,32,32,255,224,32,32,255,32,32,224,255,32,32,224,255,10,20,30,255,10,20,30,255,10,20,30,255,10,20,30,255]),copy=source.slice();
  const result=directionalBlurPixels(source,4,2,1);assert.deepEqual(source,copy);assert.deepEqual([...result.slice(0,4)],[224,32,32,255]);assert.ok(result[4]<224&&result[6]>32);assert.ok(result[8]>32&&result[10]<224);assert.deepEqual([...result.slice(16)],[...source.slice(16)]);assert.ok(result.every((v,i)=>i%4!==3||v===255));assert.deepEqual(directionalBlurPixels(source,4,2,0),source);
 });
+
+import {creativeBackground,compositeCreative} from "../public/reels/engine/photo.js";
+test("detached creative raster preserves exact background and opaque mask pixels across reuse",()=>{
+ const width=108,height=192,source={width:2,height:2,data:new Uint8ClampedArray([224,32,32,255,224,32,32,255,224,32,32,255,224,32,32,255])},background=creativeBackground(width,height,"product"),out=new Uint8ClampedArray(background.length),box=creativeRect("product"),f={x:0,y:0,w:box.w,h:box.h};
+ const sample=(x,y)=>[...out.slice((y*width+x)*4,(y*width+x)*4+4)];
+ for(const mask of ["rounded","ellipse","reveal","none","rounded"]){
+  compositeCreative(out,background,width,height,source,box,f,{mask,reveal:.1});
+  assert.deepEqual(sample(2,2),[237,241,245,255]);assert.ok(out.every((v,i)=>i%4!==3||v===255));
+  assert.deepEqual(sample(54,96),mask==="reveal"?[255,255,255,255]:[224,32,32,255]);
+  if(mask==="ellipse")assert.deepEqual(sample(12,40),[255,255,255,255]);
+ }
+ const original=background.slice();compositeCreative(out,background,width,height,source,box,f,{mask:"ellipse",angle:.05});assert.deepEqual(background,original);
+ assert.deepEqual(sample(54,96),[224,32,32,255]);
+});
