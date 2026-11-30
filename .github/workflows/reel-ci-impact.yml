@@ -1,0 +1,39 @@
+name: Reel CI impact
+on:
+  workflow_call:
+    outputs:
+      application:
+        description: Run application specialist tests
+        value: ${{ jobs.impact.outputs.application }}
+      storage:
+        description: Run storage specialist tests
+        value: ${{ jobs.impact.outputs.storage }}
+      pwa:
+        description: Run pwa specialist tests
+        value: ${{ jobs.impact.outputs.pwa }}
+      audio:
+        description: Run audio specialist tests
+        value: ${{ jobs.impact.outputs.audio }}
+      graphics:
+        description: Run graphics specialist tests
+        value: ${{ jobs.impact.outputs.graphics }}
+permissions:
+  contents: read
+jobs:
+  impact:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      application: ${{ steps.impact.outputs.application }}
+      storage: ${{ steps.impact.outputs.storage }}
+      pwa: ${{ steps.impact.outputs.pwa }}
+      audio: ${{ steps.impact.outputs.audio }}
+      graphics: ${{ steps.impact.outputs.graphics }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: impact
+        env:
+          CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/reel-ci-impact.cjs
