@@ -4,3 +4,5 @@
 .offline-panel{background:white;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:16px}.offline-panel p{margin:6px 0 10px;overflow-wrap:anywhere}
 
 :host{display:block;color:var(--navy);font:16px/1.5 system-ui,sans-serif;min-width:0}:host main{max-width:none;padding:0}:host header{display:none}:host button:disabled{cursor:default}
+
+.draft-panel,#scene-form{border:1px solid var(--line);border-radius:12px;padding:12px;margin:16px 0;min-width:0}#draft-result{margin-top:12px}#draft-preview{display:block;width:min(100%,240px);height:auto;aspect-ratio:9/16;background:#20385b;margin:12px auto;border-radius:8px}#scene-form h4{margin:0}#draft-result .actions{margin-top:8px}

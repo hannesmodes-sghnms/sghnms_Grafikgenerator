@@ -1,29 +1,91 @@
 import {createProject,createScene,MAX_FRAMES} from "./engine/project.js";
 import {compileTimeline} from "./engine/timeline.js";
+import {generateDrafts} from "./engine/drafts.js";
+import {editScene} from "./engine/edit.js";
 import {saveProject,getProject,listProjects,deleteProject,storageEstimate,getOriginal} from "./storage/projects.js";
 import {inspectMedia} from "./media/import.js";
 import {attachOffline} from "./offline.js";
 const uid=()=>crypto.randomUUID(),size=n=>new Intl.NumberFormat("de-DE",{maximumFractionDigits:2}).format(n/1048576)+" MiB";
 export async function start({root=document,packVersion=document.querySelector('meta[name="reel-app-pack"]')?.content}={}){
  const $=id=>root.getElementById(id);
- let current=null,busy=false,controller=null,downloadUrl=null;
+ let current=null,busy=false,controller=null,downloadUrl=null,drafts=[],draftRevision=null,sceneId=null;
  const status=s=>$("status").textContent=s;
  const error=e=>e?.name==="QuotaExceededError"?"Nicht genug lokaler Speicher. Projekt unverändert.":e?.name==="InvalidStateError"?"Projekt wurde in einem anderen Tab geändert. Bitte neu öffnen.":String(e?.message||e).slice(0,300);
- function controls(){for(const e of $("workspace").querySelectorAll("button,input,select"))e.disabled=busy;const ready=!!current&&compileTimeline(current.project).totalFrames>0;for(const id of ["preview-frame","preview-show","preview-play","cover-frame","export-cover","export-hevc","export-avc"])$(id).disabled=busy||!ready;$("render-cancel").disabled=!controller;}
+ function controls(){for(const e of $("workspace").querySelectorAll("button,input,select"))e.disabled=busy;const ready=!!current&&compileTimeline(current.project).totalFrames>0;for(const id of ["preview-frame","preview-show","preview-play","cover-frame","export-cover","export-hevc","export-avc"])$(id).disabled=busy||!ready;$("render-cancel").disabled=!controller;
+  $("draft-generate").disabled=busy||!current?.project.media.length||!!current?.project.scenes.length;
+  const d=selectedDraft();$("draft-select").disabled=busy||!drafts.length;$("draft-show").disabled=$("draft-play").disabled=busy||!d||d.requiresDepth;$("draft-apply").disabled=busy||!d;$("draft-cancel").disabled=!controller;
+  $("scene-save").disabled=busy||!sceneId;
+ }
  function button(label,fn,cls=""){const e=document.createElement("button");e.type="button";e.textContent=label;e.className=cls;e.onclick=fn;return e;}
  function item(list,label,detail,actions){const li=document.createElement("li"),title=document.createElement("strong"),small=document.createElement("small"),row=document.createElement("div");title.textContent=label;small.textContent=detail;row.className="actions";row.append(...actions);li.append(title,small,row);list.append(li);}
  async function task(fn){if(busy)return;busy=true;controls();try{await fn();}catch(e){status(error(e));}finally{busy=false;controls();}}
  async function refresh(){
   const rows=await listProjects();$("projects").replaceChildren();
-  for(const p of rows)item($("projects"),p.title,p.mediaCount+" Medien · "+size(p.mediaBytes)+" · "+p.sceneCount+" Szenen",[button("Öffnen",()=>task(async()=>{current=await getProject(p.projectId);$("import-errors").replaceChildren();render();status(current?"Projekt geöffnet.":"Projekt nicht mehr vorhanden.");}))]);
+  for(const p of rows)item($("projects"),p.title,p.mediaCount+" Medien · "+size(p.mediaBytes)+" · "+p.sceneCount+" Szenen",[button("Öffnen",()=>task(async()=>{current=await getProject(p.projectId);sceneId=null;$("import-errors").replaceChildren();render();status(current?"Projekt geöffnet.":"Projekt nicht mehr vorhanden.");}))]);
   try{const s=await storageEstimate();$("storage").textContent=s?.quota!=null?"Browser-Speicher (gesamte Website): "+size(s.usage??0)+" / "+size(s.quota):"Speicherquote nicht verfügbar.";}catch{$("storage").textContent="Speicherquote nicht verfügbar.";}
  }
  function clearOutput(){if(downloadUrl)URL.revokeObjectURL(downloadUrl);downloadUrl=null;$("export-download").hidden=true;$("export-download").removeAttribute("href");$("export-report").textContent="";}
  function resetPreview(t){clearOutput();const c=$("preview");c.getContext("2d",{alpha:false}).fillStyle="#20385b";c.getContext("2d").fillRect(0,0,c.width,c.height);$("preview-frame").max=Math.max(0,t.totalFrames-1);$("preview-frame").value=0;$("frame-label").textContent=t.totalFrames?"Frame 1 / "+t.totalFrames:"Keine Szenen";$("cover-label").textContent="Cover: "+(current.project.cover.frame===null?"–":current.project.cover.frame+1);}
+ function selectedDraft(){return drafts.find(d=>d.id===$("draft-select").value)||null;}
+ function wipeDraftCanvas(){const c=$("draft-preview"),ctx=c.getContext("2d",{alpha:false});ctx.fillStyle="#20385b";ctx.fillRect(0,0,c.width,c.height);}
+ function clearDrafts(){drafts=[];draftRevision=null;$("draft-select").replaceChildren();$("draft-result").hidden=true;$("draft-info").textContent="";wipeDraftCanvas();}
+ function draftDetails(){const d=selectedDraft();wipeDraftCanvas();if(!d)return;
+  $("draft-info").textContent=d.project.scenes.length+" Szenen · "+(d.totalFrames/30).toLocaleString("de-DE",{maximumFractionDigits:2})+" s · "+d.mediaCount+" Medien"+(d.equivalentTo?" · Mit diesen Medien entspricht dieser Entwurf einem anderen Entwurf.":"")+(d.requiresDepth?" · Echte Tiefenberechnung noch nicht integriert; Vorschau folgt.":"");
+  controls();
+ }
+ $("draft-generate").onclick=()=>task(async()=>{
+  clearDrafts();const input=$("draft-seconds").value,targetFrames=input===""?null:Math.round(Number(input)*30);
+  const variants=generateDrafts(current.project,{targetFrames});drafts=variants;draftRevision=current.revision;
+  for(const d of drafts){const o=document.createElement("option");o.value=d.id;o.textContent=d.label+" · "+(d.totalFrames/30).toLocaleString("de-DE",{maximumFractionDigits:2})+" s";$("draft-select").append(o);}
+  $("draft-result").hidden=false;draftDetails();status("Drei Entwürfe erstellt. Noch nicht gespeichert.");
+ });
+ $("draft-seconds").oninput=()=>{clearDrafts();controls();};
+ $("draft-select").onchange=draftDetails;
+ $("draft-apply").onclick=()=>task(async()=>{
+  const d=selectedDraft();if(!d||current.revision!==draftRevision||current.project.scenes.length)throw Error("Entwürfe veraltet. Bitte neu erstellen.");
+  await save(d.project);status("Entwurf übernommen. Szenen können jetzt bearbeitet werden.");
+ });
+ async function showDraft(play){await rendering(async signal=>{
+  const d=selectedDraft();if(!d||current.revision!==draftRevision)throw Error("Entwurf veraltet.");
+  if(d.requiresDepth)throw Error("Echte Tiefenberechnung noch nicht integriert.");
+  const e=current,{createRenderer}=await import("./engine/render.js"),r=await createRenderer({project:d.project,canvas:$("draft-preview"),loadOriginal:id=>getOriginal(e.project.projectId,id,e.revision),signal});
+  try{
+   if(!play){await r.draw(0);status("Entwurf: erstes Bild angezeigt.");return;}
+   const start=performance.now();let i=0;
+   while(i<r.timeline.totalFrames){
+    if(signal.aborted)throw new DOMException("Abgebrochen","AbortError");
+    await r.draw(i);
+    const due=start+(i+1)*1000/30,delay=Math.max(0,due-performance.now());
+    if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
+    i=Math.max(i+1,Math.floor((performance.now()-start)*30/1000));
+   }
+   if(signal.aborted)throw new DOMException("Abgebrochen","AbortError");
+   await r.draw(r.timeline.totalFrames-1);status("Entwurf abgespielt.");
+  }finally{await r.dispose();}
+ });}
+ $("draft-show").onclick=()=>showDraft(false);$("draft-play").onclick=()=>showDraft(true);$("draft-cancel").onclick=()=>controller?.abort();
+ function option(select,value,label){const o=document.createElement("option");o.value=value;o.textContent=label;select.append(o);}
+ function sceneSettings(id){
+  sceneId=id;const s=current?.project.scenes.find(x=>x.id===id);
+  $("scene-form").hidden=!s;if(!s){sceneId=null;return;}
+  const m=current.project.media.find(m=>m.id===s.mediaRefs[0]);$("scene-edit-title").textContent="Szene "+(current.project.scenes.indexOf(s)+1)+" bearbeiten";
+  $("scene-frames").value=s.durationFrames;$("scene-frames").max=s.trim?Math.min(MAX_FRAMES,m.sourceFrames-s.trim.startFrame):MAX_FRAMES;
+  $("scene-layout").replaceChildren();for(const type of s.mediaRefs.length>1?["collage"]:["contain","cover"])option($("scene-layout"),type,{contain:"Ganzes Motiv",cover:"Vollbild",collage:"Collage"}[type]);$("scene-layout").value=s.layout.type;
+  $("scene-motion").replaceChildren();const options=[["none:none","Keine"],["zoom:in","Zoom In"],["zoom:out","Zoom Out"],["pan:left-to-right","Pan nach rechts"],["pan:right-to-left","Pan nach links"],["pan:up","Pan nach oben"],["pan:down","Pan nach unten"]];
+  if(m.kind==="image"&&s.mediaRefs.length===1)options.push(["parallax:slide","3D Slide (noch nicht renderbar)"],["parallax:crane","3D Crane (noch nicht renderbar)"],["parallax:dolly","3D Dolly (noch nicht renderbar)"]);
+  for(const [v,label] of options)option($("scene-motion"),v,label);$("scene-motion").value=s.motion.type+":"+s.motion.direction;$("scene-intensity").value=Math.round(s.motion.intensity*100);
+ }
+ async function mutateScene(id,action,message){await save(editScene(current.project,id,action));status(message);}
+ $("scene-form").onsubmit=e=>{e.preventDefault();task(async()=>{
+  if(!sceneId)return;const [motionType,direction]=$("scene-motion").value.split(":");
+  await mutateScene(sceneId,{type:"settings",durationFrames:Number($("scene-frames").value),layout:$("scene-layout").value,motionType,direction,intensity:Number($("scene-intensity").value)/100},"Szeneneinstellungen gespeichert.");
+ });};
  function render(){
-  $("editor").hidden=!current;if(!current){clearOutput();return;}const p=current.project,t=compileTimeline(p);resetPreview(t);
+  clearDrafts();$("draft-seconds").value="";
+  $("editor").hidden=!current;if(!current){clearOutput();sceneId=null;$("scene-form").hidden=true;return;}const p=current.project,t=compileTimeline(p);resetPreview(t);
   $("project-title").textContent=p.title;$("rename").value=p.title;$("project-summary").textContent=p.template.id+" · "+p.media.length+" Medien · "+size(p.media.reduce((n,m)=>n+m.bytes,0));
   $("duration").textContent="· "+(t.totalFrames/30).toLocaleString("de-DE")+" s";
+  $("draft-hint").textContent=p.scenes.length?"Bestehende Szenen bleiben geschützt. Neue Entwürfe nur ohne Szenen.":p.media.length?"Automatische Empfehlung oder eigene Zieldauer. Alle Medien bleiben in Importreihenfolge.":"Zuerst Medien importieren.";
   $("media").replaceChildren();$("scenes").replaceChildren();
   p.media.forEach((m,i)=>{
    const refs=p.scenes.filter(s=>s.mediaRefs.includes(m.id)).length,actions=[button("Szene hinzufügen",()=>task(async()=>{
@@ -34,12 +96,22 @@ export async function start({root=document,packVersion=document.querySelector('m
    if(!refs)actions.push(button("Medium entfernen",()=>task(async()=>{if(!confirm("Dieses lokale Medium entfernen?"))return;await save({...current.project,media:current.project.media.filter(x=>x.id!==m.id)});status("Medium entfernt.");}),"danger"));
    item($("media"),(m.kind==="image"?"Foto ":"Video ")+(i+1),m.width+" × "+m.height+" · "+size(m.bytes)+" · "+refs+" Szenen",actions);
   });
-  p.scenes.forEach((s,i)=>item($("scenes"),"Szene "+(i+1),s.durationFrames+" Frames · "+(s.durationFrames/30).toLocaleString("de-DE")+" s",[button("Szene entfernen",()=>task(async()=>{
-   const scenes=current.project.scenes.filter(x=>x.id!==s.id),total=scenes.reduce((n,x)=>n+(x.enabled?x.durationFrames:0),0);await save({...current.project,scenes,cover:{type:"frame",frame:total?Math.min(current.project.cover.frame??0,total-1):null}});status("Szene entfernt. Originalmedium bleibt erhalten.");
-  }),"danger")]));
+  p.scenes.forEach((s,i)=>{
+   const action=(label,a,message,cls="")=>button(label,()=>task(()=>mutateScene(s.id,a,message)),cls);
+   const actions=[button("Bearbeiten",()=>{if(!busy){sceneSettings(s.id);controls();}})];
+   if(i>0)actions.push(action("Nach oben",{type:"move",delta:-1},"Szene verschoben."));
+   if(i<p.scenes.length-1)actions.push(action("Nach unten",{type:"move",delta:1},"Szene verschoben."));
+   actions.push(button("Duplizieren",()=>task(()=>mutateScene(s.id,{type:"duplicate",newId:uid()},"Szene dupliziert."))),
+    action(s.enabled?"Deaktivieren":"Aktivieren",{type:"toggle"},"Szenenstatus gespeichert."),
+    action(s.locked?"Entsperren":"Sperren",{type:"lock"},"Szenensperre gespeichert."),
+    action("Szene entfernen",{type:"remove"},"Szene entfernt. Originalmedium bleibt erhalten.","danger"));
+   const names=s.mediaRefs.map(id=>{const n=p.media.findIndex(m=>m.id===id);return (p.media[n].kind==="image"?"Foto ":"Video ")+(n+1);}).join(", ");
+   item($("scenes"),"Szene "+(i+1)+(s.enabled?"":" · deaktiviert")+(s.locked?" · gesperrt":""),names+" · "+s.durationFrames+" Frames · "+(s.durationFrames/30).toLocaleString("de-DE")+" s",actions);
+  });
+  sceneSettings(sceneId);
  }
  async function save(p,newMedia=new Map()){current=await saveProject(p,{expectedRevision:current.revision,newMedia});render();await refresh();}
- $("create-form").onsubmit=e=>{e.preventDefault();task(async()=>{const p=createProject({projectId:uid(),title:$("new-title").value.trim(),templateId:$("template").value,seed:crypto.getRandomValues(new Uint32Array(1))[0]});current=await saveProject(p);$("import-errors").replaceChildren();render();await refresh();status("Projekt lokal angelegt.");});};
+ $("create-form").onsubmit=e=>{e.preventDefault();task(async()=>{const p=createProject({projectId:uid(),title:$("new-title").value.trim(),templateId:$("template").value,seed:crypto.getRandomValues(new Uint32Array(1))[0]});current=await saveProject(p);sceneId=null;$("import-errors").replaceChildren();render();await refresh();status("Projekt lokal angelegt.");});};
  $("rename-form").onsubmit=e=>{e.preventDefault();task(async()=>{await save({...current.project,title:$("rename").value.trim()});status("Titel gespeichert.");});};
  $("refresh-projects").onclick=()=>task(refresh);
  $("delete-project").onclick=()=>task(async()=>{if(!current||!confirm("Dieses Projekt und seine Originalmedien dauerhaft lokal löschen?"))return;await deleteProject(current.project.projectId,current.revision);current=null;render();await refresh();status("Projekt gelöscht.");});
