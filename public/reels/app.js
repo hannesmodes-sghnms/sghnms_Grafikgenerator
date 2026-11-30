@@ -15,7 +15,7 @@ import {DATA_VIEWS,dataViewOptions,dataViewKeys,MANUAL_METRICS,manualOriginal,cr
 import {flowFacts} from "./engine/match-flow.js";
 import {flowSnapshotsForSelection} from "./engine/flow-catalog.js";
 import {GROUPS,periodBounds} from "./engine/data-periods.js";
-import {storySuggestions,adoptStory,readRotation,recordRotation} from "./engine/story.js";
+import {storySuggestions,adoptStory,upcomingStorySuggestions,adoptUpcomingStory,readRotation,recordRotation} from "./engine/story.js";
 import {berlinDataDay,freezeData,selectData,resultTotals} from "./engine/data-catalog.js";
 import {loadDataCatalog,refreshDataCatalog} from "./engine/data-client.js";
 import {qualityForSelection} from "./engine/data-quality.js";
@@ -111,7 +111,25 @@ export async function start({root=document,packVersion=document.querySelector('m
   if(view)$(prefix+"-headline").value=view.headline??"";
  }
  const protectsData=s=>dataViewUsesSnapshot(s.dataView);
- let upcoming=loadDataCatalog("upcoming"),upcomingState=upcoming?"Letzter gültiger Stand":"Noch nicht geladen",upcomingBusy=false;
+ let upcoming=loadDataCatalog("upcoming"),upcomingState=upcoming?"Letzter gültiger Stand":"Noch nicht geladen",upcomingBusy=false,upcomingStories=[];
+ function upcomingStoryFilter(){return {teamId:$("upcoming-team").value,from:$("upcoming-from").value,to:$("upcoming-to").value};}
+ function renderUpcomingStories(){
+  const sel=$("upcoming-story-select"),prior=upcomingStories.find(s=>s.id===sel.value);let next=[];
+  try{if(upcoming)next=upcomingStorySuggestions(upcoming,upcomingStoryFilter(),readRotation());}catch{}
+  upcomingStories=next;sel.replaceChildren();option(sel,"","Kommendes Thema auswählen ("+next.length+")");for(const item of next)option(sel,item.id,item.headline+" · "+item.detail);
+  if(prior&&next.some(x=>x.id===prior.id&&JSON.stringify(x)===JSON.stringify(prior)))sel.value=prior.id;
+  const item=next.find(x=>x.id===sel.value);$("upcoming-story-detail").textContent=item?item.detail:"Jede auswertbare Begegnung ist grundsätzlich gleichberechtigt als Thema verfügbar.";
+  sel.disabled=busy||upcomingBusy||!next.length;$("upcoming-story-adopt").disabled=busy||upcomingBusy||!current||!item;
+ }
+ $("upcoming-story-select").onchange=renderUpcomingStories;
+ $("upcoming-story-adopt").onclick=()=>task(async()=>{
+  const selected=upcomingStories.find(x=>x.id===$("upcoming-story-select").value),filter=upcomingStoryFilter(),fresh=upcomingStorySuggestions(upcoming,filter,readRotation()).find(x=>x.id===selected?.id);
+  if(!selected||!fresh||JSON.stringify(selected)!==JSON.stringify(fresh)){renderUpcomingStories();throw Error("Gegnerdaten geändert. Bitte Thema erneut auswählen.");}
+  if((!navigator.onLine||upcomingState.startsWith("Letzter gültiger Stand"))&&!confirm("Letzten lokal gespeicherten Stand für dieses Thema verwenden? Spielansetzung und Gegnerprofil können sich geändert haben."))return;
+  const item=adoptUpcomingStory(upcoming,filter,readRotation(),selected.id);
+  await save(appendScene(current.project,createDataScene({sceneId:uid(),dataView:item.view,durationFrames:Number($("upcoming-frames").value)})));
+  const persisted=recordRotation(item.teamId);$("upcoming-story-select").value="";renderUpcomingStories();status("Kommendes Gegner-Thema als Datenszene übernommen."+(persisted?"":" Themenhistorie konnte nicht gespeichert werden."));
+ });
  function upcomingRows(){try{return selectUpcoming(upcoming,{teamId:$("upcoming-team").value,from:$("upcoming-from").value,to:$("upcoming-to").value});}catch{return [];}}
  function upcomingDetails(){
   const rows=upcomingRows(),r=rows.find(r=>r.id===$("upcoming-match").value);
@@ -128,7 +146,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   select.replaceChildren();option(select,"","Begegnung auswählen");
   for(const r of rows)option(select,r.id,r.date+" "+r.time+" · "+r.team+" – "+r.opponent+(r.profile?.season.games?"":" · kein auswertbares Profil"));
   if([...select.options].some(o=>o.value===old))select.value=old;
-  upcomingDetails();
+  upcomingDetails();renderUpcomingStories();
  }
  $("upcoming-team").onchange=$("upcoming-from").onchange=$("upcoming-to").onchange=()=>upcomingDisplay();
  $("upcoming-match").onchange=upcomingDetails;

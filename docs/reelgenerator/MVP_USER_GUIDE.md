@@ -84,3 +84,7 @@ Der Reelgenerator aktualisiert beim Öffnen neben den vier bestehenden aggregier
 
 ### Automatische verifizierte Senior-Torverläufe (Kandidat)
 Nach Veröffentlichung von senior-match-flows.json wird dieser Katalog beim Öffnen des Reel-Editors automatisch zusammen mit den anderen aggregierten Daten geladen. Im Bereich „Verifizierte Torverläufe“ erscheinen nur Spiele, deren Mannschaft, Gegner-ID, Datum, Heim/Auswärts-Zuordnung, Endstand und Datenzeitpunkt exakt zum aktuellen matches.json passen. Die Torfolge und Story-Fakten werden im Browser nochmals validiert. Beim Übernehmen wird keine einzelne match-analytics-Datei abgerufen. Die Story Engine kann dadurch Aufholsiege, aufgeholte Remis und Führungswechsel aus allen veröffentlichten verifizierten Seniorenspielen des gewählten Filters vorschlagen. Bereits eingefrorene ältere Torverläufe bleiben kompatibel und offline nutzbar.
+
+
+### Story-Vorschläge für kommende Spiele (Kandidat)
+Im Gegnercheck erscheint zusätzlich eine Themenauswahl für kommende Spiele. Jede Begegnung mit auswertbarem Mannschaftsprofil kann vorgeschlagen werden. Die Reihenfolge folgt zunächst der lokalen Mannschaftsrotation und danach dem Spieltermin; eine starke oder schwache Gegnerbilanz verändert die Priorität nicht. Die Auswahl übernimmt denselben eingefrorenen Gegnercheck wie die manuelle Begegnungsauswahl und zählt als Themenübernahme für die Rotation. Offline beziehungsweise bei einem nur lokal vorhandenen Stand ist die bestehende Bestätigung erforderlich.
