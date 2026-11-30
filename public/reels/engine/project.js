@@ -1,5 +1,7 @@
 // Application Foundation v1: canonical JSON metadata, no media bytes or browser dependencies.
 export const SCHEMA_VERSION=1,FPS=30,MAX_FRAMES=90*FPS;
+export const TRANSITION_TYPES=Object.freeze(["cut","crossfade","slide","zoom","wipe"]);
+export const MOTION_CURVES=Object.freeze(["smooth","linear","accelerate","decelerate"]);
 export const TEMPLATE_IDS=Object.freeze(["dynamic-sports","documentary","photo-collage","cinematic-parallax"]);
 const fail=message=>{throw new Error(message);};
 const object=(v,keys,label)=>{if(!v||typeof v!=="object"||Array.isArray(v)||Object.getPrototypeOf(v)!==Object.prototype||Object.keys(v).some(k=>!keys.includes(k)))fail("Invalid "+label);return v;};
@@ -29,11 +31,12 @@ function readScene(raw,media){
  if(video&&(refs.length!==1||assets[0].kind!=="video"))fail("Video scene requires exactly one video");
  const layout=object(s.layout,["type","focusX","focusY"],"layout"),layoutType=choice(layout.type,["contain","cover","collage"],"layout type");
  if((layoutType==="collage")!==(refs.length>1))fail("Collage requires multiple images");
- const motion=object(s.motion,["type","direction","intensity"],"motion"),motionType=choice(motion.type,["none","pan","zoom","parallax"],"motion type");
- const direction=choice(motion.direction,["none","left-to-right","right-to-left","up","down","in","out","slide","crane","dolly"],"motion direction");
- const compatible={none:["none"],pan:["left-to-right","right-to-left","up","down"],zoom:["in","out"],parallax:["slide","crane","dolly"]};
- if(!compatible[motionType].includes(direction)||video&&motionType==="parallax"||motionType==="parallax"&&refs.length!==1)fail("Invalid motion for scene");
- const transition=object(s.transitionOut,["type"],"transition");choice(transition.type,["cut"],"transition type");
+ const motion=object(s.motion,["type","direction","intensity","curve"],"motion"),motionType=choice(motion.type,["none","pan","zoom","rotate","split","parallax"],"motion type");
+ const direction=choice(motion.direction,["none","left-to-right","right-to-left","up","down","in","out","clockwise","counterclockwise","open","close","slide","crane","dolly"],"motion direction");
+ const compatible={none:["none"],pan:["left-to-right","right-to-left","up","down"],zoom:["in","out"],rotate:["clockwise","counterclockwise"],split:["open","close"],parallax:["slide","crane","dolly"]};
+ if(!compatible[motionType].includes(direction)||(motionType==="parallax"||motionType==="rotate")&&(video||refs.length!==1)||motionType==="split"&&refs.length<2)fail("Invalid motion for scene");
+ const curve=choice(motion.curve===undefined?"smooth":motion.curve,MOTION_CURVES,"motion curve");
+ const transition=object(s.transitionOut,["type"],"transition"),transitionType=choice(transition.type,TRANSITION_TYPES,"transition type");
  let trim=null;
  if(video){const v=object(s.trim,["startFrame","endFrameExclusive"],"trim"),startFrame=integer(v.startFrame,0,assets[0].sourceFrames-1,"trim start"),endFrameExclusive=integer(v.endFrameExclusive,startFrame+1,assets[0].sourceFrames,"trim end");if(endFrameExclusive-startFrame!==durationFrames)fail("Trim length must equal scene duration");trim={startFrame,endFrameExclusive};}
  else if(s.trim!==null)fail("Image cannot have video trim");
@@ -48,14 +51,14 @@ function readScene(raw,media){
  });
  unique(overlays.map(o=>o.id),"overlay ID");
  const overrides=unique(array(s.manualOverrides,8,"manual overrides").map(x=>choice(x,["duration","media","layout","motion","transition","trim","audio","text"],"manual override")),"override");
- return {id:id(s.id,"scene ID"),durationFrames,enabled:bool(s.enabled,"enabled"),locked:bool(s.locked,"locked"),mediaRefs:refs,layout:{type:layoutType,focusX:number(layout.focusX,0,1,"focus x"),focusY:number(layout.focusY,0,1,"focus y")},motion:{type:motionType,direction,intensity:number(motion.intensity,0,1,"motion intensity")},transitionOut:{type:"cut"},trim,originalAudioEnabled,textOverlays:overlays,manualOverrides:overrides};
+ return {id:id(s.id,"scene ID"),durationFrames,enabled:bool(s.enabled,"enabled"),locked:bool(s.locked,"locked"),mediaRefs:refs,layout:{type:layoutType,focusX:number(layout.focusX,0,1,"focus x"),focusY:number(layout.focusY,0,1,"focus y")},motion:{type:motionType,direction,intensity:number(motion.intensity,0,1,"motion intensity"),...(curve==="smooth"?{}:{curve})},transitionOut:{type:transitionType},trim,originalAudioEnabled,textOverlays:overlays,manualOverrides:overrides};
 }
 export function normalizeProject(raw){
  if(raw?.schemaVersion!==SCHEMA_VERSION)fail("Unsupported project schema version");
  const p=object(raw,["schemaVersion","projectId","title","template","seed","output","timingMode","fixedFrames","globalMotionIntensity","media","dataSnapshot","scenes","cover"],"project");
  const projectId=id(p.projectId,"project ID"),template=object(p.template,["id","version"],"template"),output=object(p.output,["width","height","fps","codecPreference","quality"],"output");
  if(output.width!==1080||output.height!==1920||output.fps!==FPS)fail("Foundation supports 1080x1920 at 30 fps only");
- if(template.version!==1)fail("Unsupported template version");
+ if(![1,2].includes(template.version))fail("Unsupported template version");
  const media=array(p.media,1000,"project media").map(m=>readMedia(m,projectId));unique(media.map(m=>m.id),"media ID");
  const byId=new Map(media.map(m=>[m.id,m])),scenes=array(p.scenes,MAX_FRAMES,"scenes").map(s=>readScene(s,byId));unique(scenes.map(s=>s.id),"scene ID");
  const total=scenes.reduce((n,s)=>n+(s.enabled?s.durationFrames:0),0);integer(total,0,MAX_FRAMES,"total duration");
@@ -67,10 +70,10 @@ export function normalizeProject(raw){
  const cover=object(p.cover,["type","frame"],"cover");choice(cover.type,["frame"],"cover type");
  if(total===0&&cover.frame!==null||total>0&&cover.frame===null)fail("Cover frame requires non-empty timeline");
  if(total>0)integer(cover.frame,0,total-1,"cover frame");
- return {schemaVersion:SCHEMA_VERSION,projectId,title:text(p.title,80,"project title"),template:{id:choice(template.id,TEMPLATE_IDS,"template ID"),version:1},seed:integer(p.seed,0,0xffffffff,"seed"),output:{width:1080,height:1920,fps:FPS,codecPreference:choice(output.codecPreference,["hevc","avc"],"codec preference"),quality:choice(output.quality,["compact","standard","high"],"quality")},timingMode,fixedFrames,globalMotionIntensity:number(p.globalMotionIntensity,0,1,"global motion intensity"),media,dataSnapshot:null,scenes,cover:{type:"frame",frame:cover.frame}};
+ return {schemaVersion:SCHEMA_VERSION,projectId,title:text(p.title,80,"project title"),template:{id:choice(template.id,TEMPLATE_IDS,"template ID"),version:template.version},seed:integer(p.seed,0,0xffffffff,"seed"),output:{width:1080,height:1920,fps:FPS,codecPreference:choice(output.codecPreference,["hevc","avc"],"codec preference"),quality:choice(output.quality,["compact","standard","high"],"quality")},timingMode,fixedFrames,globalMotionIntensity:number(p.globalMotionIntensity,0,1,"global motion intensity"),media,dataSnapshot:null,scenes,cover:{type:"frame",frame:cover.frame}};
 }
 export function createProject({projectId,title="Neues Reel",templateId="dynamic-sports",seed=0}){
- return normalizeProject({schemaVersion:1,projectId,title,template:{id:templateId,version:1},seed,output:{width:1080,height:1920,fps:30,codecPreference:"hevc",quality:"standard"},timingMode:"flexible",fixedFrames:null,globalMotionIntensity:.65,media:[],dataSnapshot:null,scenes:[],cover:{type:"frame",frame:null}});
+ return normalizeProject({schemaVersion:1,projectId,title,template:{id:templateId,version:2},seed,output:{width:1080,height:1920,fps:30,codecPreference:"hevc",quality:"standard"},timingMode:"flexible",fixedFrames:null,globalMotionIntensity:.65,media:[],dataSnapshot:null,scenes:[],cover:{type:"frame",frame:null}});
 }
 export function createScene({sceneId,mediaId,durationFrames=90,trim=null}){
  return {id:sceneId,durationFrames,enabled:true,locked:false,mediaRefs:[mediaId],layout:{type:"contain",focusX:.5,focusY:.5},motion:{type:"none",direction:"none",intensity:1},transitionOut:{type:"cut"},trim,originalAudioEnabled:false,textOverlays:[],manualOverrides:[]};
