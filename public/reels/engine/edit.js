@@ -1,6 +1,7 @@
 import {normalizeProject,MAX_FRAMES,DEFAULT_AUDIO} from "./project.js";
 import {compileTimeline,frameAt} from "./timeline.js";
 import {templateProfile} from "./templates.js";
+import {setPhotoSettings} from "./photo.js";
 // Fixed length: adjust only enabled, unlocked scenes without manual timing/trim.
 function rebalance(p,scenes,target,protectedIds=new Set()){
  const total=scenes.reduce((n,s)=>n+(s.enabled?s.durationFrames:0),0);
@@ -167,4 +168,38 @@ export function selectDraftTemplate(raw,id){
  const p=normalizeProject(raw);if(p.scenes.length)throw Error("Template nur vor der Szenenerstellung wechseln.");
  if(id===p.template.id)return p;
  templateProfile(id,2);return normalizeProject({...p,template:{id,version:2}});
+}
+
+
+// Batch is one normalization/rebalance; no partially applied scene changes.
+export function editScenes(raw,ids,action){
+ const p=normalizeProject(raw),selected=new Set(ids);
+ if(!Array.isArray(ids)||!ids.length||selected.size!==ids.length||ids.some(id=>!p.scenes.some(s=>s.id===id)))throw Error("Ungültige Szenenauswahl.");
+ if(p.scenes.some(s=>selected.has(s.id)&&s.locked))throw Error("Gesperrte Szenen zuerst entsperren.");
+ if(action.type==="photo"){
+  const media=new Set(p.scenes.filter(s=>selected.has(s.id)).flatMap(s=>s.mediaRefs));
+  if([...media].some(id=>p.media.find(m=>m.id===id)?.kind!=="image"))throw Error("Bildoptimierung nur für Fotoszenen.");
+  if(p.scenes.some(s=>!selected.has(s.id)&&s.mediaRefs.some(id=>media.has(id))))throw Error("Ein Foto wird auch in einer nicht ausgewählten Szene verwendet. Bitte alle betreffenden Szenen auswählen.");
+  let next=p;for(const id of media)next=setPhotoSettings(next,id,action.settings);return normalizeProject(next);
+ }
+ const scenes=p.scenes.map(s=>{
+  if(!selected.has(s.id))return s;const overrides=new Set(s.manualOverrides);let change;
+  switch(action.type){
+   case "duration":{
+    const n=action.frames;if(!Number.isSafeInteger(n)||n<1||n>MAX_FRAMES)throw Error("Ungültige Szenendauer.");
+    if(s.trim&&s.trim.startFrame+n>p.media.find(m=>m.id===s.mediaRefs[0]).sourceFrames)throw Error("Szenendauer überschreitet einen Videoclip.");
+    if(n===s.durationFrames)return s;
+    overrides.add("duration");if(s.trim)overrides.add("trim");change={durationFrames:n,trim:s.trim?{startFrame:s.trim.startFrame,endFrameExclusive:s.trim.startFrame+n}:null};break;
+   }
+   case "motion":{
+    if(s.trim&&action.motion.type!=="none")throw Error("Stapelanimation nur für Fotos; Videos können stumm in ihrer Bewegung bleiben.");
+    if(action.motion.type==="parallax"&&s.layout.type!=="cover")throw Error("Parallax benötigt Vollbild.");
+    change={motion:action.motion};if(JSON.stringify(change.motion)===JSON.stringify(s.motion))return s;overrides.add("motion");break;
+   }
+   case "transition":if(action.transition===s.transitionOut.type)return s;change={transitionOut:{type:action.transition}};overrides.add("transition");break;
+   default:throw Error("Unbekannte Mehrfachbearbeitung.");
+  }
+  return {...s,...change,manualOverrides:[...overrides]};
+ });
+ return withScenes(p,scenes,{protectedIds:selected});
 }

@@ -1,5 +1,6 @@
 import {normalizeProject,mediaStorageKey} from "../engine/project.js";
 import {validateDepth} from "../engine/depth-artifact.js";
+import {readHistory,recordHistory,moveHistory} from "../engine/history.js";
 export const DB_NAME="sghnms-reels-projects-v1",DB_VERSION=2;
 function conflict(){return new DOMException("Projekt wurde in einem anderen Vorgang geändert.","InvalidStateError");}
 function open(){
@@ -30,7 +31,7 @@ function envelope(row){
  if(!row)return null;
  const project=normalizeProject(row.project);
  if(row.projectId!==project.projectId||typeof row.revision!=="string"||!row.revision||!Number.isFinite(row.updatedAt)||!Number.isFinite(row.createdAt))throw Error("Ungültiger lokaler Projektdatensatz.");
- return {project,revision:row.revision,createdAt:row.createdAt,updatedAt:row.updatedAt};
+ const history=readHistory(row.history);return {project,revision:row.revision,createdAt:row.createdAt,updatedAt:row.updatedAt,...(history.past.length||history.future.length?{history}:{})};
 }
 function blobMatches(blob,meta){
  if(!(blob instanceof Blob)||blob.size!==meta.bytes||blob.type!==meta.mime)throw Error("Originalmedium stimmt nicht mit Medienmetadaten überein.");
@@ -62,7 +63,7 @@ async function withBinaryRetry(blobs,write){
 }
 function depthPayload(d,payload){const {blob,...meta}=d;return {...meta,...payload};}
 function validateId(projectId){mediaStorageKey(projectId,"validation");return projectId;}
-export async function saveProject(raw,{expectedRevision=null,newMedia=new Map(),newDepth=new Map()}={}){
+export async function saveProject(raw,{expectedRevision=null,newMedia=new Map(),newDepth=new Map(),historyMove=null}={}){
  const project=normalizeProject(raw),projectId=project.projectId;
  if(expectedRevision!==null&&(typeof expectedRevision!=="string"||!expectedRevision))throw Error("Ungültige Projektrevision.");
  if(!(newMedia instanceof Map))throw Error("Neue Medien müssen als Map vorliegen.");
@@ -88,7 +89,8 @@ export async function saveProject(raw,{expectedRevision=null,newMedia=new Map(),
    }
    for(const m of prior.values())if(!byId.has(m.id)){request(media.delete(m.storageKey));request(depth.delete(m.storageKey));}
    for(const [id,d] of artifacts){const m=byId.get(id);request(depth.get(m.storageKey),old=>{if(old){if(old.sha256!==d.sha256||old.model!==d.model)throw Error("Tiefenkarte wurde bereits anders berechnet. Projekt bitte neu öffnen.");}else{markBinary();request(depth.add({...depthPayload(d,payload.get("depth/"+id)),storageKey:m.storageKey,projectId,mediaId:id}));}});}
-   const now=Date.now(),next={projectId,project,revision,createdAt:old?.createdAt??now,updatedAt:now};
+   let history;if(historyMove){if(!old||incoming.size||artifacts.size)throw Error("Ungültige Historienoperation.");const moved=moveHistory(old.project,old.history,historyMove.direction,historyMove.count);if(JSON.stringify(moved.project)!==JSON.stringify(project))throw conflict();history=moved.history;}else history=old?recordHistory(old.project,project,old.history):readHistory(null);
+   const now=Date.now(),next={projectId,project,revision,createdAt:old?.createdAt??now,updatedAt:now,...(history.past.length||history.future.length?{history}:{})};
    request(projects.put(next));finish(envelope(next));
   });
  }));
@@ -96,6 +98,7 @@ export async function saveProject(raw,{expectedRevision=null,newMedia=new Map(),
 export async function getProject(projectId){
  validateId(projectId);return transaction(["projects"],"readonly",({store,request,finish})=>request(store("projects").get(projectId),row=>finish(envelope(row))));
 }
+export async function restoreProjectHistory(projectId,expectedRevision,direction,count=1){const e=await getProject(projectId);if(!e||e.revision!==expectedRevision)throw conflict();const next=moveHistory(e.project,e.history,direction,count);return saveProject(next.project,{expectedRevision,historyMove:{direction,count}});}
 export async function listProjects(){
  return transaction(["projects"],"readonly",({store,request,finish})=>request(store("projects").getAll(),rows=>{
   const summaries=rows.map(row=>{const e=envelope(row),p=e.project;return {projectId:p.projectId,title:p.title,templateId:p.template.id,revision:e.revision,createdAt:e.createdAt,updatedAt:e.updatedAt,mediaCount:p.media.length,mediaBytes:p.media.reduce((n,m)=>n+m.bytes,0),sceneCount:p.scenes.length};});
