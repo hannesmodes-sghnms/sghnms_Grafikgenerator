@@ -1,5 +1,6 @@
 // Application Foundation v1: canonical JSON metadata, no media bytes or browser dependencies.
 import {normalizePhoto} from "./photo.js";
+import {normalizeDataSnapshot} from "./data-catalog.js";
 export const SCHEMA_VERSION=1,FPS=30,MAX_FRAMES=90*FPS;
 export const DEFAULT_AUDIO=Object.freeze({volume:1,fadeInFrames:3,fadeOutFrames:3});
 export const TRANSITION_TYPES=Object.freeze(["cut","crossfade","slide","zoom","wipe","motion-blur"]);
@@ -92,7 +93,7 @@ export function normalizeProject(raw){
  const fixedFrames=timingMode==="fixed"?integer(p.fixedFrames,1,MAX_FRAMES,"fixed duration"):null;
  if(timingMode==="fixed"&&total!==fixedFrames)fail("Fixed duration conflicts with enabled scenes");
  if(timingMode==="flexible"&&p.fixedFrames!==null)fail("Flexible duration cannot have fixed frame target");
- if(p.dataSnapshot!==null)fail("Data snapshots not supported in Foundation schema v1 yet");
+ const dataSnapshot=normalizeDataSnapshot(p.dataSnapshot);
  const cover=object(p.cover,["type","frame","overlays"],"cover");choice(cover.type,["frame","designed"],"cover type");
  const coverOverlays=cover.type==="designed"?readOverlays(cover.overlays):[];if(cover.type==="frame"&&cover.overlays!==undefined)fail("Frame cover cannot contain independent overlays");
  if(cover.type==="designed"&&(!coverOverlays.length||!total))fail("Designed cover requires text");
@@ -107,7 +108,7 @@ export function normalizeProject(raw){
  const annotations=mediaAnnotations.filter(a=>a.team||a.caption).sort((a,b)=>a.mediaId.localeCompare(b.mediaId));
  const photoDefaults=p.photoDefaults===undefined?null:normalizePhoto(p.photoDefaults);
  const photoOverrides=p.photoOverrides===undefined?[]:array(p.photoOverrides,1000,"photo overrides").map(raw=>{const o=object(raw,["mediaId","settings"],"photo override");if(byId.get(o.mediaId)?.kind!=="image")fail("Photo override requires image");return {mediaId:o.mediaId,settings:normalizePhoto(o.settings)};});unique(photoOverrides.map(x=>x.mediaId),"photo override");
- return {schemaVersion:SCHEMA_VERSION,projectId,title:text(p.title,80,"project title"),template:{id:choice(template.id,TEMPLATE_IDS,"template ID"),version:template.version},seed:integer(p.seed,0,0xffffffff,"seed"),output:{width:1080,height:1920,fps:FPS,codecPreference:choice(output.codecPreference,["hevc","avc"],"codec preference"),quality:choice(output.quality,["compact","standard","high"],"quality")},timingMode,fixedFrames,globalMotionIntensity:number(p.globalMotionIntensity,0,1,"global motion intensity"),media,...(annotations.length?{mediaAnnotations:annotations}:{}),dataSnapshot:null,scenes,cover:{type:cover.type,frame:cover.frame,...(cover.type==="designed"?{overlays:coverOverlays}:{})},...(branding?{branding}:{}),...(bookends?{bookends}:{}),...(photoDefaults?{photoDefaults}:{}),...(photoOverrides.length?{photoOverrides}:{})};
+ return {schemaVersion:SCHEMA_VERSION,projectId,title:text(p.title,80,"project title"),template:{id:choice(template.id,TEMPLATE_IDS,"template ID"),version:template.version},seed:integer(p.seed,0,0xffffffff,"seed"),output:{width:1080,height:1920,fps:FPS,codecPreference:choice(output.codecPreference,["hevc","avc"],"codec preference"),quality:choice(output.quality,["compact","standard","high"],"quality")},timingMode,fixedFrames,globalMotionIntensity:number(p.globalMotionIntensity,0,1,"global motion intensity"),media,...(annotations.length?{mediaAnnotations:annotations}:{}),dataSnapshot,scenes,cover:{type:cover.type,frame:cover.frame,...(cover.type==="designed"?{overlays:coverOverlays}:{})},...(branding?{branding}:{}),...(bookends?{bookends}:{}),...(photoDefaults?{photoDefaults}:{}),...(photoOverrides.length?{photoOverrides}:{})};
 }
 export function createProject({projectId,title="Neues Reel",templateId="dynamic-sports",seed=0}){
  return normalizeProject({schemaVersion:1,projectId,title,template:{id:templateId,version:2},seed,output:{width:1080,height:1920,fps:30,codecPreference:"hevc",quality:"standard"},timingMode:"flexible",fixedFrames:null,globalMotionIntensity:.65,media:[],dataSnapshot:null,scenes:[],cover:{type:"frame",frame:null}});

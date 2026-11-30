@@ -1,0 +1,76 @@
+// Production adapter reuses the established result and standings PoC contracts.
+// Only public team-level aggregate fields are retained. No player/detail requests.
+import {resultCatalog,cacheCatalog,restoreCatalog} from "../../reel-poc/data/data-core.js";
+import {readStandings} from "../../reel-poc/data/standings-core.js";
+export const DATA_VERSION=1,DATA_LIMIT=500000;
+export const DATA_FILES=Object.freeze({results:"matches.json",standings:"standings.json"});
+const fail=m=>{throw Error(m);};
+const timestamp=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$/.test(v)&&Number.isFinite(Date.parse(v));
+const id=v=>typeof v==="string"&&/^\d{1,20}$/.test(v);
+const date=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+"T00:00:00Z"))&&new Date(v+"T00:00:00Z").toISOString().slice(0,10)===v;
+const kindOK=k=>Object.hasOwn(DATA_FILES,k);
+const plain=(v,keys)=>v&&typeof v==="object"&&!Array.isArray(v)&&Object.getPrototypeOf(v)===Object.prototype&&Object.keys(v).every(k=>keys.includes(k));
+function checkRows(kind,generatedAt,rows){
+ if(!kindOK(kind)||!timestamp(generatedAt)||!Array.isArray(rows)||!rows.length)fail("Ungültiger oder leerer Datenstand.");
+ if(kind==="results"){
+  const restored=restoreCatalog({schema:1,generatedAt,matches:rows});
+  if(restored.matches.some(m=>!id(m.teamId)||!date(m.date)))fail("Ungültige Ergebnis-Metadaten.");
+  return cacheCatalog(restored).matches;
+ }
+ if(rows.length>500)fail("Zu viele Ligaphasen.");
+ // Revalidate the cached projection through the existing contract. No raw
+ // tables or individual fields survive; current/history must still agree.
+ const payload={generatedAt,teams:rows.map(p=>({teamId:p.teamId,team:{label:p.team},phases:[{phaseId:p.phaseId,phaseName:p.phaseName,competition:p.competition,competitionScope:"league",statsRelevant:true,teamCount:p.teamCount,currentRound:p.current?.round,current:p.current,history:p.points}]}))};
+ const normalized=readStandings(payload);
+ if(normalized.rejected||normalized.phases.length!==rows.length)fail("Ungültige lokale Tabellenhistorie.");
+ return normalized.phases;
+}
+export function normalizeCatalog(raw){
+ if(!plain(raw,["schema","kind","generatedAt","rows"])||raw.schema!==DATA_VERSION)fail("Ungültige Katalogversion.");
+ return {schema:DATA_VERSION,kind:raw.kind,generatedAt:raw.generatedAt,rows:checkRows(raw.kind,raw.generatedAt,raw.rows)};
+}
+export function adaptCatalog(kind,payload){
+ if(!kindOK(kind)||!timestamp(payload?.generatedAt))fail("Ungültiger Datenstand.");
+ if(kind==="results"){
+  if(!Array.isArray(payload.matches)||payload.matches.length>20000)fail("Ungültiger Ergebnisexport.");
+  const eligible=payload.matches.filter(m=>m?.status?.finished===true&&m.status.live!==true);
+  if(eligible.some(m=>!date(m.date)||!((m.competitionScope==="league"&&m.statsRelevant===true)||(["nonLeague","tournament"].includes(m.competitionScope)&&m.statsRelevant===false))))fail("Unbekannte Wettbewerbszuordnung.");
+  const c=resultCatalog(payload);
+  // A malformed completed result or duplicate ID must not silently reduce a total.
+  if(c.matches.length!==eligible.length)fail("Unvollständige oder widersprüchliche Ergebnisse.");
+  return normalizeCatalog({schema:DATA_VERSION,kind,generatedAt:c.generatedAt,rows:cacheCatalog(c).matches});
+ }
+ const c=readStandings(payload);
+ if(c.rejected)fail("Widersprüchliche Ligaphasen.");
+ return normalizeCatalog({schema:DATA_VERSION,kind,generatedAt:c.generatedAt,rows:c.phases});
+}
+export function normalizeFilter(kind,raw={}){
+ if(!plain(raw,["scope","teamId","from","to"]))fail("Ungültiger Datenfilter.");
+ const {scope="league",teamId="",from="",to=""}=raw;
+ if(!["league","all","tournament"].includes(scope)||teamId!==""&&!id(teamId)||from!==""&&!date(from)||to!==""&&!date(to)||from&&to&&from>to)fail("Ungültiger Wettbewerbs-/Zeitraumfilter.");
+ if(kind==="standings"&&(scope!=="league"||from||to))fail("Tabellenhistorien bleiben ligabezogen; Zeitraum hier nicht anwendbar.");
+ return {scope,teamId,from,to};
+}
+export function selectData(catalog,raw={}){
+ const f=normalizeFilter(catalog.kind,raw);
+ return catalog.rows.filter(r=>(!f.teamId||r.teamId===f.teamId)&&(catalog.kind==="standings"||(f.scope==="all"||r.scope===f.scope)&&(!f.from||r.date>=f.from)&&(!f.to||r.date<=f.to)));
+}
+export function resultTotals(rows){
+ const out={games:0,wins:0,draws:0,losses:0,goalsFor:0,goalsAgainst:0,goalDifference:0};
+ for(const r of rows){out.games++;out[r.own>r.other?"wins":r.own===r.other?"draws":"losses"]++;out.goalsFor+=r.own;out.goalsAgainst+=r.other;}
+ out.goalDifference=out.goalsFor-out.goalsAgainst;return out;
+}
+export function freezeData(catalog,raw={}){
+ const c=normalizeCatalog(catalog),filter=normalizeFilter(c.kind,raw),rows=selectData(c,filter);
+ if(!rows.length)fail("Keine Daten im gewählten Filter.");
+ return normalizeDataSnapshot({schema:DATA_VERSION,calculationVersion:1,kind:c.kind,source:DATA_FILES[c.kind],generatedAt:c.generatedAt,filter,quality:c.kind==="results"?"official-results":"league-standings",rows});
+}
+export function normalizeDataSnapshot(raw){
+ if(raw===null)return null;
+ if(!plain(raw,["schema","calculationVersion","kind","source","generatedAt","filter","quality","rows"])||raw.schema!==DATA_VERSION||raw.calculationVersion!==1||!kindOK(raw.kind)||raw.source!==DATA_FILES[raw.kind]||raw.quality!==(raw.kind==="results"?"official-results":"league-standings"))fail("Ungültiger eingefrorener Datenstand.");
+ const filter=normalizeFilter(raw.kind,raw.filter),rows=checkRows(raw.kind,raw.generatedAt,raw.rows);
+ if(selectData({kind:raw.kind,rows},filter).length!==rows.length)fail("Datenstand widerspricht Filter.");
+ const out={schema:DATA_VERSION,calculationVersion:1,kind:raw.kind,source:raw.source,generatedAt:raw.generatedAt,filter,quality:raw.quality,rows};
+ if(JSON.stringify(out).length>DATA_LIMIT)fail("Datenstand zu groß. Bitte Zeitraum oder Mannschaft einschränken.");
+ return out;
+}

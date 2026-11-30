@@ -24,6 +24,7 @@ function label(a,b){
  if(!equal(a.template,b.template))changes.push("Template");
  if(!equal(a.media,b.media))changes.push("Medienreihenfolge");
  if(!equal(a.mediaAnnotations,b.mediaAnnotations))changes.push("Medienbeschriftung");
+ if(!equal(a.dataSnapshot,b.dataSnapshot))changes.push("Eingefrorener Datenstand");
  if(!equal(a.scenes,b.scenes)){
   if(a.scenes.length!==b.scenes.length)changes.push("Szenen / Entwurf");
   else if(!equal(a.scenes.map(s=>s.id),b.scenes.map(s=>s.id)))changes.push("Szenenreihenfolge");

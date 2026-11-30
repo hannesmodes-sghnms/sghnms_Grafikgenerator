@@ -11,13 +11,42 @@ import {isZip,readZip,makeZip} from "./media/zip.js";
 import {attachOffline} from "./offline.js";
 import {sceneNeedsDepth} from "./engine/depth-artifact.js";
 import {makePreset,applyPreset} from "./engine/presets.js";
+import {freezeData,selectData,resultTotals} from "./engine/data-catalog.js";
+import {loadDataCatalog,refreshDataCatalog} from "./engine/data-client.js";
 import {exportDiagnostic} from "./engine/diagnostics.js";
 const uid=()=>crypto.randomUUID(),size=n=>new Intl.NumberFormat("de-DE",{maximumFractionDigits:2}).format(n/1048576)+" MiB";
 export async function start({root=document,packVersion=document.querySelector('meta[name="reel-app-pack"]')?.content}={}){
  const $=id=>root.getElementById(id);
  let current=null,busy=false,controller=null,downloadUrl=null,drafts=[],draftRevision=null,sceneId=null,dragged=null,draftDepth=new Map(),scrubTimer=null,scrubbing=false,scrubWanted=0,selection=new Set(),selectionProject=null,positioning=false,presets=[];
+ const catalogs={results:loadDataCatalog("results"),standings:loadDataCatalog("standings")},catalogStates={results:"Lokaler Stand",standings:"Lokaler Stand"};let dataBusy=false;
  const status=s=>$("status").textContent=s;
  const error=e=>e?.name==="QuotaExceededError"?"Nicht genug lokaler Speicher. Projekt unverändert.":e?.name==="InvalidStateError"?"Projekt wurde in einem anderen Tab geändert. Bitte neu öffnen.":(e instanceof DOMException?e.name+": ":"")+String(e?.message||e).slice(0,300);
+ const dataKind=()=>$("data-kind").value;
+ function dataFilter(){return {scope:dataKind()==="standings"?"league":$("data-scope").value,teamId:$("data-team").value,from:dataKind()==="standings"?"":$("data-from").value,to:dataKind()==="standings"?"":$("data-to").value};}
+ function dataControls(){
+  const c=catalogs[dataKind()],standings=dataKind()==="standings";
+  $("data-refresh").disabled=busy||dataBusy;$("data-scope").disabled=busy||standings;$("data-from").disabled=$("data-to").disabled=busy||standings;
+  $("data-team").disabled=busy||!c;let valid=false;try{valid=!!c&&selectData(c,dataFilter()).length>0;}catch{}
+  $("data-freeze").disabled=busy||!current||!valid;$("data-clear").disabled=busy||!current?.project.dataSnapshot;
+ }
+ function dataDisplay({teams=false}={}){
+  const c=catalogs[dataKind()],sel=$("data-team"),previous=sel.value,standings=dataKind()==="standings";
+  if(teams){sel.replaceChildren();option(sel,"","Gesamte SG");if(c){const list=selectData(c,{scope:standings?"league":$("data-scope").value});for(const [id,label] of [...new Map(list.map(m=>[m.teamId,m.team])).entries()].sort((a,b)=>a[1].localeCompare(b[1],"de")))option(sel,id,label);}if([...sel.options].some(o=>o.value===previous))sel.value=previous;}
+  $("data-source").textContent=(dataBusy?"Aktualisiere veröffentlichte Daten …":catalogStates[dataKind()])+(c?" · "+new Date(c.generatedAt).toLocaleString("de-DE",{timeZone:"Europe/Berlin"}):" · Kein gültiger Datenstand");
+  try{const rows=c?selectData(c,dataFilter()):[];if(standings)$("data-summary").textContent=rows.length+" Ligaphasen (ohne Turniere)";else{const t=resultTotals(rows);$("data-summary").textContent=t.games+" Spiele · "+t.wins+" S / "+t.draws+" U / "+t.losses+" N · "+t.goalsFor+":"+t.goalsAgainst+" Tore";}}catch(e){$("data-summary").textContent=String(e.message);}
+  const snap=current?.project.dataSnapshot;$("data-frozen").textContent=snap?"Projekt eingefroren: "+snap.source+" · "+new Date(snap.generatedAt).toLocaleString("de-DE",{timeZone:"Europe/Berlin"})+" · "+snap.rows.length+" Datensätze · "+snap.filter.scope+(snap.filter.teamId?" · Team "+snap.filter.teamId:"")+(snap.filter.from||snap.filter.to?" · "+(snap.filter.from||"…")+" bis "+(snap.filter.to||"…"):""):"Projekt ohne eingefrorenen Datenstand.";
+  dataControls();
+ }
+ async function refreshData(){
+  if(dataBusy)return;dataBusy=true;dataDisplay();
+  try{await Promise.all(Object.keys(catalogs).map(async kind=>{const r=await refreshDataCatalog(kind,{previous:catalogs[kind]});catalogs[kind]=r.catalog;catalogStates[kind]=({fresh:"Aktuell geladen",cached:"Letzter gültiger Stand",volatile:"Nur aktuell im Speicher",unavailable:"Nicht verfügbar"})[r.state]+(r.reason?" · "+r.reason:"");}));}
+  finally{dataBusy=false;dataDisplay({teams:true});}
+ }
+ $("data-refresh").onclick=()=>void refreshData();
+ $("data-kind").onchange=$("data-scope").onchange=()=>dataDisplay({teams:true});
+ $("data-team").onchange=$("data-from").onchange=$("data-to").onchange=()=>dataDisplay();
+ $("data-freeze").onclick=()=>task(async()=>{if(current.project.dataSnapshot&&!confirm("Eingefrorenen Projekt-Datenstand ausdrücklich ersetzen?"))return;await save({...current.project,dataSnapshot:freezeData(catalogs[dataKind()],dataFilter())});status("Datenstand im Projekt eingefroren.");});
+ $("data-clear").onclick=()=>task(async()=>{if(!confirm("Eingefrorenen Datenstand aus dem Projekt entfernen?"))return;await save({...current.project,dataSnapshot:null});status("Projekt-Datenstand entfernt.");});
  function controls(){for(const e of $("workspace").querySelectorAll("button,input,select,textarea"))e.disabled=busy;const ready=!!current&&compileTimeline(current.project).totalFrames>0;for(const id of ["preview-frame","preview-show","preview-play","cover-frame","export-cover","export-hevc","export-avc"])$(id).disabled=busy||!ready;$("render-cancel").disabled=!controller;$("export-zip").disabled=busy||!ready;$("export-diagnostic").disabled=busy||!$("export-report").textContent;$("paste-zone").disabled=busy||!current;
   $("draft-generate").disabled=busy||!current?.project.media.length||!!current?.project.scenes.length;$("draft-template").disabled=busy||!current||!!current.project.scenes.length;$("draft-template-save").disabled=$("draft-template").disabled;$("scrub-live").disabled=busy||!ready;if(scrubbing)$("preview-frame").disabled=false;
   const d=selectedDraft();$("draft-select").disabled=busy||!drafts.length;$("draft-show").disabled=$("draft-play").disabled=busy||!d;$("draft-apply").disabled=busy||!d;$("draft-cancel").disabled=!controller;
@@ -39,7 +68,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   const video=!!s?.trim,hasAudio=video&&p.media.find(m=>m.id===s.mediaRefs[0])?.hasAudio;
   $("scene-trim-start").disabled=$("scene-trim-end").disabled=busy||!video;
   $("scene-audio-enabled").disabled=busy||!hasAudio;
-  for(const id of ["scene-audio-volume","scene-audio-fade-in","scene-audio-fade-out"])$(id).disabled=busy||!hasAudio||!$("scene-audio-enabled").checked;
+  for(const id of ["scene-audio-volume","scene-audio-fade-in","scene-audio-fade-out"])$(id).disabled=busy||!hasAudio||!$("scene-audio-enabled").checked;dataControls();
  }
  function button(label,fn,cls=""){const e=document.createElement("button");e.type="button";e.textContent=label;e.className=cls;e.onclick=fn;return e;}
  function item(list,label,detail,actions){const li=document.createElement("li"),title=document.createElement("strong"),small=document.createElement("small"),row=document.createElement("div");title.textContent=label;small.textContent=detail;row.className="actions";row.append(...actions);li.append(title,small,row);list.append(li);return li;}
@@ -248,7 +277,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  function render(){
   positioning=false;positionMarker();if(selectionProject!==current?.project.projectId){selection.clear();selectionProject=current?.project.projectId;}selection=new Set([...selection].filter(id=>current?.project.scenes.some(s=>s.id===id&&!s.locked)));renderHistory();
   clearDrafts();$("draft-seconds").value="";$("crop-report").textContent="";$("depth-report").textContent="";hideDepth();
-  $("editor").hidden=!current;if(!current){clearOutput();sceneId=null;$("scene-form").hidden=true;$("text-form").hidden=true;return;}const p=current.project,t=compileTimeline(p);resetPreview(t);
+  $("editor").hidden=!current;if(!current){clearOutput();sceneId=null;$("scene-form").hidden=true;$("text-form").hidden=true;return;}const p=current.project,t=compileTimeline(p);resetPreview(t);dataDisplay({teams:true});
   $("project-title").textContent=p.title;$("rename").value=p.title;$("project-summary").textContent=p.template.id+" v"+p.template.version+" · "+p.media.length+" Medien · "+size(p.media.reduce((n,m)=>n+m.bytes,0));
   $("duration").textContent="· "+(t.totalFrames/30).toLocaleString("de-DE")+" s";
   for(const k of ["intro","outro"]){$(k+"-enabled").checked=!!p.bookends?.[k];$(k+"-text").value=p.bookends?.[k]?.text??"";$(k+"-frames").value=p.bookends?.[k]?.frames??30;}
@@ -387,5 +416,5 @@ export async function start({root=document,packVersion=document.querySelector('m
  $("files").onchange=()=>{const files=Array.from($("files").files);$("files").value="";void importFiles(files);};
  $("paste-zone").onpaste=e=>{if(busy||!current)return;const files=Array.from(e.clipboardData?.files||[]);if(files.length){e.preventDefault();void importFiles(files);}};
  const zone=$("drop-zone");zone.ondragover=e=>{e.preventDefault();if(!busy&&current)zone.classList.add("drag");};zone.ondragleave=()=>zone.classList.remove("drag");zone.ondrop=e=>{e.preventDefault();zone.classList.remove("drag");void importFiles(Array.from(e.dataTransfer.files));};
- $("locked").hidden=true;$("workspace").hidden=false;render();await task(async()=>{await refresh();status("Bereit. Projekte bleiben in diesem Browser.");});attachOffline({task,status,root,packVersion});
+ $("locked").hidden=true;$("workspace").hidden=false;render();await task(async()=>{await refresh();status("Bereit. Projekte bleiben in diesem Browser.");});attachOffline({task,status,root,packVersion});dataDisplay({teams:true});void refreshData();
 }
