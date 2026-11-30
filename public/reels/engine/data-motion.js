@@ -14,9 +14,10 @@ export function dataViewKeys(snapshot,type){
  return [{key:"",label:"Gesamter eingefrorener Filter"}];
 }
 export function normalizeDataView(raw,snapshot){
- if(!snapshot||!raw||Object.getPrototypeOf(raw)!==Object.prototype||Object.keys(raw).some(k=>!["type","key"].includes(k))||!dataViewOptions(snapshot).some(o=>o.type===raw.type)||typeof raw.key!=="string")throw Error("Ungültige Datenszene oder fehlender Projekt-Datenstand.");
+ if(!snapshot||!raw||Object.getPrototypeOf(raw)!==Object.prototype||Object.keys(raw).some(k=>!["type","key","headline"].includes(k))||!dataViewOptions(snapshot).some(o=>o.type===raw.type)||typeof raw.key!=="string")throw Error("Ungültige Datenszene oder fehlender Projekt-Datenstand.");
  if(raw.type==="result"?!snapshot.rows.some(r=>r.id===raw.key):standingTypes.includes(raw.type)?!snapshot.rows.some(r=>r.key===raw.key&&r.dateHistory?.length):raw.key!=="")throw Error("Datenszene verweist nicht auf eingefrorene Daten.");
- return {type:raw.type,key:raw.key};
+ if(raw.headline!==undefined&&(typeof raw.headline!=="string"||raw.headline.length>100||!raw.headline.trim()))throw Error("Ungültige Themenüberschrift.");
+ return {type:raw.type,key:raw.key,...(raw.headline?{headline:raw.headline.trim()}:{})};
 }
 export function defaultDataView(snapshot,variant=0){
  if(!snapshot)throw Error("Bitte zuerst einen Datenstand einfrieren.");
@@ -27,7 +28,7 @@ export function defaultDataView(snapshot,variant=0){
 const order=(a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id);
 const rank=map=>[...map.values()].sort((a,b)=>b.value-a.value||a.label.localeCompare(b.label,"de")||a.id.localeCompare(b.id)).slice(0,6);
 export function prepareDataView(snapshot,raw){
- const view=normalizeDataView(raw,snapshot),rows=snapshot.rows,base={view,title:DATA_VIEWS[view.type],scope:snapshot.filter.scope,source:snapshot.source,generatedAt:snapshot.generatedAt,filter:snapshot.filter};
+ const view=normalizeDataView(raw,snapshot),rows=snapshot.rows,base={view,title:view.headline??DATA_VIEWS[view.type],scope:snapshot.filter.scope,source:snapshot.source,generatedAt:snapshot.generatedAt,filter:snapshot.filter};
  if(snapshot.kind==="standings"){const standing=rows.find(r=>r.key===view.key),points=standing.dateHistory.map(p=>({...p,day:calendarDay(p.date)}));return {...base,standing:{...standing,points,firstDay:points[0].day,lastDay:points.at(-1).day,teamCount:Math.max(...points.map(p=>p.teamCount))}};}
  const totals=resultTotals(rows),chronological=[...rows].sort(order),groups=new Map();
  for(const r of chronological){let g=groups.get(r.teamId);if(!g){g={id:r.teamId,label:r.team,value:0};groups.set(r.teamId,g);}g.value+=r.own;}

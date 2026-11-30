@@ -1,6 +1,7 @@
 // Production adapter reuses the established result and standings PoC contracts.
 // Only public team-level aggregate fields are retained. No player/detail requests.
 import {resultCatalog,cacheCatalog,restoreCatalog} from "../../reel-poc/data/data-core.js";
+import {GROUPS,teamGroup} from "./data-periods.js";
 import {readStandings} from "../../reel-poc/data/standings-core.js";
 export const DATA_VERSION=1,DATA_LIMIT=500000;
 export const DATA_FILES=Object.freeze({results:"matches.json",standings:"standings.json"});
@@ -65,15 +66,17 @@ export function adaptCatalog(kind,payload){
  return normalizeCatalog({schema:DATA_VERSION,kind,generatedAt:c.generatedAt,rows:withDateHistories(c.phases,dated,c.generatedAt)});
 }
 export function normalizeFilter(kind,raw={}){
- if(!plain(raw,["scope","teamId","from","to"]))fail("Ungültiger Datenfilter.");
- const {scope="league",teamId="",from="",to=""}=raw;
+ if(!plain(raw,["scope","teamId","from","to","group","last"]))fail("Ungültiger Datenfilter.");
+ const {scope="league",teamId="",from="",to="",group="",last=0}=raw;
+ if(group!==""&&!Object.hasOwn(GROUPS,group)||!Number.isSafeInteger(last)||last<0||last>500)fail("Ungültige Mannschaftsgruppe oder Spielanzahl.");
  if(!["league","all","tournament"].includes(scope)||teamId!==""&&!id(teamId)||from!==""&&!date(from)||to!==""&&!date(to)||from&&to&&from>to)fail("Ungültiger Wettbewerbs-/Zeitraumfilter.");
- if(kind==="standings"&&(scope!=="league"||from||to))fail("Tabellenhistorien bleiben ligabezogen; Zeitraum hier nicht anwendbar.");
- return {scope,teamId,from,to};
+ if(kind==="standings"&&(scope!=="league"||from||to||last))fail("Tabellenhistorien bleiben ligabezogen; Zeitraum hier nicht anwendbar.");
+ return {scope,teamId,from,to,...(group?{group}:{}),...(last?{last}:{})};
 }
 export function selectData(catalog,raw={}){
  const f=normalizeFilter(catalog.kind,raw);
- return catalog.rows.filter(r=>(!f.teamId||r.teamId===f.teamId)&&(catalog.kind==="standings"||(f.scope==="all"||r.scope===f.scope)&&(!f.from||r.date>=f.from)&&(!f.to||r.date<=f.to)));
+ const rows=catalog.rows.filter(r=>(!f.teamId||r.teamId===f.teamId)&&teamGroup(r.team,f.group)&&(catalog.kind==="standings"||(f.scope==="all"||r.scope===f.scope)&&(!f.from||r.date>=f.from)&&(!f.to||r.date<=f.to)));
+ return f.last?[...rows].sort((a,b)=>b.date.localeCompare(a.date)||b.id.length-a.id.length||b.id.localeCompare(a.id)).slice(0,f.last):rows;
 }
 export function resultTotals(rows){
  const out={games:0,wins:0,draws:0,losses:0,goalsFor:0,goalsAgainst:0,goalDifference:0};
