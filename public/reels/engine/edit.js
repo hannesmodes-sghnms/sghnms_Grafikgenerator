@@ -67,6 +67,7 @@ export function editScene(raw,id,action){
   case "remove":scenes.splice(i,1);break;
   case "toggle":scenes[i]={...s,enabled:!s.enabled};break;
   case "lock":scenes[i]={...s,locked:!s.locked};break;
+  case "data-settings":{if(!s.dataView)throw Error("Keine Datenszene.");const durationFrames=action.durationFrames,transitionOut={type:action.transition??s.transitionOut.type},dataView=action.dataView??s.dataView;const overrides=new Set(s.manualOverrides);if(durationFrames!==s.durationFrames)overrides.add("duration");if(transitionOut.type!==s.transitionOut.type)overrides.add("transition");scenes[i]={...s,durationFrames,transitionOut,dataView,manualOverrides:[...overrides]};break;}
   case "settings":{
    const d=action.durationFrames;if(!Number.isSafeInteger(d)||d<1||d>MAX_FRAMES)throw Error("Ungültige Szenendauer.");
    const m=p.media.find(m=>m.id===s.mediaRefs[0]);
@@ -108,7 +109,7 @@ export function regenerateMotion(raw,id=null){
  if(id!==null&&!p.scenes.some(s=>s.id===id))throw Error("Szene nicht gefunden.");
  let changed=0;
  const scenes=p.scenes.map(s=>{
-  if((id!==null&&s.id!==id)||s.locked||!s.enabled||s.manualOverrides.includes("motion")||s.mediaRefs.some(m=>byId.get(m).kind==="video"))return s;
+  if((id!==null&&s.id!==id)||s.locked||!s.enabled||s.dataView||s.manualOverrides.includes("motion")||s.mediaRefs.some(m=>byId.get(m).kind==="video"))return s;
   const options=cfg.motion.filter(([type])=>!["parallax","rotate"].includes(type)||s.mediaRefs.length===1).filter(([type])=>type!=="split"||s.mediaRefs.length>1).filter(([type])=>type!=="parallax"||(s.layout.type==="cover"&&(s.layout.zoom??1)===1&&!s.layout.composition&&!s.layout.mask&&!s.layout.motionBlur));
   if(!options.length)return s;
   const i=options.findIndex(([type,direction])=>s.motion.type===type&&s.motion.direction===direction);
@@ -136,7 +137,8 @@ const TRANSITION_CYCLES=Object.freeze({
  "photo-collage":Object.freeze(["cut","wipe","slide","crossfade"]),
  "cinematic-parallax":Object.freeze(["cut","crossfade","slide"]),
  "editorial":Object.freeze(["cut","crossfade","wipe"]),
- "product-showcase":Object.freeze(["cut","motion-blur","zoom"])
+ "product-showcase":Object.freeze(["cut","motion-blur","zoom"]),
+ "data-motion":Object.freeze(["cut","crossfade","slide"])
 });
 export function regenerateTransitions(raw,id=null){
  const p=normalizeProject(raw),cycle=TRANSITION_CYCLES[p.template.id],enabled=p.scenes.filter(s=>s.enabled),nextById=new Map(enabled.slice(0,-1).map((s,i)=>[s.id,enabled[i+1]]));
@@ -145,7 +147,7 @@ export function regenerateTransitions(raw,id=null){
  const scenes=p.scenes.map(s=>{
   if((id!==null&&s.id!==id)||!s.enabled||s.locked||s.manualOverrides.includes("transition"))return s;
   const next=nextById.get(s.id);
-  if(!next||s.durationFrames<6||s.trim||next.trim)return s;
+  if(!next||s.durationFrames<6||s.trim||next.trim||s.dataView||next.dataView)return s;
   // Do not change the first displayed image of a locked incoming scene.
   if(next.locked)return s;
   const type=cycle[(cycle.indexOf(s.transitionOut.type)+1)%cycle.length];
@@ -180,6 +182,7 @@ export function editScenes(raw,ids,action){
  if(!Array.isArray(ids)||!ids.length||selected.size!==ids.length||ids.some(id=>!p.scenes.some(s=>s.id===id)))throw Error("Ungültige Szenenauswahl.");
  if(p.scenes.some(s=>selected.has(s.id)&&s.locked))throw Error("Gesperrte Szenen zuerst entsperren.");
  if(action.type==="photo"){
+  if(p.scenes.some(s=>selected.has(s.id)&&s.dataView))throw Error("Bildoptimierung nicht für Datenszenen.");
   const media=new Set(p.scenes.filter(s=>selected.has(s.id)).flatMap(s=>s.mediaRefs));
   if([...media].some(id=>p.media.find(m=>m.id===id)?.kind!=="image"))throw Error("Bildoptimierung nur für Fotoszenen.");
   if(p.scenes.some(s=>!selected.has(s.id)&&s.mediaRefs.some(id=>media.has(id))))throw Error("Ein Foto wird auch in einer nicht ausgewählten Szene verwendet. Bitte alle betreffenden Szenen auswählen.");
@@ -195,7 +198,7 @@ export function editScenes(raw,ids,action){
     overrides.add("duration");if(s.trim)overrides.add("trim");change={durationFrames:n,trim:s.trim?{startFrame:s.trim.startFrame,endFrameExclusive:s.trim.startFrame+n}:null};break;
    }
    case "motion":{
-    if(s.trim&&action.motion.type!=="none")throw Error("Stapelanimation nur für Fotos; Videos können stumm in ihrer Bewegung bleiben.");
+    if((s.trim||s.dataView)&&action.motion.type!=="none")throw Error("Stapelanimation nur für Fotos; Videos können stumm in ihrer Bewegung bleiben.");
     if(action.motion.type==="parallax"&&s.layout.type!=="cover")throw Error("Parallax benötigt Vollbild.");
     change={motion:action.motion};if(JSON.stringify(change.motion)===JSON.stringify(s.motion))return s;overrides.add("motion");break;
    }
@@ -216,7 +219,7 @@ export function regenerateArrangement(raw,id=null){
  const cfg=templateProfile(p.template.id,p.template.version),eligible=s=>(id===null||s.id===id)&&s.enabled&&!s.locked;
  let q=regenerateStaging(p,id).project;
  const scenes=q.scenes.map(s=>{
-  if(!eligible(s)||s.trim)return s;
+  if(!eligible(s)||s.trim||s.dataView)return s;
   let next=s;
   if(!s.manualOverrides.includes("layout")&&s.mediaRefs.length===1&&s.motion.type!=="parallax"){
    const type=s.layout.type==="cover"?"contain":"cover";

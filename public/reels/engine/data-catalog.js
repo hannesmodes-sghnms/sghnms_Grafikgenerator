@@ -9,6 +9,25 @@ const timestamp=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{
 const id=v=>typeof v==="string"&&/^\d{1,20}$/.test(v);
 const date=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+"T00:00:00Z"))&&new Date(v+"T00:00:00Z").toISOString().slice(0,10)===v;
 const kindOK=k=>Object.hasOwn(DATA_FILES,k);
+const dayFormat=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Berlin",year:"numeric",month:"2-digit",day:"2-digit"});
+export function berlinDataDay(timestamp){const p=Object.fromEntries(dayFormat.formatToParts(new Date(timestamp)).map(x=>[x.type,x.value]));return p.year+"-"+p.month+"-"+p.day;}
+function readDateHistory(raw,phase,generatedAt){
+ if(raw===undefined)return undefined;
+ if(!Array.isArray(raw)||!raw.length||raw.length>730)fail("Ungültige datierte Tabellenhistorie.");
+ const integer=(n,min=0)=>Number.isSafeInteger(n)&&n>=min;
+ const points=raw.map(p=>{
+  if(!plain(p,["date","observedAt","position","played","points","teamCount"])||!date(p.date)||!timestamp(p.observedAt)||berlinDataDay(p.observedAt)!==p.date||Date.parse(p.observedAt)>Date.parse(generatedAt)||!integer(p.teamCount,1)||p.teamCount>40||!integer(p.position,1)||p.position>p.teamCount||!integer(p.played)||!integer(p.points))fail("Ungültige datierte Tabellenbeobachtung.");
+  return {date:p.date,observedAt:new Date(p.observedAt).toISOString(),position:p.position,played:p.played,points:p.points,teamCount:p.teamCount};
+ });
+ if(points.some((p,i)=>i>0&&p.date<=points[i-1].date))fail("Doppelte oder unsortierte Tabellenbeobachtung.");
+ const last=points.at(-1),current=phase.current;
+ if(last.date!==berlinDataDay(generatedAt)||last.position!==current.position||last.played!==current.played||last.points!==current.points||last.teamCount!==phase.teamCount)fail("Datierte Historie widerspricht aktuellem Tabellenstand.");
+ return points;
+}
+function withDateHistories(normalized,rows,generatedAt){
+ const sources=new Map(rows.map(p=>[p.key,p.dateHistory]));
+ return normalized.map(p=>{const points=readDateHistory(sources.get(p.key),p,generatedAt);return points?{...p,dateHistory:points}:p;});
+}
 const plain=(v,keys)=>v&&typeof v==="object"&&!Array.isArray(v)&&Object.getPrototypeOf(v)===Object.prototype&&Object.keys(v).every(k=>keys.includes(k));
 function checkRows(kind,generatedAt,rows){
  if(!kindOK(kind)||!timestamp(generatedAt)||!Array.isArray(rows)||!rows.length)fail("Ungültiger oder leerer Datenstand.");
@@ -23,7 +42,7 @@ function checkRows(kind,generatedAt,rows){
  const payload={generatedAt,teams:rows.map(p=>({teamId:p.teamId,team:{label:p.team},phases:[{phaseId:p.phaseId,phaseName:p.phaseName,competition:p.competition,competitionScope:"league",statsRelevant:true,teamCount:p.teamCount,currentRound:p.current?.round,current:p.current,history:p.points}]}))};
  const normalized=readStandings(payload);
  if(normalized.rejected||normalized.phases.length!==rows.length)fail("Ungültige lokale Tabellenhistorie.");
- return normalized.phases;
+ return withDateHistories(normalized.phases,rows,generatedAt);
 }
 export function normalizeCatalog(raw){
  if(!plain(raw,["schema","kind","generatedAt","rows"])||raw.schema!==DATA_VERSION)fail("Ungültige Katalogversion.");
@@ -42,7 +61,8 @@ export function adaptCatalog(kind,payload){
  }
  const c=readStandings(payload);
  if(c.rejected)fail("Widersprüchliche Ligaphasen.");
- return normalizeCatalog({schema:DATA_VERSION,kind,generatedAt:c.generatedAt,rows:c.phases});
+ const dated=payload.teams.flatMap(t=>(t.phases??[]).map(p=>({key:String(t.teamId)+":"+String(p.phaseId),dateHistory:p.dateHistory})));
+ return normalizeCatalog({schema:DATA_VERSION,kind,generatedAt:c.generatedAt,rows:withDateHistories(c.phases,dated,c.generatedAt)});
 }
 export function normalizeFilter(kind,raw={}){
  if(!plain(raw,["scope","teamId","from","to"]))fail("Ungültiger Datenfilter.");

@@ -1,5 +1,6 @@
 // Deterministic, versioned scene planning only. No decoding, external data, or pixel analysis.
-import {normalizeProject,createScene,MAX_FRAMES,FPS,TEMPLATE_IDS} from "./project.js";
+import {normalizeProject,createScene,createDataScene,MAX_FRAMES,FPS,TEMPLATE_IDS} from "./project.js";
+import {defaultDataView} from "./data-motion.js";
 const freeze=Object.freeze;
 const profile=(id,label,photoFrames,videoFrames,group,motion,layout,intensity)=>freeze({id,label,version:1,photoFrames,videoFrames,group,motion:freeze(motion.map(x=>freeze(x))),layout,intensity});
 export const TEMPLATE_PROFILES=freeze({
@@ -8,7 +9,8 @@ export const TEMPLATE_PROFILES=freeze({
  "photo-collage":profile("photo-collage","Photo Collage",90,90,3,[["zoom","in"],["zoom","out"],["pan","up"],["pan","down"]],"cover",.55),
  "cinematic-parallax":profile("cinematic-parallax","Cinematic Parallax",150,120,1,[["parallax","slide"],["parallax","crane"],["parallax","dolly"]],"cover",.65),
  "editorial":profile("editorial","Editorial",105,120,1,[["pan","up"],["zoom","out"],["none","none"]],"cover",.35),
- "product-showcase":profile("product-showcase","Product Showcase",84,90,1,[["zoom","in"],["zoom","out"],["pan","left-to-right"]],"contain",.45)
+ "product-showcase":profile("product-showcase","Product Showcase",84,90,1,[["zoom","in"],["zoom","out"],["pan","left-to-right"]],"contain",.45),
+ "data-motion":profile("data-motion","Data Motion",180,120,1,[["none","none"]],"contain",0)
 });
 const V2=freeze(Object.fromEntries(Object.entries(TEMPLATE_PROFILES).map(([id,cfg])=>[id,freeze({...cfg,version:2})])));
 export function templateProfile(id,version=1){
@@ -31,11 +33,11 @@ function groupMedia(media,max){
 // Weighted integer apportionment, bounded by actual source duration. The
 // lower bound of 1 frame is technical only; reject targets below editorial
 // minimum instead of silently turning an entire sequence into single frames.
-function allocate(groups,desired,target){
+function allocate(groups,desired,target,minimumTotal=FPS){
  const min=groups.map(g=>g[0].kind==="video"?Math.min(15,g[0].sourceFrames):15);
  const max=groups.map(g=>g[0].kind==="video"?Math.min(MAX_FRAMES,g[0].sourceFrames):MAX_FRAMES);
  const low=min.reduce((a,b)=>a+b,0),high=max.reduce((a,b)=>a+b,0);
- if(!Number.isSafeInteger(target)||target<Math.max(FPS,low)||target>Math.min(MAX_FRAMES,high))throw Error("Zieldauer mit allen Medien nicht erreichbar. Bitte Dauer oder Medienauswahl ändern.");
+ if(!Number.isSafeInteger(target)||target<Math.max(minimumTotal,low)||target>Math.min(MAX_FRAMES,high))throw Error("Zieldauer mit allen Medien nicht erreichbar. Bitte Dauer oder Medienauswahl ändern.");
  const frames=[...min];let remaining=target-low;
  // Greedy proportional allocation by lowest relative fulfillment; max 2700 iterations,
  // stable tie-break by source order, no floating remainder or frame loss.
@@ -52,6 +54,7 @@ function allocate(groups,desired,target){
 }
 export function recommendFrames(raw){
  const p=normalizeProject(raw),cfg=templateProfile(p.template.id,p.template.version),groups=groupMedia(p.media,cfg.group);
+ if(cfg.id==="data-motion"){if(!p.dataSnapshot)throw Error("Bitte zuerst einen Datenstand einfrieren.");const mediaFrames=p.media.length?recommendFrames({...p,template:{id:"documentary",version:p.template.version}}):0;return Math.min(MAX_FRAMES,180+mediaFrames);}
  if(!groups.length)throw Error("Bitte zuerst Medien importieren.");
  const desired=groups.map(g=>g[0].kind==="video"?Math.min(cfg.videoFrames,g[0].sourceFrames):cfg.photoFrames);
  const sum=desired.reduce((a,b)=>a+b,0),capacity=groups.reduce((n,g)=>n+(g[0].kind==="video"?Math.min(MAX_FRAMES,g[0].sourceFrames):MAX_FRAMES),0);
@@ -59,15 +62,26 @@ export function recommendFrames(raw){
 }
 // Never overwrite existing scene plans, including disabled/locked/edited scenes.
 // Next draft workflow will present candidates before explicit application.
-export function planTemplate(raw,{targetFrames=null}={}){
+export function planTemplate(raw,{targetFrames=null,minimumTotal=FPS}={}){
  const p=normalizeProject(raw);
  if(p.scenes.length)throw Error("Bestehende Szenen werden nicht automatisch überschrieben.");
  if(p.timingMode!=="flexible")throw Error("Neue Entwürfe benötigen ein flexibles Ausgangsprojekt.");
  const cfg=templateProfile(p.template.id,p.template.version),groups=groupMedia(p.media,cfg.group);
+ if(cfg.id==="data-motion"){
+  if(!p.dataSnapshot)throw Error("Bitte zuerst einen Datenstand einfrieren.");
+  const target=targetFrames??recommendFrames(p),mediaMin=p.media.reduce((n,m)=>n+(m.kind==="video"?Math.min(15,m.sourceFrames):15),0),mediaMax=p.media.reduce((n,m)=>n+(m.kind==="video"?Math.min(MAX_FRAMES,m.sourceFrames):MAX_FRAMES),0);
+  const minMedia=mediaMin;
+  if(!Number.isSafeInteger(target)||target<Math.max(FPS,minMedia+15)||target>MAX_FRAMES)throw Error("Zieldauer mit Datenszene und allen Medien nicht erreichbar.");
+  const dataFrames=p.media.length?Math.max(15,target-mediaMax,Math.min(180,Math.floor(target*.45),target-minMedia)):target;
+  const data=createDataScene({sceneId:"data-1",dataView:defaultDataView(p.dataSnapshot,p.seed),durationFrames:dataFrames});
+  const photos=p.media.length?planTemplate({...p,template:{id:"documentary",version:cfg.version}},{targetFrames:target-dataFrames,minimumTotal:1}).project.scenes:[];
+  const project=normalizeProject({...p,scenes:[data,...photos],cover:{type:"frame",frame:0}});
+  return {project,templateVersion:cfg.version,recommendedFrames:recommendFrames(p),totalFrames:target,requiresDepth:false,mediaCount:p.media.length};
+ }
  if(!groups.length)throw Error("Bitte zuerst Medien importieren.");
  if(cfg.id==="cinematic-parallax"&&!p.media.some(m=>m.kind==="image"))throw Error("Cinematic Parallax benötigt mindestens ein Foto.");
  const desired=groups.map(g=>g[0].kind==="video"?Math.min(cfg.videoFrames,g[0].sourceFrames):cfg.photoFrames),target=targetFrames??recommendFrames(p);
- const durations=allocate(groups,desired,target),next=random(p.seed),offset=Math.floor(next()*cfg.motion.length);
+ const durations=allocate(groups,desired,target,minimumTotal),next=random(p.seed),offset=Math.floor(next()*cfg.motion.length);
  const scenes=groups.map((g,i)=>{
   const m=g[0],video=m.kind==="video",durationFrames=durations[i],s=createScene({sceneId:"tpl-"+(i+1),mediaId:m.id,durationFrames,trim:video?{startFrame:0,endFrameExclusive:durationFrames}:null});
   // Video stays native, without synthetic parallax or animated crop.

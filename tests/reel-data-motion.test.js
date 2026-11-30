@@ -1,0 +1,59 @@
+import test from "node:test";import assert from "node:assert/strict";
+import {adaptCatalog,freezeData,resultTotals} from "../public/reels/engine/data-catalog.js";
+import {DATA_VIEWS,dataViewOptions,dataViewKeys,normalizeDataView,prepareDataView,dataViewAt} from "../public/reels/engine/data-motion.js";
+import {createProject,createDataScene,normalizeProject,encodeProject,decodeProject} from "../public/reels/engine/project.js";
+import {generateDrafts} from "../public/reels/engine/drafts.js";
+import {planTemplate,recommendFrames} from "../public/reels/engine/templates.js";
+import {appendScene,editScene,editScenes,regenerateArrangement,regenerateMotion,regenerateTransitions,setTiming} from "../public/reels/engine/edit.js";
+import {compileTimeline,frameAt} from "../public/reels/engine/timeline.js";
+import {assertRenderable} from "../public/reels/engine/render.js";
+import {recordHistory,moveHistory} from "../public/reels/engine/history.js";
+const generatedAt="2026-11-29T12:00:00Z";
+const match=(id,date,team,own,other)=>({id,date,ownTeamId:String(team),ownTeam:{label:team===1?"Team A":"Team B",ageGroup:"senior"},home:{id:team,name:"SG"},away:{id:99,name:"Gegner"},result:{home:own,away:other},status:{finished:true,live:false},competitionScope:"league",statsRelevant:true});
+const result=freezeData(adaptCatalog("results",{generatedAt,matches:[match(1,"2026-11-01",1,5,3),match(2,"2026-11-08",2,9,10),match(3,"2026-11-15",1,12,12)]}));
+const current={round:3,position:1,played:2,points:4};
+const standings=freezeData(adaptCatalog("standings",{generatedAt,teams:[{teamId:"1",team:{label:"Team A"},phases:[{phaseId:"1",phaseName:"Liga",competition:"Liga",competitionScope:"league",statsRelevant:true,teamCount:8,currentRound:3,current,history:[{round:1,position:4,played:1,points:2},current],dateHistory:[{date:"2026-11-01",observedAt:"2026-11-01T10:00:00Z",position:4,played:1,points:2,teamCount:8},{date:"2026-11-03",observedAt:"2026-11-03T10:00:00Z",position:3,played:1,points:2,teamCount:8},{date:"2026-11-29",observedAt:generatedAt,position:1,played:2,points:4,teamCount:8}]}]}]}));
+const view=(type,key="")=>({type,key}),model=(type,key="",snap=result)=>prepareDataView(snap,view(type,key));
+const img={id:"a",storageKey:"p/a",kind:"image",mime:"image/png",bytes:100,width:1600,height:900,sourceFrames:null,hasAudio:false};
+const vid={id:"b",storageKey:"p/b",kind:"video",mime:"video/mp4",bytes:100,width:1600,height:900,sourceFrames:12,hasAudio:false};
+const base=(media=[],snap=result)=>normalizeProject({...createProject({projectId:"p",templateId:"data-motion",seed:0}),dataSnapshot:snap,media});
+test("registry validates source and individual selected record; exact final counts and coherent intermediate totals",()=>{
+ assert.equal(Object.keys(DATA_VIEWS).length,9);assert.equal(dataViewOptions(result).length,7);assert.equal(dataViewOptions(standings).length,2);assert.equal(dataViewKeys(result,"result").length,3);
+ for(const type of ["tiles","count-up","bars","ring"]){const m=model(type),first=dataViewAt(m,0),last=dataViewAt(m,1);assert.equal(first.totals.games,0);assert.deepEqual(last.totals,resultTotals(result.rows));for(const t of [.1,.2,.3,.5]){const v=dataViewAt(m,t).totals;assert.equal(v.games,v.wins+v.draws+v.losses);assert.equal(v.goalDifference,v.goalsFor-v.goalsAgainst);}}
+ assert.deepEqual(dataViewAt(model("result","2"),1),{own:9,other:10,progress:1});assert.throws(()=>normalizeDataView(view("result","99"),result));assert.throws(()=>normalizeDataView(view("standings-line","1:1"),result));assert.throws(()=>normalizeDataView(view("tiles"),null));
+});
+test("race uses actual match dates; standings use actual observation dates without matchday gaps",()=>{
+ const race=model("race");assert.deepEqual(race.steps.map(s=>s.date),["2026-11-01","2026-11-08","2026-11-15"]);assert.deepEqual(dataViewAt(race,1).bars.map(b=>[b.id,b.value]),[["1",17],["2",9]]);assert.equal(dataViewAt(race,0).bars[0].value,5);
+ const form=model("form");assert.deepEqual(dataViewAt(form,1).points.map(p=>p.value),[2,-1,0]);
+ const table=model("standings-line","1:1",standings),mid=dataViewAt(table,.3),end=dataViewAt(table,1);
+ assert.equal(mid.date,"2026-11-11");assert.equal(mid.current.position,3);assert.equal(mid.current.played,1);assert.equal(mid.current.date,"2026-11-03");assert.equal(mid.observed,false);assert.equal(mid.segments.at(-1)[1].day,mid.day);
+ assert.equal(end.current.position,1);assert.equal(end.segments.length,4);assert.equal(end.date,"2026-11-29");assert.deepEqual(dataViewAt(model("standings-table","1:1",standings),1).visible.map(p=>p.date),["2026-11-01","2026-11-03","2026-11-29"]);
+ for(let i=0;i<100;i++){const s=dataViewAt(table,i/99);assert.ok(s.current);assert.ok(s.current.date<=s.date);}
+});
+test("data-only and mixed draft plans are deterministic, use no fake media and keep all sources in order",()=>{
+ for(const p of [base(),base([img,vid]),base([vid]),base([],standings)]){
+  const ds=generateDrafts(p);assert.equal(ds.length,3);assert.deepEqual(ds,generateDrafts(p));
+  for(const d of ds){assert.deepEqual(d.project.media,p.media);assert.deepEqual(d.project.dataSnapshot,p.dataSnapshot);assert.deepEqual(d.project.scenes[0].mediaRefs,[]);assert.ok(d.project.scenes[0].dataView);assert.deepEqual(d.project.scenes.flatMap(s=>s.mediaRefs),p.media.map(m=>m.id));assert.equal(compileTimeline(d.project).totalFrames,d.totalFrames);assert.doesNotThrow(()=>assertRenderable(d.project,{exporting:true}));}
+ }
+ const short=planTemplate(base([vid]),{targetFrames:30});assert.equal(short.project.scenes[1].durationFrames,12);assert.equal(short.project.scenes[0].durationFrames,18);
+ assert.throws(()=>planTemplate(base([],null)));assert.throws(()=>planTemplate(base([img,vid]),{targetFrames:30}));
+ assert.equal(recommendFrames(base()),180);
+});
+test("scene edit, cover, history, fixed timing and regeneration protect data sources",()=>{
+ const p=base(),s=createDataScene({sceneId:"d",dataView:view("tiles"),durationFrames:60}),q=appendScene(p,s);assert.equal(compileTimeline(q).totalFrames,60);assert.equal(frameAt(compileTimeline(q),59).sourceFrame,null);assert.deepEqual(decodeProject(encodeProject(q)),q);
+ const edited=editScene(q,"d",{type:"data-settings",durationFrames:45,dataView:view("result","1"),transition:"cut"});assert.equal(edited.scenes[0].durationFrames,45);assert.deepEqual(edited.scenes[0].dataView,view("result","1"));
+ assert.deepEqual(regenerateMotion(edited).project,edited);assert.deepEqual(regenerateTransitions(edited).project,edited);assert.deepEqual(regenerateArrangement(edited).project,edited);
+ assert.throws(()=>normalizeProject({...q,dataSnapshot:null}));assert.throws(()=>normalizeProject({...q,scenes:[{...s,mediaRefs:["a"]}]}));assert.throws(()=>editScenes(q,["d"],{type:"motion",motion:{type:"zoom",direction:"in",intensity:1}}));assert.throws(()=>editScenes(q,["d"],{type:"photo",settings:{}}));
+ const copied=editScene(edited,"d",{type:"duplicate",newId:"copy"});assert.equal(copied.scenes.length,2);assert.deepEqual(copied.scenes[1].dataView,edited.scenes[0].dataView);
+ const fixed=setTiming(q,"fixed",90);assert.equal(compileTimeline(fixed).totalFrames,90);
+ const h=recordHistory(q,edited,null);assert.deepEqual(moveHistory(edited,h,"undo").project,q);
+});
+
+test("legacy round-only snapshots remain readable but cannot generate a falsely dated chart",()=>{
+ const legacy={...standings,rows:standings.rows.map(({dateHistory,...row})=>row)};
+ assert.equal(dataViewOptions(legacy).length,0);assert.throws(()=>normalizeDataView(view("standings-line","1:1"),legacy));
+ assert.doesNotThrow(()=>normalizeProject({...base(),dataSnapshot:legacy}));assert.throws(()=>planTemplate(base([],legacy)));
+ const p=standings.rows[0],invalid={...standings,rows:[{...p,dateHistory:[...p.dateHistory,{...p.dateHistory.at(-1)}]}]};
+ assert.throws(()=>normalizeProject({...base(),dataSnapshot:invalid}));
+ const future={...standings,rows:[{...p,dateHistory:p.dateHistory.map((x,i)=>i===0?{...x,observedAt:"2026-11-02T10:00:00Z"}:x)}]};assert.throws(()=>normalizeProject({...base(),dataSnapshot:future}));
+});

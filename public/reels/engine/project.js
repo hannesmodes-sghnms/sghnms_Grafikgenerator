@@ -1,11 +1,12 @@
 // Application Foundation v1: canonical JSON metadata, no media bytes or browser dependencies.
 import {normalizePhoto} from "./photo.js";
 import {normalizeDataSnapshot} from "./data-catalog.js";
+import {normalizeDataView} from "./data-motion.js";
 export const SCHEMA_VERSION=1,FPS=30,MAX_FRAMES=90*FPS;
 export const DEFAULT_AUDIO=Object.freeze({volume:1,fadeInFrames:3,fadeOutFrames:3});
 export const TRANSITION_TYPES=Object.freeze(["cut","crossfade","slide","zoom","wipe","motion-blur"]);
 export const MOTION_CURVES=Object.freeze(["smooth","linear","accelerate","decelerate"]);
-export const TEMPLATE_IDS=Object.freeze(["dynamic-sports","documentary","photo-collage","cinematic-parallax","editorial","product-showcase"]);
+export const TEMPLATE_IDS=Object.freeze(["dynamic-sports","documentary","photo-collage","cinematic-parallax","editorial","product-showcase","data-motion"]);
 const fail=message=>{throw new Error(message);};
 const object=(v,keys,label)=>{if(!v||typeof v!=="object"||Array.isArray(v)||Object.getPrototypeOf(v)!==Object.prototype||Object.keys(v).some(k=>!keys.includes(k)))fail("Invalid "+label);return v;};
 const integer=(v,min,max,label)=>{if(!Number.isSafeInteger(v)||v<min||v>max)fail("Invalid "+label);return v;};
@@ -36,10 +37,11 @@ function readOverlays(input){
  unique(overlays.map(o=>o.id),"overlay ID");
  return overlays;
 }
-function readScene(raw,media){
- const s=object(raw,["id","durationFrames","enabled","locked","mediaRefs","layout","motion","transitionOut","trim","originalAudioEnabled","audioSettings","soundEffect","textOverlays","manualOverrides"],"scene");
+function readScene(raw,media,snapshot){
+ const s=object(raw,["id","durationFrames","enabled","locked","mediaRefs","layout","motion","transitionOut","trim","originalAudioEnabled","audioSettings","soundEffect","textOverlays","manualOverrides","dataView"],"scene");
  const refs=unique(array(s.mediaRefs,4,"media references").map(x=>id(x,"media reference")),"scene media reference");
- if(!refs.length||refs.some(x=>!media.has(x)))fail("Missing scene media reference");
+ const dataView=s.dataView===undefined?null:normalizeDataView(s.dataView,snapshot);
+ if(dataView?refs.length!==0:!refs.length||refs.some(x=>!media.has(x)))fail("Missing or incompatible scene media reference");
  const durationFrames=integer(s.durationFrames,1,MAX_FRAMES,"scene duration");
  const assets=refs.map(x=>media.get(x)),video=assets.some(x=>x.kind==="video");
  if(video&&(refs.length!==1||assets[0].kind!=="video"))fail("Video scene requires exactly one video");
@@ -55,6 +57,7 @@ function readScene(raw,media){
  const compatible={none:["none"],pan:["left-to-right","right-to-left","up","down"],zoom:["in","out"],rotate:["clockwise","counterclockwise"],split:["open","close"],parallax:["slide","crane","dolly"]};
  if(!compatible[motionType].includes(direction)||(motionType==="parallax"||motionType==="rotate")&&(video||refs.length!==1)||motionType==="split"&&refs.length<2)fail("Invalid motion for scene");
  if(motionType==="parallax"&&(zoom!==1||composition!=="full"||mask!=="none"||motionBlur))fail("Manual zoom or creative composition not supported with parallax");
+ if(dataView&&(layoutType!=="contain"||zoom!==1||background!=="sg"||composition!=="full"||mask!=="none"||motionBlur||motionType!=="none"||s.audioSettings!==undefined||s.originalAudioEnabled||s.trim!==null))fail("Datenszenen unterstützen keine Foto-/Video-Einstellungen");
  const curve=choice(motion.curve===undefined?"smooth":motion.curve,MOTION_CURVES,"motion curve");
  const transition=object(s.transitionOut,["type"],"transition"),transitionType=choice(transition.type,TRANSITION_TYPES,"transition type");
  let trim=null;
@@ -67,7 +70,7 @@ function readScene(raw,media){
  let soundEffect=null;if(s.soundEffect!==undefined){const a=object(s.soundEffect,["type","volume","duck"],"sound effect");const type=choice(a.type,["click","swoosh"],"sound effect type");soundEffect={type,volume:number(a.volume,0,1,"effect volume"),duck:number(a.duck,0,1,"effect ducking")};}
  const overlays=readOverlays(s.textOverlays);
  const overrides=unique(array(s.manualOverrides,8,"manual overrides").map(x=>choice(x,["duration","media","layout","motion","transition","trim","audio","text"],"manual override")),"override");
- return {id:id(s.id,"scene ID"),durationFrames,enabled:bool(s.enabled,"enabled"),locked:bool(s.locked,"locked"),mediaRefs:refs,layout:{type:layoutType,focusX:number(layout.focusX,0,1,"focus x"),focusY:number(layout.focusY,0,1,"focus y"),...(zoom===1?{}:{zoom}),...(background==="sg"?{}:{background}),...(composition==="full"?{}:{composition}),...(mask==="none"?{}:{mask}),...(motionBlur?{motionBlur}:{})},motion:{type:motionType,direction,intensity:number(motion.intensity,0,1,"motion intensity"),...(curve==="smooth"?{}:{curve})},transitionOut:{type:transitionType},trim,originalAudioEnabled,...(audioSettings?{audioSettings}:{}),...(soundEffect?{soundEffect}:{}),textOverlays:overlays,manualOverrides:overrides};
+ return {id:id(s.id,"scene ID"),durationFrames,enabled:bool(s.enabled,"enabled"),locked:bool(s.locked,"locked"),mediaRefs:refs,...(dataView?{dataView}:{}),layout:{type:layoutType,focusX:number(layout.focusX,0,1,"focus x"),focusY:number(layout.focusY,0,1,"focus y"),...(zoom===1?{}:{zoom}),...(background==="sg"?{}:{background}),...(composition==="full"?{}:{composition}),...(mask==="none"?{}:{mask}),...(motionBlur?{motionBlur}:{})},motion:{type:motionType,direction,intensity:number(motion.intensity,0,1,"motion intensity"),...(curve==="smooth"?{}:{curve})},transitionOut:{type:transitionType},trim,originalAudioEnabled,...(audioSettings?{audioSettings}:{}),...(soundEffect?{soundEffect}:{}),textOverlays:overlays,manualOverrides:overrides};
 }
 // Only small, locally generated PNG logo derivatives. No SVG, remote URL,
 // project media reference or original file is embedded here.
@@ -87,13 +90,13 @@ export function normalizeProject(raw){
  if(output.width!==1080||output.height!==1920||output.fps!==FPS)fail("Foundation supports 1080x1920 at 30 fps only");
  if(![1,2].includes(template.version))fail("Unsupported template version");
  const media=array(p.media,1000,"project media").map(m=>readMedia(m,projectId));unique(media.map(m=>m.id),"media ID");
- const byId=new Map(media.map(m=>[m.id,m])),scenes=array(p.scenes,MAX_FRAMES,"scenes").map(s=>readScene(s,byId));unique(scenes.map(s=>s.id),"scene ID");
+ const dataSnapshot=normalizeDataSnapshot(p.dataSnapshot);
+ const byId=new Map(media.map(m=>[m.id,m])),scenes=array(p.scenes,MAX_FRAMES,"scenes").map(s=>readScene(s,byId,dataSnapshot));unique(scenes.map(s=>s.id),"scene ID");
  const total=scenes.reduce((n,s)=>n+(s.enabled?s.durationFrames:0),0);integer(total,0,MAX_FRAMES,"total duration");
  const timingMode=choice(p.timingMode,["flexible","fixed"],"timing mode");
  const fixedFrames=timingMode==="fixed"?integer(p.fixedFrames,1,MAX_FRAMES,"fixed duration"):null;
  if(timingMode==="fixed"&&total!==fixedFrames)fail("Fixed duration conflicts with enabled scenes");
  if(timingMode==="flexible"&&p.fixedFrames!==null)fail("Flexible duration cannot have fixed frame target");
- const dataSnapshot=normalizeDataSnapshot(p.dataSnapshot);
  const cover=object(p.cover,["type","frame","overlays"],"cover");choice(cover.type,["frame","designed"],"cover type");
  const coverOverlays=cover.type==="designed"?readOverlays(cover.overlays):[];if(cover.type==="frame"&&cover.overlays!==undefined)fail("Frame cover cannot contain independent overlays");
  if(cover.type==="designed"&&(!coverOverlays.length||!total))fail("Designed cover requires text");
@@ -131,4 +134,9 @@ export function setMediaAnnotation(raw,mediaId,value=null){
 export function mediaAnnotationText(raw,mediaId){
  const p=normalizeProject(raw),a=p.mediaAnnotations?.find(x=>x.mediaId===mediaId);
  return a?[a.team,a.caption].filter(Boolean).join("\n"):"";
+}
+
+export function createDataScene({sceneId,dataView,durationFrames=180}){
+ const s=createScene({sceneId,mediaId:"unused",durationFrames});
+ return {...s,mediaRefs:[],dataView,motion:{type:"none",direction:"none",intensity:0}};
 }

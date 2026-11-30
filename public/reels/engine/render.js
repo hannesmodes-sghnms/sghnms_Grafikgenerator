@@ -3,6 +3,8 @@ import {compileTimeline,frameAt} from "./timeline.js";
 import {loadEdo} from "../../reel-poc/shared/edo.js";
 import {drawText,textLayout,SG_COLORS,titleCardState,creativeRect,revealFraction} from "./design.js";
 import {photoSettings,adjustPixels,blurPixels,directionalBlurPixels,creativeBackground,compositeCreative} from "./photo.js";
+import {prepareDataView} from "./data-motion.js";
+import {drawDataScene} from "./data-render.js";
 import {PREVIEW_SIZES} from "./preview.js";
 import {foregroundMatte,foregroundMaskSelected,sceneNeedsDepth,validateDepth} from "./depth-artifact.js";
 const active=signal=>{if(signal?.aborted)throw new DOMException("Abgebrochen","AbortError");};
@@ -73,7 +75,7 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
  const scale=canvas.width/1080,proxyLimit=canvas.height;
  const ctx=canvas.getContext("2d",{alpha:false});if(!ctx)throw Error("Canvas nicht verfügbar.");
  const assertCanvas=()=>{if(ctx.isContextLost?.()||canvas.width!==1080*scale||canvas.height!==1920*scale)throw Error("Canvas-Kontext verloren oder Größe verändert. Vorschau erneut öffnen; bei wiederholtem Fehler Browser neu starten.");};assertCanvas();
- const fonts=new Set([...p.scenes.filter(s=>s.enabled).flatMap(s=>s.textOverlays.map(o=>o.font)),...(p.cover.overlays??[]).map(o=>o.font)]);if(p.branding||p.bookends)fonts.add("Bebas Neue");
+ const fonts=new Set([...p.scenes.filter(s=>s.enabled).flatMap(s=>s.textOverlays.map(o=>o.font)),...(p.cover.overlays??[]).map(o=>o.font)]);if(p.branding||p.bookends||p.scenes.some(s=>s.enabled&&s.dataView))fonts.add("Bebas Neue");
  if(fonts.has("Edo"))await loadEdo();if(fonts.has("Bebas Neue"))await loadBebas();
  const decodeLogo=async src=>{if(!src)return null;const image=new Image();image.src=src;await image.decode();return image;};
  const logo=await decodeLogo(p.branding?.logo?new URL("../../assets/club-logos/overrides/1yrb3n9.png",import.meta.url).href:null),opponentLogo=await decodeLogo(p.branding?.opponentLogo),sponsorLogo=await decodeLogo(p.branding?.sponsorLogo);active(signal);
@@ -121,6 +123,7 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
  async function openScene(s,localFrame){
   await closeResident();active(signal);const r={id:s.id,images:[],input:null,iterator:null,nextLocal:localFrame};resident=r;
   try{
+   if(s.dataView){r.dataModel=prepareDataView(p.dataSnapshot,s.dataView);return;}
    for(const id of s.mediaRefs){
     const m=media.get(id),blob=await loadOriginal(id);active(signal);
     if(m.kind==="image"){r.images.push(await imageProxy(blob,m));continue;}
@@ -191,7 +194,8 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
   if(r.background){ctx.drawImage(r.background,0,0,1080,1920);ctx.fillStyle="rgba(0,0,0,.25)";ctx.fillRect(0,0,1080,1920);}
   const transform=sceneTransform(s,at.phase,p.globalMotionIntensity);
   timings.paint2dMs+=performance.now()-tick;tick=performance.now();
-  if(r.parallax){r.parallax.draw(motionPhase(at.phase,s.motion.curve),s.motion.direction,s.motion.intensity*p.globalMotionIntensity*100,true,{focusX:s.layout.focusX,focusY:s.layout.focusY});ctx.drawImage(r.glCanvas,0,0,1080,1920);parallaxFrames++;}
+  if(r.dataModel)drawDataScene(ctx,r.dataModel,s.durationFrames===1?1:at.phase);
+  else if(r.parallax){r.parallax.draw(motionPhase(at.phase,s.motion.curve),s.motion.direction,s.motion.intensity*p.globalMotionIntensity*100,true,{focusX:s.layout.focusX,focusY:s.layout.focusY});ctx.drawImage(r.glCanvas,0,0,1080,1920);parallaxFrames++;}
   else if(s.layout.type==="collage")animatedCollageRects(r.images.length,s,at.phase,p.globalMotionIntensity).forEach((box,i)=>paint(r.images[i],box,{mode:"cover",...transform}));
   else if(s.layout.composition||s.layout.mask||s.layout.motionBlur){
    // Compose from cached detached source pixels, never via a clipped
