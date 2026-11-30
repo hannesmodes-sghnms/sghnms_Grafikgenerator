@@ -49,3 +49,12 @@ test("disabled neighbors are skipped; locked incoming boundary and incompatible 
  const cinema=normalizeProject({...p,template:{id:"cinematic-parallax",version:2},scenes:p.scenes.map(s=>({...s,layout:{type:"contain",focusX:.5,focusY:.5,zoom:1.5}}))});
  assert.equal(regenerateMotion(cinema).changed,0);
 });
+
+test("pre-draft source order and template selection preserve media IDs and reject existing scenes",async()=>{
+ const {reorderDraftMedia,selectDraftTemplate}=await import("../public/reels/engine/edit.js");
+ const p=base([image("a"),image("b"),image("c")]),q=reorderDraftMedia(p,"c","a");
+ assert.deepEqual(q.media.map(m=>m.id),["c","a","b"]);assert.deepEqual(q.media[0],p.media[2]);assert.equal(q.seed,p.seed);
+ const r=selectDraftTemplate(q,"documentary");assert.equal(r.template.id,"documentary");assert.deepEqual(r.media,q.media);
+ const draft=generateDrafts(r,{targetFrames:90})[0].project;assert.deepEqual(draft.scenes.flatMap(s=>s.mediaRefs),["c","a","b"]);
+ assert.throws(()=>reorderDraftMedia(draft,"a","b"));assert.throws(()=>selectDraftTemplate(draft,"dynamic-sports"));assert.throws(()=>reorderDraftMedia(q,"absent","a"));
+});

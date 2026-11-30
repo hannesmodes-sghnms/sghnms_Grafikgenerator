@@ -279,6 +279,24 @@ async function main(){
  console.log("MVP_PHOTO_DESIGN_RESULT",JSON.stringify({enhanced,override:true,reset:true,reopen:true,originalBytes:true,manualZoom:true,blur:true}));
  console.log("MVP_ZIP_IMPORT_RESULT",JSON.stringify({valid:2,rejected:1,clipboard:true,originalBytes:true}));
  console.log("MVP_DESIGN_RESULT",JSON.stringify({fonts:textPixels,animatedText:true,guideNotBurned:true,warnings:true,independentCover:true,previewCoverMatch:true,profiles,reopen:true}));
+
+ // Media-first creation, order/template prior to draft, and scene-range playback.
+ await p.locator("#new-title").fill("Media first CI");
+ const red=Buffer.from(motionPhotos[0],"base64");
+ await p.locator("#start-files").setInputFiles([{name:"blue.png",mimeType:"image/png",buffer:png},{name:"red.png",mimeType:"image/png",buffer:red}]);
+ await p.waitForFunction(()=>document.getElementById("project-title").textContent==="Media first CI"&&document.querySelectorAll("#media li").length===2&&!document.getElementById("files").disabled);
+ const mediaFirstBefore=await read();await p.locator("#media li").nth(1).getByRole("button",{name:"Medium nach oben"}).click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Medienreihenfolge gespeichert."&&!document.getElementById("files").disabled);
+ await p.locator("#draft-template").selectOption("documentary");await p.locator("#draft-template-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Template für neue Entwürfe gespeichert."&&!document.getElementById("files").disabled);
+ const sorted=await read();assert.equal(sorted.project.template.id,"documentary");assert.deepEqual(sorted.project.media.map(m=>m.id),mediaFirstBefore.project.media.map(m=>m.id).reverse());
+ await p.locator("#draft-seconds").fill("2");await p.locator("#draft-generate").click();await p.waitForFunction(()=>!document.getElementById("draft-apply").disabled);await p.locator("#draft-apply").click();await p.waitForFunction(()=>document.querySelectorAll("#scenes li").length===2&&!document.getElementById("files").disabled);
+ const adopted=await read();assert.deepEqual(adopted.project.scenes.flatMap(s=>s.mediaRefs),sorted.project.media.map(m=>m.id));assert.equal(await p.locator("#draft-template-save").isDisabled(),true);
+ await p.locator("#scenes li").nth(1).getByRole("button",{name:"Bearbeiten"}).click();await p.locator("#scene-preview-play").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Stumme Szenenvorschau beendet."&&!document.getElementById("scene-preview-play").disabled);
+ assert.equal(await p.locator("#preview-frame").inputValue(),"59");
+ await p.locator("#scrub-live").check();await p.locator("#preview-frame").fill("0");await p.waitForFunction(()=>document.getElementById("status").textContent==="Direktvorschau bereit."&&!document.getElementById("preview-show").disabled&&document.getElementById("frame-label").textContent==="Frame 1 / 60");
+ const firstPixel=await p.locator("#preview").evaluate(c=>Array.from(c.getContext("2d").getImageData(540,960,1,1).data));assert.ok(firstPixel[0]>180&&firstPixel[1]<50);
+ await p.locator("#preview-frame").fill("59");await p.waitForFunction(()=>document.getElementById("status").textContent==="Direktvorschau bereit."&&!document.getElementById("preview-show").disabled&&document.getElementById("frame-label").textContent==="Frame 60 / 60");
+ const lastPixel=await p.locator("#preview").evaluate(c=>Array.from(c.getContext("2d").getImageData(540,960,1,1).data));assert.deepEqual(lastPixel,[32,56,91,255]);assert.deepEqual(await read(),adopted);
+ console.log("MVP_MEDIA_WORKFLOW_RESULT",JSON.stringify({mediaFirst:true,reordered:true,templateSwitch:true,protectedAfterAdoption:true,sceneLastFrame:59,scrubPixels:[firstPixel,lastPixel],projectUnchanged:true}));
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.deepEqual(nonRead,[]);
  console.log("FOUNDATION_APP_RESULT",JSON.stringify({browser:b.version(),flagIsolation:true,validImports:2,invalidRejected:1,originalHashesMatch:true,source25fpsSampledAt30:true,sceneFrames:[90,60],reopen:true,rename:true,scopedDelete:true,mobileWidth:390,externalRequests:0,nonReadRequests:0,pageErrors:0}));
  }finally{await b.close();server.close();server.closeAllConnections();fs.rmSync(tmp,{recursive:true,force:true});}}
