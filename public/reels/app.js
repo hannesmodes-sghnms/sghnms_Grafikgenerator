@@ -601,8 +601,8 @@ export async function start({root=document,packVersion=document.querySelector('m
  });}
  // Precompute all selected 3D scenes before wall-clock playback; never infer during playback.
  // Saved projects keep frozen artifacts per immutable original; unadopted drafts stay in memory.
- async function prepareDepths(e,project,signal,{draft=false,only=null}={}){
-  const scenes=project.scenes.filter(s=>s.enabled&&sceneNeedsDepth(s)&&(only===null||s.id===only));
+ async function prepareDepths(e,project,signal,{draft=false,only=null,force=false}={}){
+  const scenes=project.scenes.filter(s=>s.enabled&&(sceneNeedsDepth(s)||(force&&only!==null&&s.id===only))&&(only===null||s.id===only));
   if(!scenes.length)return null;
   if(scenes.some(s=>s.motion.type==="parallax"&&s.layout.type!=="cover"))throw Error("Parallax benötigt Vollbild-Layout. Bitte Vollbild oder manuell eine 2D-Bewegung wählen.");
   const ids=[...new Set(scenes.map(s=>s.mediaRefs[0]))],loaded=new Map(project.media.map(m=>[m.id,m]));
@@ -630,6 +630,16 @@ export async function start({root=document,packVersion=document.querySelector('m
   return draft?id=>draftDepth.get(id):id=>getDepth(e.project.projectId,id,e.revision);
  }
  $("depth-prepare").onclick=()=>rendering(async signal=>{await prepareDepths(current,current.project,signal);status("Tiefenkarten lokal vorbereitet.");});
+ $("depth-assess").onclick=()=>rendering(async signal=>{
+  const e=current,s=e?.project.scenes.find(s=>s.id===sceneId),m=depthGuidanceEligible(e?.project,s);if(!m)throw Error("3D-Eignungsprüfung benötigt eine aktive Einzelfoto-Szene.");
+  const alternative=recommend2DMotion(m);
+  if(!webgl2Available()){depthGuidance={sceneId:s.id,mediaId:m.id,deviceAvailable:false,assessment:null,reason:"WebGL2 nicht verfügbar.",alternative};renderDepthGuidance();status("3D auf diesem Gerät nicht verfügbar. Szene unverändert.");return;}
+  try{depthDimensions(m);}catch(err){depthGuidance={sceneId:s.id,mediaId:m.id,deviceAvailable:true,assessment:{rating:"unsuitable"},reason:String(err.message||err),alternative};renderDepthGuidance();status("Motiv für 3D nicht geeignet. Szene unverändert.");return;}
+  const loader=await prepareDepths(e,e.project,signal,{only:s.id,force:true}),artifact=await loader(m.id),assessment=await assessDepthArtifact(artifact,m);
+  depthGuidance={sceneId:s.id,mediaId:m.id,deviceAvailable:true,assessment,reason:null,alternative};renderDepthGuidance();status("3D-Eignung lokal bewertet. Szene unverändert.");
+ });
+ $("depth-duration-apply").onclick=()=>{const frames=guidanceFrames();if(!frames)return;$("scene-frames").value=String(frames);$("scene-frames").dispatchEvent(new Event("input",{bubbles:true}));status("Empfohlene Dauer in den Editor übernommen. Noch nicht gespeichert.");};
+ $("depth-2d").onclick=()=>{const s=current?.project.scenes.find(s=>s.id===sceneId),m=depthGuidanceEligible(current?.project,s);if(!m||!depthGuidance||depthGuidance.sceneId!==s.id||depthGuidance.mediaId!==m.id)return;if(!confirm("Empfohlene 2D-Bewegung in die Editorfelder übernehmen? Die Szene wird erst mit „Szeneneinstellungen speichern“ geändert."))return;const alt=depthGuidance.alternative,value=alt.type+":"+alt.direction;if(![...$("scene-motion").options].some(o=>o.value===value))throw Error("2D-Alternative ist in dieser Szene nicht verfügbar.");$("scene-motion").value=value;$("scene-intensity").value=String(alt.intensity*100);controls();renderDepthGuidance();status("2D-Alternative ausgewählt. Noch nicht gespeichert.");};
  $("depth-cancel").onclick=()=>controller?.abort();
  $("depth-view").onclick=()=>rendering(async signal=>{
   hideDepth();const e=current,s=e.project.scenes.find(s=>s.id===sceneId);if(!s)return;
