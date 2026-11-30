@@ -67,12 +67,14 @@ export function editScene(raw,id,action){
    const m=p.media.find(m=>m.id===s.mediaRefs[0]);
    const trim=s.trim?{startFrame:s.trim.startFrame,endFrameExclusive:s.trim.startFrame+d}:null;
    if(trim&&trim.endFrameExclusive>m.sourceFrames)throw Error("Szenendauer überschreitet den Videoclip.");
-   const layout={...s.layout,type:action.layout,focusX:action.focusX??s.layout.focusX,focusY:action.focusY??s.layout.focusY},motion={type:action.motionType,direction:action.direction,intensity:action.intensity};
+   const layout={...s.layout,type:action.layout,focusX:action.focusX??s.layout.focusX,focusY:action.focusY??s.layout.focusY},motion={type:action.motionType,direction:action.direction,intensity:action.intensity,...((action.curve??s.motion.curve??"smooth")==="smooth"?{}:{curve:action.curve??s.motion.curve})};
+   const transitionOut={type:action.transition??s.transitionOut.type};
    const overrides=new Set(s.manualOverrides);
    if(d!==s.durationFrames){overrides.add("duration");if(trim)overrides.add("trim");}
    if(JSON.stringify(layout)!==JSON.stringify(s.layout))overrides.add("layout");
    if(JSON.stringify(motion)!==JSON.stringify(s.motion))overrides.add("motion");
-   scenes[i]={...s,durationFrames:d,trim,layout,motion,manualOverrides:[...overrides]};break;
+   if(transitionOut.type!==s.transitionOut.type)overrides.add("transition");
+   scenes[i]={...s,durationFrames:d,trim,layout,motion,transitionOut,manualOverrides:[...overrides]};break;
   }
   default:throw Error("Unbekannte Szenenaktion.");
  }
@@ -97,7 +99,7 @@ export function regenerateMotion(raw,id=null){
  let changed=0;
  const scenes=p.scenes.map(s=>{
   if((id!==null&&s.id!==id)||s.locked||!s.enabled||s.manualOverrides.includes("motion")||s.mediaRefs.some(m=>byId.get(m).kind==="video"))return s;
-  const options=cfg.motion.filter(([type])=>type!=="parallax"||s.mediaRefs.length===1);
+  const options=cfg.motion.filter(([type])=>!["parallax","rotate"].includes(type)||s.mediaRefs.length===1).filter(([type])=>type!=="split"||s.mediaRefs.length>1);
   if(!options.length)return s;
   const i=options.findIndex(([type,direction])=>s.motion.type===type&&s.motion.direction===direction);
   const [type,direction]=options[(i+1)%options.length],motion={type,direction,intensity:type==="none"?0:cfg.intensity};
@@ -107,6 +109,9 @@ export function regenerateMotion(raw,id=null){
  return {project:withScenes(p,scenes),changed};
 }
 
+export function setGlobalMotion(raw,value){
+ const p=normalizeProject(raw);return normalizeProject({...p,globalMotionIntensity:value});
+}
 export function cropEligible(project,scene,{explicit=false}={}){
  const m=project.media.find(m=>m.id===scene.mediaRefs[0]);
  return scene.enabled&&!scene.locked&&scene.mediaRefs.length===1&&m?.kind==="image"&&scene.motion.type!=="parallax"&&(explicit||!scene.manualOverrides.some(k=>k==="layout"||k==="motion"));

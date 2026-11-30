@@ -20,7 +20,7 @@ export function generateDrafts(raw,{targetFrames=null}={}){
   const plan=planTemplate({...p,seed,globalMotionIntensity:Math.min(1,p.globalMotionIntensity*v.strength)},{targetFrames:target});
   // Signature ignores seed/metadata and ineffective intensity; never promise
   // distinct rendered content when a short video-only input constrains all plans.
-  const signature=JSON.stringify(plan.project.scenes.map(s=>({duration:s.durationFrames,refs:s.mediaRefs,layout:s.layout,trim:s.trim,motion:s.motion.type==="none"||plan.project.globalMotionIntensity===0?{type:"none"}:{type:s.motion.type,direction:s.motion.direction,strength:s.motion.intensity*plan.project.globalMotionIntensity}})));
+  const signature=JSON.stringify(plan.project.scenes.map(s=>({duration:s.durationFrames,refs:s.mediaRefs,layout:s.layout,trim:s.trim,transition:s.transitionOut.type,motion:s.motion.type==="none"||plan.project.globalMotionIntensity===0?{type:"none"}:{type:s.motion.type,direction:s.motion.direction,strength:s.motion.intensity*plan.project.globalMotionIntensity}})));
   const equivalentTo=signatures.get(signature)??null;if(!equivalentTo)signatures.set(signature,v.id);
   return {...plan,id:v.id,label:v.label,equivalentTo};
  });

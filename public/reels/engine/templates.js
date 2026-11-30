@@ -68,9 +68,12 @@ export function planTemplate(raw,{targetFrames=null}={}){
  const scenes=groups.map((g,i)=>{
   const m=g[0],video=m.kind==="video",durationFrames=durations[i],s=createScene({sceneId:"tpl-"+(i+1),mediaId:m.id,durationFrames,trim:video?{startFrame:0,endFrameExclusive:durationFrames}:null});
   // Video stays native, without synthetic parallax or animated crop.
-  const [type,direction]=video?["none","none"]:cfg.motion[(offset+i)%cfg.motion.length];
+  const [type,direction]=video?["none","none"]:g.length>1?["split",(offset+i)%2?"open":"close"]:cfg.motion[(offset+i)%cfg.motion.length];
   const layout=g.length>1?"collage":video||cfg.id==="documentary"?"contain":cfg.layout;
-  return {...s,mediaRefs:g.map(m=>m.id),layout:{type:layout,focusX:.5,focusY:.5},motion:{type,direction,intensity:type==="none"?0:cfg.intensity}};
+  // Only default to styled transitions between still-image groups, not across native clips.
+  const next=groups[i+1],stillPair=!video&&next?.[0].kind==="image";
+  const transition=stillPair?({"dynamic-sports":i%2?"slide":"cut",documentary:"crossfade","photo-collage":"wipe","cinematic-parallax":"crossfade"})[cfg.id]:"cut";
+  return {...s,mediaRefs:g.map(m=>m.id),layout:{type:layout,focusX:.5,focusY:.5},motion:{type,direction,intensity:type==="none"?0:cfg.intensity},transitionOut:{type:transition}};
  });
  const project=normalizeProject({...p,scenes,cover:{type:"frame",frame:0}});
  return {project,templateVersion:cfg.version,recommendedFrames:recommendFrames(p),totalFrames:target,requiresDepth:scenes.some(s=>s.motion.type==="parallax"),mediaCount:p.media.length};

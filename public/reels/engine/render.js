@@ -4,6 +4,7 @@ import {loadEdo,drawEdo} from "../../reel-poc/shared/edo.js";
 const active=signal=>{if(signal?.aborted)throw new DOMException("Abgebrochen","AbortError");};
 const ease=t=>t*t*(3-2*t);
 const clamp=n=>Math.max(0,Math.min(1,n));
+export function motionPhase(phase,curve="smooth"){const t=clamp(phase);switch(curve){case "linear":return t;case "accelerate":return t*t;case "decelerate":return 1-(1-t)*(1-t);default:return ease(t);}}
 let bebas=null;
 async function loadBebas(){
  if(!bebas)bebas=(async()=>{const face=new FontFace("SGHNMS Bebas",'url("'+new URL("../../assets/fonts/BebasNeue-Bold.ttf",import.meta.url).href+'")',{weight:"700"});await face.load();document.fonts.add(face);return face;})().catch(e=>{bebas=null;throw e;});
@@ -26,7 +27,7 @@ export function fit(sw,sh,dw,dh,{mode="cover",focusX=.5,focusY=.5,zoom=1}={}){
  return {x:w>dw?(dw-w)*clamp(focusX):(dw-w)/2,y:h>dh?(dh-h)*clamp(focusY):(dh-h)/2,w,h};
 }
 export function sceneTransform(scene,phase,global){
- const t=ease(clamp(phase)),strength=scene.motion.intensity*global;let {focusX,focusY}=scene.layout,zoom=1;
+ const t=motionPhase(phase,scene.motion.curve),strength=scene.motion.intensity*global;let {focusX,focusY}=scene.layout,zoom=1;
  if(scene.motion.type==="pan"){
   const p=(t-.5)*strength;
   if(scene.motion.direction==="left-to-right")focusX=clamp(focusX+p);
@@ -34,12 +35,30 @@ export function sceneTransform(scene,phase,global){
   if(scene.motion.direction==="up")focusY=clamp(focusY-p);
   if(scene.motion.direction==="down")focusY=clamp(focusY+p);
  }else if(scene.motion.type==="zoom")zoom=1+.18*strength*(scene.motion.direction==="in"?t:1-t);
- return {focusX,focusY,zoom};
+ const angle=scene.motion.type==="rotate"?(t-.5)*Math.PI/30*strength*(scene.motion.direction==="clockwise"?1:-1):0;
+ return {focusX,focusY,zoom,angle};
 }
 export function collageRects(count,width=1080,height=1920){
  if(![2,3,4].includes(count))throw Error("Ungültige Collage.");
  const gap=12,margin=24,w=width-2*margin,h=(height-2*margin-(count-1)*gap)/count;
  return Array.from({length:count},(_,i)=>({x:margin,y:margin+i*(h+gap),w,h}));
+}
+// Animated split screen: weighted rows with constant outer edges and gaps;
+// no panel can overlap another or become invisible.
+export function animatedCollageRects(count,scene,phase,global){
+ const base=collageRects(count);if(scene.motion.type!=="split")return base;
+ const t=motionPhase(phase,scene.motion.curve),strength=scene.motion.intensity*global;
+ const shift=(scene.motion.direction==="open"?t:1-t)*strength*.32;
+ const weights=base.map((_,i)=>1+shift*(i===0?1:-1/(count-1)));
+ const available=base.reduce((sum,r)=>sum+r.h,0);let y=base[0].y;
+ return base.map((b,i)=>{const h=available*weights[i]/count,r={...b,y,h};y+=h+12;return r;});
+}
+export function transitionPhase(scene,next,localFrame){
+ // Exact duration preserved: blend/slide the next scene's first rendered frame
+ // into the outgoing tail. Short scenes and last scenes remain cuts.
+ if(!next||scene.transitionOut.type==="cut"||scene.durationFrames<6)return 0;
+ const n=Math.min(12,Math.floor(scene.durationFrames/3)),start=scene.durationFrames-n;
+ return localFrame<start?0:ease((localFrame-start+1)/n);
 }
 export async function createRenderer({project,canvas,loadOriginal,signal,exporting=false}){
  const {project:p,timeline}=assertRenderable(project,{exporting}),scenes=new Map(p.scenes.map(s=>[s.id,s])),media=new Map(p.media.map(m=>[m.id,m]));
@@ -47,7 +66,15 @@ export async function createRenderer({project,canvas,loadOriginal,signal,exporti
  const ctx=canvas.getContext("2d",{alpha:false});if(!ctx)throw Error("Canvas nicht verfügbar.");
  const fonts=new Set(p.scenes.filter(s=>s.enabled).flatMap(s=>s.textOverlays.map(o=>o.font)));
  if(fonts.has("Edo"))await loadEdo();if(fonts.has("Bebas Neue"))await loadBebas();active(signal);
- let resident=null,disposed=false,drawnFrames=0,videoFrames=0;
+ let resident=null,disposed=false,drawnFrames=0,videoFrames=0,transitionImage=null,transitionId=null,transitionFrames=0;
+ const nextById=new Map(timeline.entries.slice(0,-1).map((e,i)=>[e.sceneId,scenes.get(timeline.entries[i+1].sceneId)]));
+ function clearTransition(){if(transitionImage){transitionImage.width=1;transitionImage.height=1;}transitionImage=null;transitionId=null;}
+ async function incomingFrame(next){
+  if(transitionImage&&transitionId===next.id)return transitionImage;
+  clearTransition();const c=document.createElement("canvas");c.width=1080;c.height=1920;
+  const one={...p,timingMode:"flexible",fixedFrames:null,scenes:[{...next,transitionOut:{type:"cut"}}],cover:{type:"frame",frame:0}};
+  let other;try{other=await createRenderer({project:one,canvas:c,loadOriginal,signal,exporting:false});await other.draw(0);active(signal);transitionImage=c;transitionId=next.id;return c;}catch(e){c.width=1;c.height=1;throw e;}finally{await other?.dispose();}
+ }
  async function closeResident(){
   if(!resident)return;const r=resident;resident=null;
   try{await r.iterator?.return?.();}finally{r.input?.dispose();for(const image of r.images||[]){image.width=1;image.height=1;}}
@@ -84,21 +111,39 @@ export async function createRenderer({project,canvas,loadOriginal,signal,exporti
   r.nextLocal=localFrame+1;videoFrames++;return v.canvas;
  }
  function paint(im,r,options){
-  const f=fit(im.width,im.height,r.w,r.h,options);ctx.save();ctx.beginPath();ctx.rect(r.x,r.y,r.w,r.h);ctx.clip();ctx.drawImage(im,r.x+f.x,r.y+f.y,f.w,f.h);ctx.restore();
+  const angle=options.angle||0;
+  // Cover rotation needs extra overscan so corner pixels stay filled, including
+  // a narrow portrait canvas. Contain deliberately retains background.
+  const overscan=angle&&options.mode==="cover"?Math.max(Math.abs(Math.cos(angle))+r.h/r.w*Math.abs(Math.sin(angle)),Math.abs(Math.cos(angle))+r.w/r.h*Math.abs(Math.sin(angle))):1;
+  const f=fit(im.width,im.height,r.w,r.h,{...options,zoom:(options.zoom??1)*overscan});
+  ctx.save();ctx.beginPath();ctx.rect(r.x,r.y,r.w,r.h);ctx.clip();
+  if(angle){ctx.translate(r.x+r.w/2,r.y+r.h/2);ctx.rotate(angle);ctx.translate(-r.x-r.w/2,-r.y-r.h/2);}
+  ctx.drawImage(im,r.x+f.x,r.y+f.y,f.w,f.h);ctx.restore();
  }
  return {timeline,async draw(frame){
   if(disposed)throw Error("Renderer geschlossen.");active(signal);const at=frameAt(timeline,frame),s=scenes.get(at.sceneId);
-  if(resident?.id!==s.id)await openScene(s,at.localFrame);
+  if(resident?.id!==s.id){clearTransition();await openScene(s,at.localFrame);}
   const r=resident,video=r.sink?await sampleVideo(r,s,at.localFrame):null;active(signal);
   ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";ctx.fillStyle="#20385b";ctx.fillRect(0,0,1080,1920);
   const transform=sceneTransform(s,at.phase,p.globalMotionIntensity);
-  if(s.layout.type==="collage")collageRects(r.images.length).forEach((box,i)=>paint(r.images[i],box,{mode:"cover",...transform}));
+  if(s.layout.type==="collage")animatedCollageRects(r.images.length,s,at.phase,p.globalMotionIntensity).forEach((box,i)=>paint(r.images[i],box,{mode:"cover",...transform}));
   else paint(video||r.images[0],{x:0,y:0,w:1080,h:1920},{mode:s.layout.type,...transform});
   for(const o of s.textOverlays){
    const size=o.size*1080,x=o.x*1080,y=o.y*1920,maxWidth=Math.max(1,2*Math.min(x,1080-x));
    if(o.font==="Edo")drawEdo(ctx,o.text,x,y,size,maxWidth);
    else{ctx.save();ctx.font='700 '+size+'px "SGHNMS Bebas"';ctx.textAlign="center";ctx.textBaseline="middle";ctx.lineWidth=Math.max(2,size*.065);ctx.lineJoin="round";ctx.fillStyle=o.fill;ctx.strokeStyle=o.stroke;ctx.strokeText(o.text,x,y,maxWidth);ctx.fillText(o.text,x,y,maxWidth);ctx.restore();}
   }
+  const next=nextById.get(s.id),phase=transitionPhase(s,next,at.localFrame);
+  if(phase>0){
+   const image=await incomingFrame(next);active(signal);ctx.save();
+   switch(s.transitionOut.type){
+    case "crossfade":ctx.globalAlpha=phase;ctx.drawImage(image,0,0);break;
+    case "slide":ctx.drawImage(image,1080*(1-phase),0);break;
+    case "zoom":{const z=1+.14*(1-phase);ctx.globalAlpha=phase;ctx.drawImage(image,(1080-1080*z)/2,(1920-1920*z)/2,1080*z,1920*z);break;}
+    case "wipe":{const edge=1080*phase;ctx.beginPath();ctx.rect(0,0,edge,1920);ctx.clip();ctx.drawImage(image,0,0);if(phase<1){ctx.fillStyle="#cf3d48";ctx.fillRect(Math.max(0,edge-12),0,Math.min(edge,12),1920);}break;}
+   }
+   ctx.restore();transitionFrames++;
+  }else if(transitionImage)clearTransition();
   drawnFrames++;return at;
- },metrics:()=>({drawnFrames,videoFrames}),async dispose(){disposed=true;await closeResident();}};
+ },metrics:()=>({drawnFrames,videoFrames,transitionFrames}),async dispose(){disposed=true;clearTransition();await closeResident();}};
 }

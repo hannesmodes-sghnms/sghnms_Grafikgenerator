@@ -1,5 +1,7 @@
 // Application Foundation v1: canonical JSON metadata, no media bytes or browser dependencies.
 export const SCHEMA_VERSION=1,FPS=30,MAX_FRAMES=90*FPS;
+export const TRANSITION_TYPES=Object.freeze(["cut","crossfade","slide","zoom","wipe"]);
+export const MOTION_CURVES=Object.freeze(["smooth","linear","accelerate","decelerate"]);
 export const TEMPLATE_IDS=Object.freeze(["dynamic-sports","documentary","photo-collage","cinematic-parallax"]);
 const fail=message=>{throw new Error(message);};
 const object=(v,keys,label)=>{if(!v||typeof v!=="object"||Array.isArray(v)||Object.getPrototypeOf(v)!==Object.prototype||Object.keys(v).some(k=>!keys.includes(k)))fail("Invalid "+label);return v;};
@@ -29,11 +31,12 @@ function readScene(raw,media){
  if(video&&(refs.length!==1||assets[0].kind!=="video"))fail("Video scene requires exactly one video");
  const layout=object(s.layout,["type","focusX","focusY"],"layout"),layoutType=choice(layout.type,["contain","cover","collage"],"layout type");
  if((layoutType==="collage")!==(refs.length>1))fail("Collage requires multiple images");
- const motion=object(s.motion,["type","direction","intensity"],"motion"),motionType=choice(motion.type,["none","pan","zoom","parallax"],"motion type");
- const direction=choice(motion.direction,["none","left-to-right","right-to-left","up","down","in","out","slide","crane","dolly"],"motion direction");
- const compatible={none:["none"],pan:["left-to-right","right-to-left","up","down"],zoom:["in","out"],parallax:["slide","crane","dolly"]};
- if(!compatible[motionType].includes(direction)||video&&motionType==="parallax"||motionType==="parallax"&&refs.length!==1)fail("Invalid motion for scene");
- const transition=object(s.transitionOut,["type"],"transition");choice(transition.type,["cut"],"transition type");
+ const motion=object(s.motion,["type","direction","intensity","curve"],"motion"),motionType=choice(motion.type,["none","pan","zoom","rotate","split","parallax"],"motion type");
+ const direction=choice(motion.direction,["none","left-to-right","right-to-left","up","down","in","out","clockwise","counterclockwise","open","close","slide","crane","dolly"],"motion direction");
+ const compatible={none:["none"],pan:["left-to-right","right-to-left","up","down"],zoom:["in","out"],rotate:["clockwise","counterclockwise"],split:["open","close"],parallax:["slide","crane","dolly"]};
+ if(!compatible[motionType].includes(direction)||(motionType==="parallax"||motionType==="rotate")&&(video||refs.length!==1)||motionType==="split"&&refs.length<2)fail("Invalid motion for scene");
+ const curve=choice(motion.curve===undefined?"smooth":motion.curve,MOTION_CURVES,"motion curve");
+ const transition=object(s.transitionOut,["type"],"transition"),transitionType=choice(transition.type,TRANSITION_TYPES,"transition type");
  let trim=null;
  if(video){const v=object(s.trim,["startFrame","endFrameExclusive"],"trim"),startFrame=integer(v.startFrame,0,assets[0].sourceFrames-1,"trim start"),endFrameExclusive=integer(v.endFrameExclusive,startFrame+1,assets[0].sourceFrames,"trim end");if(endFrameExclusive-startFrame!==durationFrames)fail("Trim length must equal scene duration");trim={startFrame,endFrameExclusive};}
  else if(s.trim!==null)fail("Image cannot have video trim");
@@ -48,7 +51,7 @@ function readScene(raw,media){
  });
  unique(overlays.map(o=>o.id),"overlay ID");
  const overrides=unique(array(s.manualOverrides,8,"manual overrides").map(x=>choice(x,["duration","media","layout","motion","transition","trim","audio","text"],"manual override")),"override");
- return {id:id(s.id,"scene ID"),durationFrames,enabled:bool(s.enabled,"enabled"),locked:bool(s.locked,"locked"),mediaRefs:refs,layout:{type:layoutType,focusX:number(layout.focusX,0,1,"focus x"),focusY:number(layout.focusY,0,1,"focus y")},motion:{type:motionType,direction,intensity:number(motion.intensity,0,1,"motion intensity")},transitionOut:{type:"cut"},trim,originalAudioEnabled,textOverlays:overlays,manualOverrides:overrides};
+ return {id:id(s.id,"scene ID"),durationFrames,enabled:bool(s.enabled,"enabled"),locked:bool(s.locked,"locked"),mediaRefs:refs,layout:{type:layoutType,focusX:number(layout.focusX,0,1,"focus x"),focusY:number(layout.focusY,0,1,"focus y")},motion:{type:motionType,direction,intensity:number(motion.intensity,0,1,"motion intensity"),...(curve==="smooth"?{}:{curve})},transitionOut:{type:transitionType},trim,originalAudioEnabled,textOverlays:overlays,manualOverrides:overrides};
 }
 export function normalizeProject(raw){
  if(raw?.schemaVersion!==SCHEMA_VERSION)fail("Unsupported project schema version");
