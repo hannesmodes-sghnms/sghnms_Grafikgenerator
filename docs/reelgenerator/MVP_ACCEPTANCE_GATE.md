@@ -29,3 +29,7 @@ Für späteren lokalen Test: repräsentatives 15s-Projekt auf Referenzgerät mit
 ## Actual #87 results (merged d7dbcbfb4a123742dbb312bf5680b281743abd77)
 
 Run 46408055351, eight benchmark jobs and aggregate job 141820447858 all passed; 16/16 outputs, 7200 frames, 7/16 within 120s. Mean render milliseconds AVC/HEVC: Dynamic Sports 91909/165947; Documentary 82935/178193; Photo Collage 129205/103627; Cinematic Parallax 154327/244091. Mean video submit 89003/161811, 79487/171847, 124920/101245, 146385/233102 ms respectively. Depth preparation 57140/74657 ms for Cinematic. Same virtual Intel Chrome/SwiftShader environment, distinct runner instances; no causal speedup claim. All regular QA green. ACC-10 automated export repeat integrity satisfied on tested fixture; ACC-02 CI target missed on 9/16, physical reference gate untested; WebKit depth remains failed. Conditional Phase 2 decision still open; no public release. Owner asks to speed up development via evidence reuse and scoped CI; workflow-only change does not invalidate this runtime evidence.
+
+## Owner decision 2026-11-30
+
+Phase 2 **conditionally accepted**; Phase 3 explicitly authorized in full, autonomously in grouped packages with selective CI. All unresolved acceptance criteria transferred to [Phase 6 backlog](PHASE6_OPEN_GATES.md), not marked passed. #88 CI 115/115, application/storage/audio/graphics green, PWA retest 46411370233 job 141824632556 successful (61 assets, no origin hits), merged d9e8c7d955d1c91a5bf2e12c3faf716c6fb6c5a6. No public release or Phase 4 approval.

@@ -20,3 +20,8 @@
 #safe-guide[data-zone="reel"]{--safe-top:12.5%;--safe-bottom:20.833333%;--safe-left:6.666667%;--safe-right:16.666667%}#safe-guide[data-zone="feed"]{--safe-top:14.84375%;--safe-bottom:14.84375%;--safe-left:0%;--safe-right:0%}#safe-guide[data-zone="profile"]{--safe-top:12.5%;--safe-bottom:12.5%;--safe-left:0%;--safe-right:0%}
 
 #photo-form{border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0;min-width:0}#photo-form h4{margin:0}
+
+#preview.position-mode{touch-action:none;cursor:crosshair}#text-position-marker{position:absolute;width:24px;height:24px;border:2px solid white;box-shadow:0 0 0 2px var(--red);background:#20385b55;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:2}#text-position[aria-pressed="true"]{background:var(--red)}#batch-form [data-batch]{display:grid;gap:8px}#batch-count,#history-count{font-size:.9rem;color:var(--muted)}
+
+/* Native scene drag: keep interactive controls from swallowing drop events on disabled controls. */
+.scene-grip{min-height:28px;display:flex;align-items:center}.scene-grip:active{cursor:grabbing}#scenes.scene-drag-active .actions,#scenes.scene-drag-active .audio-toggle{pointer-events:none}

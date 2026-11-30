@@ -107,9 +107,21 @@ async function main(){
  await p.locator("#scenes li").nth(1).getByRole("button",{name:"Bearbeiten",exact:true}).click();await p.locator("#scene-replacements select").selectOption(replacement);await p.locator("#scene-replacements").getByRole("button",{name:"Medium 1 austauschen"}).click();await p.waitForFunction(()=>document.getElementById("status").textContent.startsWith("Medium ausgetauscht.")&&!document.getElementById("files").disabled);
  let exchanged=await read();assert.equal(exchanged.project.scenes[1].mediaRefs[0],replacement);assert.equal(exchanged.project.scenes[1].locked,true);assert.ok(exchanged.project.scenes[1].manualOverrides.includes("media"));assert.equal(exchanged.project.media.length,3);
  // Desktop HTML drag-and-drop, in addition to the touch-friendly buttons already exercised.
- await p.setViewportSize({width:1280,height:900});const movedId=exchanged.project.scenes[2].id;
- await p.locator("#scenes li").nth(2).locator(".scene-grip").dragTo(p.locator("#scenes li").first());
- await p.waitForFunction(()=>document.getElementById("status").textContent==="Szene verschoben."&&!document.getElementById("files").disabled);
+
+ // Both handles must remain visible throughout a real pointer drag; scrolling
+ // the target into view after starting a drag can move it under the cursor.
+ await p.setViewportSize({width:1280,height:1400});const movedId=exchanged.project.scenes[2].id;
+ const sourceGrip=p.locator("#scenes li").nth(2).locator(".scene-grip"),targetGrip=p.locator("#scenes li").first().locator(".scene-grip");
+ await p.locator("#scenes").evaluate(el=>el.scrollIntoView({block:"start",behavior:"instant"}));
+ await p.evaluate(()=>{window.__sceneDragTrace=[];const list=document.getElementById("scenes");for(const type of ["dragstart","dragenter","dragover","drop","dragend"])list.addEventListener(type,e=>{if(window.__sceneDragTrace.length<60)window.__sceneDragTrace.push({type,target:e.target.className,prevented:e.defaultPrevented,active:list.classList.contains("scene-drag-active")});});});
+ const src=await sourceGrip.boundingBox(),dst=await targetGrip.boundingBox();assert.ok(src&&dst&&src.y>=0&&dst.y>=0&&src.y+src.height<1400&&dst.y+dst.height<1400,"Both grips visible");
+ const sx=src.x+Math.min(50,src.width/2),sy=src.y+src.height/2,dx=dst.x+Math.min(50,dst.width/2),dy=dst.y+dst.height/2;
+ await p.mouse.move(sx,sy);await p.mouse.down();
+ try{await p.mouse.move(sx+15,sy,{steps:5});await p.mouse.move(dx,dy,{steps:12});await p.mouse.move(dx+2,dy);}finally{await p.mouse.up();}
+ try{await p.waitForFunction(()=>document.getElementById("status").textContent==="Szene verschoben."&&!document.getElementById("files").disabled);}
+ catch(e){console.error("ADVANCED_DRAG_DIAGNOSTIC",JSON.stringify(await p.evaluate(()=>({status:document.getElementById("status").textContent,trace:window.__sceneDragTrace,scrollY:scrollY,scenes:[...document.querySelectorAll("#scenes li")].map(li=>({title:li.querySelector("strong")?.textContent,grip:li.querySelector(".scene-grip")?.draggable,locked:li.querySelector(".batch-select")?.disabled}))}))));throw e;}
+ const trace=await p.evaluate(()=>window.__sceneDragTrace);assert.ok(trace.some(e=>e.type==="dragstart")&&trace.some(e=>e.type==="drop"),JSON.stringify(trace));console.log("ADVANCED_DRAG_RESULT",JSON.stringify({native:true,events:trace.map(e=>e.type)}));
+ await p.setViewportSize({width:1280,height:900});
  exchanged=await read();assert.equal(exchanged.project.scenes[0].id,movedId);
  await p.locator("#motion-regenerate").click();await p.waitForFunction(()=>document.getElementById("status").textContent.startsWith("Keine automatisch änderbaren Bewegungen.")&&!document.getElementById("motion-regenerate").disabled);assert.deepEqual(await read(),exchanged);
  await p.locator("#media li").last().getByRole("button",{name:"Szene hinzufügen"}).click();await p.waitForFunction(()=>document.querySelectorAll("#scenes li").length===4&&!document.getElementById("motion-regenerate").disabled);
@@ -299,6 +311,18 @@ async function main(){
  const firstPixel=await p.locator("#preview").evaluate(c=>Array.from(c.getContext("2d").getImageData(540,960,1,1).data));assert.ok(firstPixel[0]>180&&firstPixel[1]<50);
  await p.locator("#preview-frame").fill("59");await p.waitForFunction(()=>document.getElementById("status").textContent==="Direktvorschau bereit."&&!document.getElementById("preview-show").disabled&&document.getElementById("frame-label").textContent==="Frame 60 / 60");
  const lastPixel=await p.locator("#preview").evaluate(c=>Array.from(c.getContext("2d").getImageData(540,960,1,1).data));assert.deepEqual(lastPixel,[32,56,91,255]);assert.deepEqual(await read(),adopted);
+
+ await p.locator("#scrub-live").uncheck();await p.locator("#scenes .batch-select").nth(0).check();await p.locator("#scenes .batch-select").nth(1).check();await p.locator("#batch-mode").selectOption("transition");await p.locator("#batch-transition").selectOption("slide");await p.locator("#batch-apply").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Mehrfachbearbeitung gespeichert."&&!document.getElementById("history-undo").disabled);
+ const batch=await read();assert.equal(batch.history.past.length,adopted.history.past.length+1);assert.ok(batch.project.scenes.every(s=>s.transitionOut.type==="slide"));assert.deepEqual(batch.project.media,adopted.project.media);
+ await p.locator("#history-undo").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Änderung rückgängig gemacht."&&!document.getElementById("history-redo").disabled);assert.deepEqual((await read()).project,adopted.project);
+ await p.reload();await p.locator("#projects li").filter({hasText:"Media first CI"}).getByRole("button",{name:"Öffnen"}).click();await p.waitForFunction(()=>document.getElementById("project-title").textContent==="Media first CI"&&!document.getElementById("history-redo").disabled);
+ await p.locator("#history-redo").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Änderung wiederhergestellt."&&!document.getElementById("history-undo").disabled);assert.deepEqual((await read()).project,batch.project);
+ await p.locator("#scenes li").first().getByRole("button",{name:"Bearbeiten"}).click();await p.locator("#text-value").fill("SPIELTAG");await p.locator("#text-size-slider").fill("10");await p.locator("#text-position").click();await p.waitForFunction(()=>!document.getElementById("text-position-marker").hidden&&!document.getElementById("text-save").disabled);
+ const bounds=await p.locator("#preview").boundingBox();await p.locator("#preview").click({position:{x:bounds.width*.25,y:bounds.height*.4}});assert.ok(Math.abs(Number(await p.locator("#text-x").inputValue())-.25)<.01);assert.ok(Math.abs(Number(await p.locator("#text-y").inputValue())-.4)<.01);
+ await p.locator("#text-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Text gespeichert."&&!document.getElementById("history-undo").disabled);
+ const placed=await read();const overlay=placed.project.scenes[0].textOverlays[0];assert.equal(overlay.size,.1);assert.ok(Math.abs(overlay.x-.25)<.01&&Math.abs(overlay.y-.4)<.01);assert.equal(await p.locator("#text-position-marker").isVisible(),false);
+ await p.locator("#history-target").selectOption("undo:2");await p.locator("#history-jump").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Änderung rückgängig gemacht."&&!document.getElementById("history-redo").disabled);assert.deepEqual((await read()).project,adopted.project);
+ console.log("ADVANCED_EDITOR_RESULT",JSON.stringify({batchAtomic:true,undo:true,redoAfterReload:true,jump:true,textPlacement:[overlay.x,overlay.y,overlay.size],originalMetadataPreserved:true}));
  console.log("MVP_MEDIA_WORKFLOW_RESULT",JSON.stringify({mediaFirst:true,reordered:true,templateSwitch:true,protectedAfterAdoption:true,sceneLastFrame:59,scrubPixels:[firstPixel,lastPixel],projectUnchanged:true}));
  }
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.deepEqual(nonRead,[]);
