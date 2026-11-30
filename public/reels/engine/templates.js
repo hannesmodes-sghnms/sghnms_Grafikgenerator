@@ -6,7 +6,9 @@ export const TEMPLATE_PROFILES=freeze({
  "dynamic-sports":profile("dynamic-sports","Dynamic Sports",48,75,1,[["zoom","in"],["pan","left-to-right"],["zoom","out"],["pan","right-to-left"]],"cover",.9),
  "documentary":profile("documentary","Documentary",120,150,1,[["pan","left-to-right"],["zoom","in"],["pan","right-to-left"],["none","none"]],"contain",.35),
  "photo-collage":profile("photo-collage","Photo Collage",90,90,3,[["zoom","in"],["zoom","out"],["pan","up"],["pan","down"]],"cover",.55),
- "cinematic-parallax":profile("cinematic-parallax","Cinematic Parallax",150,120,1,[["parallax","slide"],["parallax","crane"],["parallax","dolly"]],"cover",.65)
+ "cinematic-parallax":profile("cinematic-parallax","Cinematic Parallax",150,120,1,[["parallax","slide"],["parallax","crane"],["parallax","dolly"]],"cover",.65),
+ "editorial":profile("editorial","Editorial",105,120,1,[["pan","up"],["zoom","out"],["none","none"]],"cover",.35),
+ "product-showcase":profile("product-showcase","Product Showcase",84,90,1,[["zoom","in"],["zoom","out"],["pan","left-to-right"]],"contain",.45)
 });
 const V2=freeze(Object.fromEntries(Object.entries(TEMPLATE_PROFILES).map(([id,cfg])=>[id,freeze({...cfg,version:2})])));
 export function templateProfile(id,version=1){
@@ -73,8 +75,9 @@ export function planTemplate(raw,{targetFrames=null}={}){
   const layout=g.length>1?"collage":video||cfg.id==="documentary"?"contain":cfg.layout;
   // Only default to styled transitions between still-image groups, not across native clips.
   const next=groups[i+1],stillPair=!video&&next?.[0].kind==="image";
-  const transition=cfg.version>=2&&stillPair?({"dynamic-sports":i%2?"slide":"cut",documentary:"crossfade","photo-collage":"wipe","cinematic-parallax":"crossfade"})[cfg.id]:"cut";
-  return {...s,mediaRefs:g.map(m=>m.id),layout:{type:layout,focusX:.5,focusY:.5},motion:{type,direction,intensity:type==="none"?0:cfg.intensity},transitionOut:{type:transition}};
+  const transition=cfg.version>=2&&stillPair?({"dynamic-sports":i%2?"slide":"cut",documentary:"crossfade","photo-collage":"wipe","cinematic-parallax":"crossfade",editorial:"crossfade","product-showcase":"motion-blur"})[cfg.id]:"cut";
+  const creative=!video&&cfg.id==="editorial"?{composition:"editorial",mask:"reveal"}:!video&&cfg.id==="product-showcase"?{composition:"product",mask:"rounded",motionBlur:true}:{};
+  return {...s,mediaRefs:g.map(m=>m.id),layout:{type:layout,focusX:.5,focusY:.5,...creative},motion:{type,direction,intensity:type==="none"?0:cfg.intensity},transitionOut:{type:transition}};
  });
  const project=normalizeProject({...p,scenes,cover:{type:"frame",frame:0}});
  return {project,templateVersion:cfg.version,recommendedFrames:recommendFrames(p),totalFrames:target,requiresDepth:scenes.some(s=>s.motion.type==="parallax"),mediaCount:p.media.length};

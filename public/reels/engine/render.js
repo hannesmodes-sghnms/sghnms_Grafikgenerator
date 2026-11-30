@@ -1,7 +1,7 @@
 import {normalizeProject,FPS} from "./project.js";
 import {compileTimeline,frameAt} from "./timeline.js";
 import {loadEdo} from "../../reel-poc/shared/edo.js";
-import {drawText,textLayout,SG_COLORS} from "./design.js";
+import {drawText,textLayout,SG_COLORS,titleCardState,creativeRect,revealFraction} from "./design.js";
 import {photoSettings,adjustPixels,blurPixels} from "./photo.js";
 import {PREVIEW_SIZES} from "./preview.js";
 const active=signal=>{if(signal?.aborted)throw new DOMException("Abgebrochen","AbortError");};
@@ -71,7 +71,7 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
  if(!full&&(exporting||!playback||!PREVIEW_SIZES.some(([w,h])=>w===canvas.width&&h===canvas.height)))throw Error("Renderer benötigt 1080 × 1920; kleinere Puffer nur für Wiedergabe.");
  const scale=canvas.width/1080,proxyLimit=canvas.height;
  const ctx=canvas.getContext("2d",{alpha:false});if(!ctx)throw Error("Canvas nicht verfügbar.");
- const fonts=new Set([...p.scenes.filter(s=>s.enabled).flatMap(s=>s.textOverlays.map(o=>o.font)),...(p.cover.overlays??[]).map(o=>o.font)]);if(p.branding?.team)fonts.add("Bebas Neue");
+ const fonts=new Set([...p.scenes.filter(s=>s.enabled).flatMap(s=>s.textOverlays.map(o=>o.font)),...(p.cover.overlays??[]).map(o=>o.font)]);if(p.branding?.team||p.bookends)fonts.add("Bebas Neue");
  if(fonts.has("Edo"))await loadEdo();if(fonts.has("Bebas Neue"))await loadBebas();
  let logo=null;if(p.branding?.logo){logo=new Image();logo.src=new URL("../../assets/club-logos/overrides/1yrb3n9.png",import.meta.url).href;await logo.decode();}active(signal);
  const layouts=new WeakMap(),layoutFor=o=>{if(!layouts.has(o))layouts.set(o,textLayout(ctx,o));return layouts.get(o);};
@@ -84,7 +84,7 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
  async function incomingFrame(next){
   if(transitionImage&&transitionId===next.id)return transitionImage;
   clearTransition();const c=document.createElement("canvas");c.width=canvas.width;c.height=canvas.height;
-  const {branding:ignoredBrand,...rest}=p;const one={...rest,timingMode:"flexible",fixedFrames:null,scenes:[{...next,transitionOut:{type:"cut"}}],cover:{type:"frame",frame:0}};
+  const {branding:ignoredBrand,bookends:ignoredCards,...rest}=p;const one={...rest,timingMode:"flexible",fixedFrames:null,scenes:[{...next,transitionOut:{type:"cut"}}],cover:{type:"frame",frame:0}};
   let other;try{other=await createRenderer({project:one,canvas:c,loadOriginal,loadDepth,signal,exporting:false,playback});await other.draw(0);active(signal);transitionImage=c;transitionId=next.id;return c;}catch(e){c.width=1;c.height=1;throw e;}finally{await other?.dispose();}
  }
  async function closeResident(){
@@ -140,9 +140,14 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
    const bw=Math.abs(Math.cos(angle))*r.w+Math.abs(Math.sin(angle))*r.h,bh=Math.abs(Math.sin(angle))*r.w+Math.abs(Math.cos(angle))*r.h;
    const left=(r.w-bw)/2,top=(r.h-bh)/2;f.x=Math.max(left+bw-f.w,Math.min(left,f.x));f.y=Math.max(top+bh-f.h,Math.min(top,f.y));
   }
-  ctx.save();ctx.beginPath();ctx.rect(r.x,r.y,r.w,r.h);ctx.clip();
+  ctx.save();ctx.beginPath();
+  if(options.mask==="ellipse")ctx.ellipse(r.x+r.w/2,r.y+r.h/2,r.w/2,r.h/2,0,0,Math.PI*2);
+  else if(options.mask==="rounded"){const q=Math.min(60,r.w/6,r.h/6);ctx.moveTo(r.x+q,r.y);ctx.arcTo(r.x+r.w,r.y,r.x+r.w,r.y+r.h,q);ctx.arcTo(r.x+r.w,r.y+r.h,r.x,r.y+r.h,q);ctx.arcTo(r.x,r.y+r.h,r.x,r.y,q);ctx.arcTo(r.x,r.y,r.x+r.w,r.y,q);ctx.closePath();}
+  else if(options.mask==="reveal")ctx.rect(r.x,r.y,r.w*revealFraction(options.phase),r.h);
+  else ctx.rect(r.x,r.y,r.w,r.h);ctx.clip();
   if(angle){ctx.translate(r.x+r.w/2,r.y+r.h/2);ctx.rotate(angle);ctx.translate(-r.x-r.w/2,-r.y-r.h/2);}
-  ctx.drawImage(im,r.x+f.x,r.y+f.y,f.w,f.h);ctx.restore();
+  ctx.drawImage(im,r.x+f.x,r.y+f.y,f.w,f.h);
+  if(options.blurShift){for(const offset of [-1,1]){ctx.globalAlpha=.16;ctx.drawImage(im,r.x+f.x+offset*options.blurShift,r.y+f.y,f.w,f.h);}}ctx.restore();
  }
  return {timeline,async draw(frame){
   if(disposed)throw Error("Renderer geschlossen.");active(signal);const at=frameAt(timeline,frame),s=scenes.get(at.sceneId);
@@ -154,7 +159,13 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
   timings.paint2dMs+=performance.now()-tick;tick=performance.now();
   if(r.parallax){r.parallax.draw(motionPhase(at.phase,s.motion.curve),s.motion.direction,s.motion.intensity*p.globalMotionIntensity*100,true,{focusX:s.layout.focusX,focusY:s.layout.focusY});ctx.drawImage(r.glCanvas,0,0,1080,1920);parallaxFrames++;}
   else if(s.layout.type==="collage")animatedCollageRects(r.images.length,s,at.phase,p.globalMotionIntensity).forEach((box,i)=>paint(r.images[i],box,{mode:"cover",...transform}));
-  else paint(video||r.images[0],{x:0,y:0,w:1080,h:1920},{mode:s.layout.type,...transform});
+  else if(s.layout.composition||s.layout.mask||s.layout.motionBlur){
+   const box=creativeRect(s.layout.composition);
+   if(s.layout.composition==="editorial"){ctx.fillStyle="#f1eee8";ctx.fillRect(0,0,1080,1920);ctx.fillStyle=SG_COLORS.navy;ctx.fillRect(72,200,936,12);ctx.fillRect(72,1510,936,8);ctx.fillStyle=SG_COLORS.red;ctx.fillRect(72,1550,96,12);}
+   if(s.layout.composition==="product"){ctx.fillStyle="#edf1f5";ctx.fillRect(0,0,1080,1920);ctx.fillStyle="#ffffff";ctx.fillRect(72,324,936,1152);ctx.fillStyle=SG_COLORS.red;ctx.fillRect(108,1500,864,12);}
+   const blurShift=s.layout.motionBlur&&s.motion.type!=="none"?Math.sin(Math.PI*at.phase)*12*s.motion.intensity*p.globalMotionIntensity:0;
+   paint(r.images[0],box,{mode:s.layout.type,...transform,mask:s.layout.mask,phase:at.phase,blurShift});
+  }else paint(video||r.images[0],{x:0,y:0,w:1080,h:1920},{mode:s.layout.type,...transform});
   timings[r.parallax?"parallaxSubmitCompositeMs":"paint2dMs"]+=performance.now()-tick;tick=performance.now();
   for(const o of s.textOverlays)drawText(ctx,o,at.localFrame,s.durationFrames,{layout:layoutFor(o)});
   timings.textMs+=performance.now()-tick;tick=performance.now();
@@ -165,10 +176,11 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
     case "crossfade":ctx.globalAlpha=phase;ctx.drawImage(image,0,0,1080,1920);break;
     case "slide":ctx.drawImage(image,1080*(1-phase),0,1080,1920);break;
     case "zoom":{const z=1+.14*(1-phase);ctx.globalAlpha=phase;ctx.drawImage(image,(1080-1080*z)/2,(1920-1920*z)/2,1080*z,1920*z);break;}
+    case "motion-blur":{const shift=1080*(1-phase),spread=48*Math.sin(Math.PI*phase);ctx.globalAlpha=phase;ctx.drawImage(image,shift,0,1080,1920);if(spread>0.01){ctx.globalAlpha=phase*.22;ctx.drawImage(image,shift-spread,0,1080,1920);ctx.drawImage(image,shift+spread,0,1080,1920);}break;}
     case "wipe":{const edge=1080*phase;ctx.beginPath();ctx.rect(0,0,edge,1920);ctx.clip();ctx.drawImage(image,0,0,1080,1920);if(phase<1){ctx.fillStyle="#cf3d48";ctx.fillRect(Math.max(0,edge-12),0,Math.min(edge,12),1920);}break;}
    }
    ctx.restore();transitionFrames++;
   }else if(transitionImage)clearTransition();
-  timings.transitionMs+=performance.now()-tick;tick=performance.now();brand();timings.brandMs+=performance.now()-tick;drawnFrames++;return at;
+  timings.transitionMs+=performance.now()-tick;tick=performance.now();brand();const card=titleCardState(p.bookends,frame,timeline.totalFrames);if(card){ctx.save();ctx.globalAlpha=card.alpha;ctx.fillStyle=SG_COLORS.navy;ctx.fillRect(0,0,1080,1920);ctx.fillStyle=SG_COLORS.red;ctx.fillRect(108,700,864,12);const o={text:card.text,font:"Bebas Neue",size:.095,x:.5,y:.5,fill:"#FFFFFF",stroke:"#20385B",wrap:true};drawText(ctx,o,0,1,{staticFrame:true});ctx.restore();}timings.brandMs+=performance.now()-tick;drawnFrames++;return at;
  },drawCoverDesign(){if(p.cover.type==="designed")for(const o of p.cover.overlays)drawText(ctx,o,0,1,{staticFrame:true,layout:layoutFor(o)});},warnings:()=>[...warnings],metrics:()=>({drawnFrames,videoFrames,transitionFrames,parallaxFrames,rendererTiming:Object.fromEntries(Object.entries(timings).map(([k,v])=>[k,k==="sceneOpens"?v:Math.round(v)]))}),async dispose(){disposed=true;clearTransition();logo?.removeAttribute("src");await closeResident();}};
 }
