@@ -1,0 +1,39 @@
+name: Reel Phase 4 live acceptance
+on:
+  pull_request:
+    paths:
+      - 'scripts/probe-reel-phase4-live.cjs'
+      - '.github/workflows/reel-phase4-live-acceptance.yml'
+      - 'docs/reelgenerator/PHASE4_ACCEPTANCE.md'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Install Chromium and ffmpeg
+        run: |
+          npm install --no-save playwright@1.58.2
+          npx playwright install --with-deps chromium
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+      - name: Run read-only live Phase 4 acceptance
+        env:
+          PHASE4_LIVE_ARTIFACTS: phase4-live-artifacts
+        run: node scripts/probe-reel-phase4-live.cjs
+      - name: Upload acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase4-live-acceptance
+          path: phase4-live-artifacts
+          if-no-files-found: warn
+          retention-days: 14
