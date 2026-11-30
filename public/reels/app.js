@@ -99,7 +99,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  $("upcoming-add").onclick=()=>task(async()=>{
   const selected=upcomingRows().find(r=>r.id===$("upcoming-match").value);if(!selected)throw Error("Bitte kommende Begegnung auswählen.");
   const view=createUpcomingView(upcoming,selected.id,$("upcoming-headline").value);
-  if(!navigator.onLine&&!confirm("Letzten lokal gespeicherten Stand verwenden? Spielansetzung und Gegnerprofil können sich geändert haben."))return;
+  if((!navigator.onLine||upcomingState.startsWith("Letzter gültiger Stand"))&&!confirm("Letzten lokal gespeicherten Stand verwenden? Spielansetzung und Gegnerprofil können sich geändert haben."))return;
   await save(appendScene(current.project,createDataScene({sceneId:uid(),dataView:view,durationFrames:Number($("upcoming-frames").value)})));status("Gegnerprofil als Datenszene übernommen.");
  });
  function manualFields(prefix,view=null){
