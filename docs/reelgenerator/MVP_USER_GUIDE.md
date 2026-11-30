@@ -52,3 +52,7 @@ Seniorenspiel im aktuellen Ergebnisfilter auswählen und ausdrücklich prüfen/�
 
 ### Direkte Gegnerbilanz (Kandidat)
 Offizielle Ergebnisse filtern und Datenstand einfrieren. Bei einer Datenszene „Direkte Gegnerbilanz“ und das konkrete Mannschaftspaar auswählen. Die Statistik enthält ausschließlich belegte Begegnungen innerhalb des eingefrorenen Filters mit eindeutiger Gegner-Mannschafts-ID. Gleichnamige Mannschaften werden nicht zusammengefasst. Ältere Projekte ohne IDs bleiben nutzbar; für die neue Ansicht bei Bedarf einen neuen Datenstand bewusst einfrieren. Keine automatische Aktualisierung oder Behauptung vollständiger historischer Daten.
+
+
+### Coverage & Quality (Kandidat)
+Unter SG-Daten zeigt Coverage die separat veröffentlichten Gesamt- und Mannschaftszahlen mit Zeitstempel. Quality zeigt die überprüfbaren Qualitätsinformationen zu den aktuell gefilterten offiziellen Ergebnissen; unbekannte oder nicht passende Nachweise bleiben ausdrücklich unbekannt. Einzelspiel im Diagnosefeld wählen, um Status, Endstand-/Spieluhrprüfung und Warncodes zu sehen. Offline bleibt der letzte gültige Stand verfügbar. Keine Rohdaten oder personenbezogenen Inhalte werden gespeichert; eine neue animierte Torfolge verlangt weiterhin die separate Online-Validierung.
