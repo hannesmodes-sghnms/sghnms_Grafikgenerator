@@ -1,0 +1,52 @@
+// Deterministic visualization registry. All values come from the frozen
+// project projection, never a live catalog. No individual player data.
+import {resultTotals} from "./data-catalog.js";
+import {standingAt} from "../../reel-poc/data/standings-core.js";
+export const DATA_VIEWS=Object.freeze({
+ "count-up":"Tore · Count-up","tiles":"Bilanz · Statistik-Kacheln","bars":"Tore · Mannschaftsvergleich","race":"Tor-Rangliste im Zeitverlauf","ring":"Sieg / Remis / Niederlage","form":"Tordifferenz · letzte Spiele","result":"Einzelergebnis","standings-line":"Tabellenentwicklung","standings-table":"Tabellenhistorie"
+});
+const resultTypes=["count-up","tiles","bars","race","ring","form","result"],standingTypes=["standings-line","standings-table"];
+export function dataViewOptions(snapshot){return snapshot?(snapshot.kind==="results"?resultTypes:standingTypes).map(type=>({type,label:DATA_VIEWS[type]})):[];}
+export function dataViewKeys(snapshot,type){
+ if(!snapshot)return [];
+ if(type==="result")return snapshot.rows.map(r=>({key:r.id,label:r.date+" · "+r.team+" – "+r.opponent+" ("+r.own+":"+r.other+")"}));
+ if(standingTypes.includes(type))return snapshot.rows.map(r=>({key:r.key,label:r.team+" · "+r.phaseName}));
+ return [{key:"",label:"Gesamter eingefrorener Filter"}];
+}
+export function normalizeDataView(raw,snapshot){
+ if(!snapshot||!raw||Object.getPrototypeOf(raw)!==Object.prototype||Object.keys(raw).some(k=>!["type","key"].includes(k))||!dataViewOptions(snapshot).some(o=>o.type===raw.type)||typeof raw.key!=="string")throw Error("Ungültige Datenszene oder fehlender Projekt-Datenstand.");
+ if(raw.type==="result"?!snapshot.rows.some(r=>r.id===raw.key):standingTypes.includes(raw.type)?!snapshot.rows.some(r=>r.key===raw.key):raw.key!=="")throw Error("Datenszene verweist nicht auf eingefrorene Daten.");
+ return {type:raw.type,key:raw.key};
+}
+export function defaultDataView(snapshot,variant=0){
+ if(!snapshot)throw Error("Bitte zuerst einen Datenstand einfrieren.");
+ const types=snapshot.kind==="results"?["tiles","count-up","ring"]:standingTypes,type=types[(variant>>>0)%types.length];
+ return {type,key:dataViewKeys(snapshot,type)[0].key};
+}
+const order=(a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id);
+const rank=map=>[...map.values()].sort((a,b)=>b.value-a.value||a.label.localeCompare(b.label,"de")||a.id.localeCompare(b.id)).slice(0,6);
+export function prepareDataView(snapshot,raw){
+ const view=normalizeDataView(raw,snapshot),rows=snapshot.rows,base={view,title:DATA_VIEWS[view.type],scope:snapshot.filter.scope,source:snapshot.source,generatedAt:snapshot.generatedAt,filter:snapshot.filter};
+ if(snapshot.kind==="standings")return {...base,standing:rows.find(r=>r.key===view.key)};
+ const totals=resultTotals(rows),chronological=[...rows].sort(order),groups=new Map();
+ for(const r of chronological){let g=groups.get(r.teamId);if(!g){g={id:r.teamId,label:r.team,value:0};groups.set(r.teamId,g);}g.value+=r.own;}
+ const bars=rank(groups);
+ if(view.type==="race"){
+  // One checkpoint per actual match date; no interpolation of fictitious
+  // standings, no comparison of goal totals as league strength.
+  const accum=new Map(),steps=[];let i=0;
+  while(i<chronological.length){const date=chronological[i].date;while(i<chronological.length&&chronological[i].date===date){const r=chronological[i++],g=accum.get(r.teamId)??{id:r.teamId,label:r.team,value:0};accum.set(r.teamId,{...g,value:g.value+r.own});}steps.push({date,bars:rank(accum)});}
+  return {...base,steps,max:Math.max(1,...bars.map(b=>b.value))};
+ }
+ if(view.type==="result")return {...base,match:rows.find(r=>r.id===view.key)};
+ if(view.type==="form")return {...base,points:chronological.slice(-12).map(r=>({date:r.date,label:r.team,value:r.own-r.other,own:r.own,other:r.other}))};
+ return {...base,totals,bars,max:Math.max(1,...bars.map(b=>b.value))};
+}
+export function dataViewAt(model,phase){
+ const t=Math.max(0,Math.min(1,phase)),progress=Math.min(1,t/.75),ease=1-(1-progress)**3,rounded=n=>Math.round(n*ease),type=model.view.type;
+ if(type==="standings-line"||type==="standings-table")return {...standingAt(model.standing,t),progress};
+ if(type==="race"){const i=Math.min(model.steps.length-1,Math.floor(progress*model.steps.length));return {...model.steps[i],progress:1};}
+ if(type==="form"){const n=Math.min(model.points.length,Math.max(1,Math.ceil(progress*model.points.length)));return {points:model.points.slice(0,n),progress};}
+ if(type==="result")return {own:rounded(model.match.own),other:rounded(model.match.other),progress:ease};
+ return {totals:Object.fromEntries(Object.entries(model.totals).map(([k,v])=>[k,rounded(v)])),bars:model.bars.map(b=>({...b,value:rounded(b.value)})),progress:ease};
+}
