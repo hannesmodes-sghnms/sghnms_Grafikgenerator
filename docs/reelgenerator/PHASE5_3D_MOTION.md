@@ -86,3 +86,10 @@ New depth artifacts freeze their selected quality. Validation derives expected d
 The worker still uses the same pinned local Depth Anything V2 model/runtime; only the aspect-preserving model input target changes in 14-pixel patch multiples. Existing PoC callers that omit a target retain 518/high semantics. The editor's depth report and 3D guidance expose the frozen quality label.
 
 Tests cover deterministic profile selection, monotonic artifact/model dimensions, invalid quality, real legacy-high validation, rejection of a low-resolution artifact masquerading as legacy high, and the actual application model path using the capability-selected profile. CI pending.
+
+
+## Phase 5 integrated matrix result
+
+The dedicated real-model quality matrix passed on workflow run `46522448588`: economy 322 → 384×384 in 3,074 ms; balanced 420 → 512×512 in 3,657 ms; high 518 → 512×512 in 5,975 ms. All outputs were non-flat, independently hashed, rated technically suitable by the same robust depth heuristic, with zero external browser requests and zero page errors.
+
+This supplies the missing automated evidence for DEPTH-07 across all three configured quality tiers. The technical Phase-5 closeout remains conditioned on the exact final acceptance PR head passing all applicable CI. Physical devices, real SG motif visual acceptance and Instagram remain Phase 6/final acceptance.
