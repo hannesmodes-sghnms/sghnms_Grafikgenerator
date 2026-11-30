@@ -141,3 +141,8 @@ Checks:
 - the same project is extended to a 90-second mixed data + locally generated image timeline. Total duration and scene boundaries are read back from IndexedDB and five full-HD preview positions across the 2700-frame timeline are rendered and hashed. The 90-second timeline is sampled rather than fully encoded to avoid spending CI minutes on redundant codec coverage already exercised elsewhere.
 
 Evidence contains only the generated QA image, screenshots, technical JSON report and the test MP4. No private media or individual statistics. This remains browser emulation on GitHub's Linux runner, not physical iOS/iPadOS/Android, Safari/WebKit or an Instagram upload test.
+
+
+## Remaining physical/device acceptance
+
+The remaining non-CI Phase 4 gates are tracked in [PHASE4_DEVICE_ACCEPTANCE.md](PHASE4_DEVICE_ACCEPTANCE.md). That protocol mirrors the specification's mandatory platform matrix and ACC-01 through ACC-10, records live-browser evidence separately, and keeps all real-device/Instagram results open until actually performed. It does not authorize Phase 5, public release or removal of `?reel=true`.
