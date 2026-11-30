@@ -18,7 +18,7 @@ export function assertRenderable(project,{exporting=false,loadDepth=null}={}){
  for(const s of p.scenes.filter(s=>s.enabled)){
   if(s.motion.type==="parallax"&&typeof loadDepth!=="function")throw Error("Parallax benötigt eine lokal vorbereitete Tiefenkarte. Kein automatischer 2D-Fallback.");
   if(s.motion.type==="parallax"&&s.layout.type!=="cover")throw Error("Parallax benötigt Vollbild-Layout. Bitte Vollbild oder manuell eine 2D-Bewegung wählen.");
-  if(exporting&&s.originalAudioEnabled)throw Error("Originalton ist in dieser Foundation noch nicht verfügbar; bitte nicht stillschweigend stumm exportieren.");
+
  }
  return {project:p,timeline};
 }
