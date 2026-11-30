@@ -1,23 +1,25 @@
 import {createProject,createScene,MAX_FRAMES} from "./engine/project.js";
 import {compileTimeline} from "./engine/timeline.js";
 import {generateDrafts} from "./engine/drafts.js";
-import {editScene} from "./engine/edit.js";
+import {editScene,setTiming,appendScene,regenerateMotion} from "./engine/edit.js";
 import {saveProject,getProject,listProjects,deleteProject,storageEstimate,getOriginal} from "./storage/projects.js";
 import {inspectMedia} from "./media/import.js";
 import {attachOffline} from "./offline.js";
 const uid=()=>crypto.randomUUID(),size=n=>new Intl.NumberFormat("de-DE",{maximumFractionDigits:2}).format(n/1048576)+" MiB";
 export async function start({root=document,packVersion=document.querySelector('meta[name="reel-app-pack"]')?.content}={}){
  const $=id=>root.getElementById(id);
- let current=null,busy=false,controller=null,downloadUrl=null,drafts=[],draftRevision=null,sceneId=null;
+ let current=null,busy=false,controller=null,downloadUrl=null,drafts=[],draftRevision=null,sceneId=null,dragged=null;
  const status=s=>$("status").textContent=s;
  const error=e=>e?.name==="QuotaExceededError"?"Nicht genug lokaler Speicher. Projekt unverändert.":e?.name==="InvalidStateError"?"Projekt wurde in einem anderen Tab geändert. Bitte neu öffnen.":String(e?.message||e).slice(0,300);
  function controls(){for(const e of $("workspace").querySelectorAll("button,input,select"))e.disabled=busy;const ready=!!current&&compileTimeline(current.project).totalFrames>0;for(const id of ["preview-frame","preview-show","preview-play","cover-frame","export-cover","export-hevc","export-avc"])$(id).disabled=busy||!ready;$("render-cancel").disabled=!controller;
   $("draft-generate").disabled=busy||!current?.project.media.length||!!current?.project.scenes.length;
   const d=selectedDraft();$("draft-select").disabled=busy||!drafts.length;$("draft-show").disabled=$("draft-play").disabled=busy||!d||d.requiresDepth;$("draft-apply").disabled=busy||!d;$("draft-cancel").disabled=!controller;
   $("scene-save").disabled=busy||!sceneId;
+  $("timing-save").disabled=busy||!ready;$("timing-frames").disabled=busy||$("timing-mode").value!=="fixed";$("motion-regenerate").disabled=busy||!ready;
+  $("scene-regenerate").disabled=busy||!sceneId;
  }
  function button(label,fn,cls=""){const e=document.createElement("button");e.type="button";e.textContent=label;e.className=cls;e.onclick=fn;return e;}
- function item(list,label,detail,actions){const li=document.createElement("li"),title=document.createElement("strong"),small=document.createElement("small"),row=document.createElement("div");title.textContent=label;small.textContent=detail;row.className="actions";row.append(...actions);li.append(title,small,row);list.append(li);}
+ function item(list,label,detail,actions){const li=document.createElement("li"),title=document.createElement("strong"),small=document.createElement("small"),row=document.createElement("div");title.textContent=label;small.textContent=detail;row.className="actions";row.append(...actions);li.append(title,small,row);list.append(li);return li;}
  async function task(fn){if(busy)return;busy=true;controls();try{await fn();}catch(e){status(error(e));}finally{busy=false;controls();}}
  async function refresh(){
   const rows=await listProjects();$("projects").replaceChildren();
@@ -74,7 +76,24 @@ export async function start({root=document,packVersion=document.querySelector('m
   $("scene-motion").replaceChildren();const options=[["none:none","Keine"],["zoom:in","Zoom In"],["zoom:out","Zoom Out"],["pan:left-to-right","Pan nach rechts"],["pan:right-to-left","Pan nach links"],["pan:up","Pan nach oben"],["pan:down","Pan nach unten"]];
   if(m.kind==="image"&&s.mediaRefs.length===1)options.push(["parallax:slide","3D Slide (noch nicht renderbar)"],["parallax:crane","3D Crane (noch nicht renderbar)"],["parallax:dolly","3D Dolly (noch nicht renderbar)"]);
   for(const [v,label] of options)option($("scene-motion"),v,label);$("scene-motion").value=s.motion.type+":"+s.motion.direction;$("scene-intensity").value=Math.round(s.motion.intensity*100);
+  const replacements=$("scene-replacements");replacements.replaceChildren();
+  s.mediaRefs.forEach((ref,slot)=>{
+   const old=current.project.media.find(m=>m.id===ref),label=document.createElement("label"),select=document.createElement("select"),apply=button("Medium "+(slot+1)+" austauschen",()=>task(()=>mutateScene(s.id,{type:"replace",slot,mediaId:select.value},"Medium ausgetauscht. Original bleibt erhalten.")));
+   label.textContent="Medium "+(slot+1);select.setAttribute("aria-label","Ersatzmedium "+(slot+1));
+   current.project.media.forEach((m,i)=>{if(m.kind===old.kind&&(m.id===ref||!s.mediaRefs.includes(m.id)))option(select,m.id,(m.kind==="image"?"Foto ":"Video ")+(i+1));});select.value=ref;label.append(select);replacements.append(label,apply);
+  });
  }
+ $("timing-mode").onchange=controls;
+ $("timing-form").onsubmit=e=>{e.preventDefault();task(async()=>{
+  const mode=$("timing-mode").value,frames=mode==="fixed"?Number($("timing-frames").value):null;
+  await save(setTiming(current.project,mode,frames));status(mode==="fixed"?"Feste Gesamtlänge gespeichert.":"Flexible Gesamtlänge gespeichert.");
+ });};
+ async function regenerate(id){await task(async()=>{
+  const result=regenerateMotion(current.project,id);
+  if(!result.changed){status("Keine automatisch änderbaren Bewegungen. Sperren und manuelle Einstellungen bleiben erhalten.");return;}
+  await save(result.project);status(result.changed+" Szenenbewegungen neu erzeugt.");
+ });}
+ $("motion-regenerate").onclick=()=>regenerate(null);$("scene-regenerate").onclick=()=>regenerate(sceneId);
  async function mutateScene(id,action,message){await save(editScene(current.project,id,action));status(message);}
  $("scene-form").onsubmit=e=>{e.preventDefault();task(async()=>{
   if(!sceneId)return;const [motionType,direction]=$("scene-motion").value.split(":");
@@ -85,13 +104,14 @@ export async function start({root=document,packVersion=document.querySelector('m
   $("editor").hidden=!current;if(!current){clearOutput();sceneId=null;$("scene-form").hidden=true;return;}const p=current.project,t=compileTimeline(p);resetPreview(t);
   $("project-title").textContent=p.title;$("rename").value=p.title;$("project-summary").textContent=p.template.id+" · "+p.media.length+" Medien · "+size(p.media.reduce((n,m)=>n+m.bytes,0));
   $("duration").textContent="· "+(t.totalFrames/30).toLocaleString("de-DE")+" s";
+  $("timing-mode").value=p.timingMode;$("timing-frames").value=p.fixedFrames??Math.max(1,t.totalFrames);dragged=null;
   $("draft-hint").textContent=p.scenes.length?"Bestehende Szenen bleiben geschützt. Neue Entwürfe nur ohne Szenen.":p.media.length?"Automatische Empfehlung oder eigene Zieldauer. Alle Medien bleiben in Importreihenfolge.":"Zuerst Medien importieren.";
   $("media").replaceChildren();$("scenes").replaceChildren();
   p.media.forEach((m,i)=>{
    const refs=p.scenes.filter(s=>s.mediaRefs.includes(m.id)).length,actions=[button("Szene hinzufügen",()=>task(async()=>{
-    const available=MAX_FRAMES-compileTimeline(current.project).totalFrames,d=Math.min(90,available,m.kind==="video"?m.sourceFrames:90);if(d<1)throw Error("Maximale Reel-Länge erreicht.");
+    const available=current.project.timingMode==="fixed"?current.project.fixedFrames:MAX_FRAMES-compileTimeline(current.project).totalFrames,d=Math.min(90,available,m.kind==="video"?m.sourceFrames:90);if(d<1)throw Error("Maximale Reel-Länge erreicht.");
     const s=createScene({sceneId:uid(),mediaId:m.id,durationFrames:d,trim:m.kind==="video"?{startFrame:0,endFrameExclusive:d}:null});
-    await save({...current.project,scenes:[...current.project.scenes,s],cover:{type:"frame",frame:current.project.cover.frame??0}});status("Szene hinzugefügt.");
+    await save(appendScene(current.project,s));status("Szene hinzugefügt.");
    }))];
    if(!refs)actions.push(button("Medium entfernen",()=>task(async()=>{if(!confirm("Dieses lokale Medium entfernen?"))return;await save({...current.project,media:current.project.media.filter(x=>x.id!==m.id)});status("Medium entfernt.");}),"danger"));
    item($("media"),(m.kind==="image"?"Foto ":"Video ")+(i+1),m.width+" × "+m.height+" · "+size(m.bytes)+" · "+refs+" Szenen",actions);
@@ -106,7 +126,13 @@ export async function start({root=document,packVersion=document.querySelector('m
     action(s.locked?"Entsperren":"Sperren",{type:"lock"},"Szenensperre gespeichert."),
     action("Szene entfernen",{type:"remove"},"Szene entfernt. Originalmedium bleibt erhalten.","danger"));
    const names=s.mediaRefs.map(id=>{const n=p.media.findIndex(m=>m.id===id);return (p.media[n].kind==="image"?"Foto ":"Video ")+(n+1);}).join(", ");
-   item($("scenes"),"Szene "+(i+1)+(s.enabled?"":" · deaktiviert")+(s.locked?" · gesperrt":""),names+" · "+s.durationFrames+" Frames · "+(s.durationFrames/30).toLocaleString("de-DE")+" s",actions);
+   const li=item($("scenes"),"Szene "+(i+1)+(s.enabled?"":" · deaktiviert")+(s.locked?" · gesperrt":""),names+" · "+s.durationFrames+" Frames · "+(s.durationFrames/30).toLocaleString("de-DE")+" s",actions);
+   const grip=document.createElement("span");grip.className="scene-grip";grip.textContent="↕ Ziehen zum Sortieren";grip.draggable=true;grip.title="Alternativ Nach oben / Nach unten verwenden";li.prepend(grip);
+   grip.ondragstart=e=>{if(busy){e.preventDefault();return;}dragged={id:s.id,revision:current.revision};e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",s.id);};
+   grip.ondragend=()=>{dragged=null;for(const x of $("scenes").children)x.classList.remove("scene-drop");};
+   li.ondragover=e=>{if(busy||!dragged||dragged.id===s.id||dragged.revision!==current.revision)return;e.preventDefault();e.dataTransfer.dropEffect="move";li.classList.add("scene-drop");};
+   li.ondragleave=()=>li.classList.remove("scene-drop");
+   li.ondrop=e=>{if(!dragged||busy)return;e.preventDefault();li.classList.remove("scene-drop");const d=dragged;dragged=null;if(d.revision!==current.revision||d.id===s.id)return;void task(()=>mutateScene(d.id,{type:"move-to",targetId:s.id},"Szene verschoben."));};
   });
   sceneSettings(sceneId);
  }
