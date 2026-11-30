@@ -71,6 +71,7 @@ test("opponent check uses both verified team identities, never club-name matchin
  const legacy={...snapshot,rows:snapshot.rows.map(({opponentId,...r})=>r)};
  assert.ok(!dataViewOptions(legacy).some(o=>o.type==="opponent-check"));
  assert.doesNotThrow(()=>normalizeProject({...base(),dataSnapshot:legacy}));
- const p=normalizeProject({...base([],snapshot),scenes:[createDataScene({sceneId:"op",durationFrames:30,dataView:view("opponent-check","1:99")})]});
+ const p=appendScene(base([],snapshot),createDataScene({sceneId:"op",durationFrames:30,dataView:view("opponent-check","1:99")}));
+ assert.ok(p.cover.frame!==null);
  assert.deepEqual(decodeProject(encodeProject(p)),p);
 });
