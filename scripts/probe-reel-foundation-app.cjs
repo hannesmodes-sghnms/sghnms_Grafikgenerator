@@ -508,6 +508,11 @@ async function main(){
   assert.equal(await p.locator("#data-from").inputValue(),"2026-11-01");assert.equal(await p.locator("#data-to").inputValue(),"2026-11-30");assert.match(await p.locator("#data-summary").textContent(),/^3 Spiele · 1 S/);
   const readStory=()=>p.evaluate(async()=>{const api=await import("/reels/storage/projects.js");const row=(await api.listProjects()).find(x=>x.title==="Story CI");return api.getProject(row.projectId);});
   const initial=await readStory();assert.equal(initial.project.dataSnapshot,null);assert.equal(initial.project.scenes.length,0);assert.equal(await p.locator("#story-adopt").isDisabled(),true);
+  // Immediate update before blur, followed by selection of the changed evidence.
+  await p.locator("#data-period").selectOption("last");await p.locator("#data-last").fill("1");assert.match(await p.locator("#data-summary").textContent(),/^1 Spiele · 1 S/);
+  await p.locator("#story-select").selectOption("87110:latest");assert.equal(await p.locator("#story-select").inputValue(),"87110:latest");
+  await p.locator("#data-last").fill("3");assert.equal(await p.locator("#story-select").inputValue(),"");assert.equal(await p.locator("#story-adopt").isDisabled(),true);
+  await p.locator("#data-period").selectOption("month");assert.match(await p.locator("#data-summary").textContent(),/^3 Spiele · 1 S/);
   await p.locator("#story-select").selectOption("87110:loss-end");assert.match(await p.locator("#story-detail").textContent(),/2 vorherige Niederlagen/);assert.deepEqual(await readStory(),initial);
   await p.locator("#story-adopt").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Thema als Datenszene übernommen."&&!document.getElementById("files").disabled);
   const adopted=await readStory();assert.equal(adopted.project.dataSnapshot.rows.length,3);assert.equal(adopted.project.dataSnapshot.filter.teamId,"87110");assert.equal(adopted.project.scenes[0].dataView.headline,"WJE 2 · Niederlagenserie beendet");assert.equal(await p.locator("#story-adopt").isDisabled(),true);

@@ -29,24 +29,31 @@ export async function start({root=document,packVersion=document.querySelector('m
  function setPeriod(){const type=$("data-period").value;if(type==="free"||type==="last"){if(type==="last"){$("data-from").value="";$("data-to").value="";}return;}const anchor=$("data-anchor").value||berlinDataDay(catalogs.results?.generatedAt??new Date().toISOString());$("data-anchor").value=anchor;const {from,to}=periodBounds(type,anchor);$("data-from").value=from;$("data-to").value=to;}
  for(const [value,label] of Object.entries(GROUPS))option($("data-group"),value,label);
  $("data-period").onchange=$("data-anchor").onchange=()=>{try{setPeriod();dataDisplay();}catch(e){$("data-summary").textContent=error(e);dataControls();}};
- $("data-last").onchange=()=>dataDisplay();
+ $("data-last").oninput=$("data-last").onchange=()=>dataDisplay();
  $("data-group").onchange=()=>dataDisplay({teams:true});
  let stories=[];
  function showStoryDetails(){const item=stories.find(s=>s.id===$("story-select").value);$("story-detail").textContent=item?item.detail:"Thema bewusst auswählen. Vorschläge erzeugen noch kein Reel.";dataControls();}
  $("story-select").onchange=showStoryDetails;
  function renderStories(){
-  const sel=$("story-select"),previous=stories.find(s=>s.id===sel.value);stories=[];
-  try{if(catalogs[dataKind()])stories=storySuggestions(catalogs[dataKind()],dataFilter(),readRotation());}catch{}
+  const sel=$("story-select"),previous=stories.find(s=>s.id===sel.value);let next=[];
+  try{if(catalogs[dataKind()])next=storySuggestions(catalogs[dataKind()],dataFilter(),readRotation());}catch{}
+  // Input and subsequent change/blur may describe the same filter. Do not
+  // rebuild the select during a no-op event while the user is selecting.
+  if(sel.options.length&&JSON.stringify(next)===JSON.stringify(stories))return;
+  stories=next;
   sel.replaceChildren();option(sel,"","Thema auswählen ("+stories.length+")");for(const s of stories)option(sel,s.id,s.headline+" · "+s.detail);
   if(previous&&stories.some(s=>s.id===previous.id&&JSON.stringify(s)===JSON.stringify(previous)))sel.value=previous.id;
   const item=stories.find(s=>s.id===sel.value);$("story-detail").textContent=item?item.detail:"Thema bewusst auswählen. Vorschläge erzeugen noch kein Reel.";
  }
  $("story-adopt").onclick=()=>task(async()=>{
   if(dataBusy||current.project.scenes.some(s=>s.dataView))throw Error("Datenszenen schützen den vorhandenen Datenstand.");
-  const item=adoptStory(catalogs[dataKind()],dataFilter(),readRotation(),$("story-select").value);
+  const filter=dataFilter(),rotation=readRotation(),catalog=catalogs[dataKind()],selected=stories.find(s=>s.id===$("story-select").value);
+  const fresh=storySuggestions(catalog,filter,rotation).find(s=>s.id===selected?.id);
+  if(!selected||!fresh||JSON.stringify(fresh)!==JSON.stringify(selected)){renderStories();throw Error("Datenauswahl geändert. Bitte Thema erneut auswählen.");}
+  const item=adoptStory(catalog,filter,rotation,selected.id);
   if(current.project.dataSnapshot&&!confirm("Vorhandenen Datenstand für dieses Thema ersetzen?"))return;
   const next=appendScene({...current.project,dataSnapshot:item.snapshot},createDataScene({sceneId:uid(),dataView:item.view,durationFrames:180}));
-  await save(next);const persisted=recordRotation(item.teamId);$("story-select").value="";renderStories();status("Thema als Datenszene übernommen."+(persisted?"":" Themenhistorie konnte nicht gespeichert werden."));
+  await save(next);const persisted=recordRotation(item.teamId);$("story-select").value="";renderStories();showStoryDetails();status("Thema als Datenszene übernommen."+(persisted?"":" Themenhistorie konnte nicht gespeichert werden."));
  });
 
  function viewSelect(prefix,{view=null}={}){
