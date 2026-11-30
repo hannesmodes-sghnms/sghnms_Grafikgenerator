@@ -18,12 +18,13 @@ import {GROUPS,periodBounds,teamGroup} from "./engine/data-periods.js";
 import {storySuggestions,adoptStory,readRotation,recordRotation} from "./engine/story.js";
 import {berlinDataDay,freezeData,selectData,resultTotals} from "./engine/data-catalog.js";
 import {loadDataCatalog,refreshDataCatalog} from "./engine/data-client.js";
+import {qualityForSelection} from "./engine/data-quality.js";
 import {exportDiagnostic} from "./engine/diagnostics.js";
 const uid=()=>crypto.randomUUID(),size=n=>new Intl.NumberFormat("de-DE",{maximumFractionDigits:2}).format(n/1048576)+" MiB";
 export async function start({root=document,packVersion=document.querySelector('meta[name="reel-app-pack"]')?.content}={}){
  const $=id=>root.getElementById(id);
  let current=null,busy=false,controller=null,downloadUrl=null,drafts=[],draftRevision=null,sceneId=null,dragged=null,draftDepth=new Map(),scrubTimer=null,scrubbing=false,scrubWanted=0,selection=new Set(),selectionProject=null,positioning=false,presets=[];
- const catalogs={results:loadDataCatalog("results"),standings:loadDataCatalog("standings")},catalogStates={results:"Lokaler Stand",standings:"Lokaler Stand"};let dataBusy=false;
+ const kinds=["results","standings","coverage","quality"],catalogs=Object.fromEntries(kinds.map(k=>[k,loadDataCatalog(k)])),catalogStates=Object.fromEntries(kinds.map(k=>[k,"Lokaler Stand"]));let dataBusy=false;
  const status=s=>$("status").textContent=s;
  const error=e=>e?.name==="QuotaExceededError"?"Nicht genug lokaler Speicher. Projekt unverändert.":e?.name==="InvalidStateError"?"Projekt wurde in einem anderen Tab geändert. Bitte neu öffnen.":(e instanceof DOMException?e.name+": ":"")+String(e?.message||e).slice(0,300);
  const dataKind=()=>$("data-kind").value;
@@ -92,7 +93,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  });
  function dataControls(){
   const c=catalogs[dataKind()],standings=dataKind()==="standings";
-  $("data-refresh").disabled=busy||dataBusy;$("data-scope").disabled=busy||standings;$("data-from").disabled=$("data-to").disabled=busy||standings;
+  $("quality-matches").disabled=busy||dataBusy||$("quality-matches").options.length<=1;$("data-refresh").disabled=busy||dataBusy;$("data-scope").disabled=busy||standings;$("data-from").disabled=$("data-to").disabled=busy||standings;
   $("data-team").disabled=busy||!c;$("data-group").disabled=busy||!c;$("data-period").disabled=busy||standings;$("data-anchor").disabled=busy||standings||["free","last"].includes($("data-period").value);$("data-last").disabled=busy||standings||$("data-period").value!=="last";let valid=false;try{valid=!!c&&selectData(c,dataFilter()).length>0;}catch{}
   const used=!!current?.project.scenes.some(s=>s.dataView),snapshot=current?.project.dataSnapshot;
   $("data-freeze").disabled=busy||dataBusy||!current||!valid||used;$("data-clear").disabled=busy||!snapshot||used;
@@ -101,6 +102,28 @@ export async function start({root=document,packVersion=document.querySelector('m
   $("story-select").disabled=busy||dataBusy||!stories.length;$("story-adopt").disabled=busy||dataBusy||!current||used||!stories.some(s=>s.id===$("story-select").value);
   $("data-snapshot-lock").textContent=used?"Datenstand durch vorhandene Datenszenen geschützt. Erst diese Szenen entfernen, um die Quelle zu wechseln.":snapshot?.kind==="standings"&&!available?"Keine datierte Tabellenhistorie im Snapshot. Bitte aktualisieren und erneut einfrieren.":"";
  }
+ function qualityDisplay(){
+  const source=(kind,c)=>catalogStates[kind]+(c?" · "+new Date(c.generatedAt).toLocaleString("de-DE",{timeZone:"Europe/Berlin"}):" · Kein gültiger Datenstand");
+  const coverage=catalogs.coverage,quality=catalogs.quality;
+  $("coverage-source").textContent=source("coverage",coverage);
+  $("quality-source").textContent=source("quality",quality);
+  if(coverage){
+   const t=coverage.totals;
+   $("coverage-summary").textContent=t.finished+" abgeschlossene Spiele · "+t.events+" mit Ereignissen · "+t.lineups+" mit Aufstellungen · "+coverage.analyses+" mit Analyse · "+t.eligible+" freigegeben / "+t.excluded+" ausgeschlossen · "+coverage.verifiedScores+" mit geprüftem Endstand · "+coverage.verifiedClocks+" mit passender Spieluhr.";
+   $("coverage-warnings").textContent=coverage.warnings.length?coverage.warnings.map(w=>w.code+" ("+w.count+")").join(" · "):"Keine gemeldeten Warnungen.";
+   const team=coverage.teams.find(t=>t.teamId===$("data-team").value);
+   $("coverage-team").textContent=team?team.team+" · "+team.finished+" Spiele · "+team.eligible+" freigegeben / "+team.excluded+" ausgeschlossen (veröffentlichte Mannschaftsbilanz, ohne Zeitfilter).":"Mannschaftsübersicht: "+coverage.teams.length+" Mannschaften · "+coverage.teams.reduce((n,t)=>n+t.finished,0)+" Spiele laut separater Übersicht (kann von Gesamtzahl abweichen).";
+  }else{$("coverage-summary").textContent="Datenabdeckung unbekannt.";$("coverage-warnings").textContent="";$("coverage-team").textContent="";}
+  const list=$("quality-matches"),previous=list.value;list.replaceChildren();option(list,"","Spiel zur Qualitätsprüfung auswählen");
+  let summary=null;
+  try{if(dataKind()==="results"&&catalogs.results)summary=qualityForSelection(catalogs.results,quality,selectData(catalogs.results,dataFilter()));}catch{}
+  $("quality-summary").textContent=summary?summary.total+" offizielle Ergebnisse · "+summary.matched+" zugeordnet · "+summary.unknown+" ohne passenden Qualitätsnachweis"+(summary.matched?" · "+summary.eligible+" für Ereignisanalysen freigegeben · "+summary.strict+" mit zusätzlicher Endstand-/Spieluhr-Übereinstimmung (keine Detailvalidierung).":"."):"Für Einzelspielqualität offizielle Ergebnisse auswählen.";
+  $("quality-warnings").textContent=summary?.warnings.length?summary.warnings.map(w=>w.code+" ("+w.count+")").join(" · "):"";
+  for(const r of summary?.records??[])option(list,r.id,r.date+" · "+r.team+" – "+r.opponent+" · "+r.status);
+  if([...list.options].some(o=>o.value===previous))list.value=previous;
+  function show(){const r=summary?.records.find(r=>r.id===list.value);$("quality-detail").textContent=r?"Status "+r.status+" · Analyse "+(r.eligible?"freigegeben":"nicht freigegeben")+" · Endstand "+(r.score?"übereinstimmend":"nicht bestätigt")+" · Spieluhr "+(r.clock?"übereinstimmend":"nicht bestätigt")+(r.warnings.length?" · "+r.warnings.map(w=>w.code).join(" · "):""):"Keine Einzelspielauswahl.";}
+  list.onchange=show;show();list.disabled=busy||dataBusy||!summary?.records.length;
+ }
  function dataDisplay({teams=false}={}){
   const c=catalogs[dataKind()],sel=$("data-team"),previous=sel.value,standings=dataKind()==="standings";
   if(teams){sel.replaceChildren();option(sel,"","Gesamte SG");if(c){const list=selectData(c,{scope:standings?"league":$("data-scope").value,...($("data-group").value?{group:$("data-group").value}:{})});for(const [id,label] of [...new Map(list.map(m=>[m.teamId,m.team])).entries()].sort((a,b)=>a[1].localeCompare(b[1],"de")))option(sel,id,label);}if([...sel.options].some(o=>o.value===previous))sel.value=previous;}
@@ -108,7 +131,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   try{const rows=c?selectData(c,dataFilter()):[];if(standings)$("data-summary").textContent=rows.length+" Ligaphasen (ohne Turniere) · "+rows.filter(r=>r.dateHistory?.length).length+" mit datierter Historie";else{const t=resultTotals(rows);$("data-summary").textContent=t.games+" Spiele · "+t.wins+" S / "+t.draws+" U / "+t.losses+" N · "+t.goalsFor+":"+t.goalsAgainst+" Tore";}}catch(e){$("data-summary").textContent=String(e.message);}
   const snap=current?.project.dataSnapshot;$("data-frozen").textContent=snap?"Projekt eingefroren: "+snap.source+" · "+new Date(snap.generatedAt).toLocaleString("de-DE",{timeZone:"Europe/Berlin"})+" · "+snap.rows.length+" Datensätze · "+snap.filter.scope+(snap.filter.teamId?" · Team "+snap.filter.teamId:"")+(snap.filter.group?" · "+GROUPS[snap.filter.group]:"")+(snap.filter.last?" · max. "+snap.filter.last+" Spiele":"")+(snap.filter.from||snap.filter.to?" · "+(snap.filter.from||"…")+" bis "+(snap.filter.to||"…"):""):"Projekt ohne eingefrorenen Datenstand.";
   $("flow-quality").textContent=snap?.flow?"Eingefroren: "+snap.flow.source+" · "+snap.flow.goals.length+" Tore · Endstand und Spieluhr geprüft"+(snap.flow.quality==="warning"?" · weitere Datenwarnung":"")+" · "+new Date(snap.flow.generatedAt).toLocaleString("de-DE",{timeZone:"Europe/Berlin"}):"Nur nach ausdrücklicher Auswahl und aktueller Qualitätsprüfung. Offizielle Ergebnisse bleiben unabhängig nutzbar.";
-  renderStories();flowOptions();viewSelect("data-scene");dataControls();
+  qualityDisplay();renderStories();flowOptions();viewSelect("data-scene");dataControls();
  }
  async function refreshData(){
   if(dataBusy)return;dataBusy=true;dataDisplay();
