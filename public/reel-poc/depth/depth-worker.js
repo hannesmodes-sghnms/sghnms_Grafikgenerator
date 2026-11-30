@@ -11,8 +11,8 @@ globalThis.fetch=(input,init)=>{
 };
 self.onmessage=async({data})=>{
   try{
-    const {device,width,height,pixels}=data;
-    if(!["wasm","webgpu"].includes(device)||!Number.isInteger(width)||!Number.isInteger(height)||pixels.byteLength!==width*height*4)throw Error("Invalid request");
+    const {device,width,height,pixels}=data,modelTarget=data.modelTarget??518,quality=data.quality??"high";
+    if(!["wasm","webgpu"].includes(device)||!Number.isInteger(width)||!Number.isInteger(height)||pixels.byteLength!==width*height*4||![322,420,518].includes(modelTarget)||!["economy","balanced","high"].includes(quality))throw Error("Invalid request");
     const start=performance.now();
     const ort=await import(new URL("runtime/ort.webgpu.bundle.min.mjs",root).href);
     ort.env.wasm.wasmPaths=new URL("runtime/",root).href;
@@ -36,7 +36,7 @@ self.onmessage=async({data})=>{
     status("Tiefenmodell: Eingabe vorbereiten …");
     const source=new OffscreenCanvas(width,height);
     source.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(pixels),width,height),0,0);
-    const dims=modelDimensions(width,height);
+    const dims=modelDimensions(width,height,modelTarget);
     const resized=new OffscreenCanvas(dims.width,dims.height);
     const ctx=resized.getContext("2d",{willReadFrequently:true});
     ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
@@ -55,7 +55,7 @@ self.onmessage=async({data})=>{
       fctx.drawImage(depth,0,0,width,height);
       const rgba=fctx.getImageData(0,0,width,height).data;
       const inferenceMs=Math.round(performance.now()-inferStart);
-      postMessage({type:"result",width,height,pixels:rgba.buffer,modelLoadMs,inferenceMs,reused,min,max,device,modelInput:dims,rawDepth:{width:w,height:h}},[rgba.buffer]);
+      postMessage({type:"result",width,height,pixels:rgba.buffer,modelLoadMs,inferenceMs,reused,min,max,device,quality,modelTarget,modelInput:dims,rawDepth:{width:w,height:h}},[rgba.buffer]);
     }finally{for(const t of Object.values(outputs))t.dispose?.();}
   }catch(e){postMessage({type:"error",message:String(e?.message||e)});}
 };
