@@ -48,5 +48,6 @@ export function dataViewAt(model,phase){
  if(type==="race"){const i=Math.min(model.steps.length-1,Math.floor(progress*model.steps.length));return {...model.steps[i],progress:1};}
  if(type==="form"){const n=Math.min(model.points.length,Math.max(1,Math.ceil(progress*model.points.length)));return {points:model.points.slice(0,n),progress};}
  if(type==="result")return {own:rounded(model.match.own),other:rounded(model.match.other),progress:ease};
- return {totals:Object.fromEntries(Object.entries(model.totals).map(([k,v])=>[k,rounded(v)])),bars:model.bars.map(b=>({...b,value:rounded(b.value)})),progress:ease};
+ const totals=Object.fromEntries(Object.entries(model.totals).map(([k,v])=>[k,rounded(v)]));totals.games=totals.wins+totals.draws+totals.losses;totals.goalDifference=totals.goalsFor-totals.goalsAgainst;
+ return {totals,bars:model.bars.map(b=>({...b,value:rounded(b.value)})),progress:ease};
 }

@@ -33,11 +33,11 @@ function groupMedia(media,max){
 // Weighted integer apportionment, bounded by actual source duration. The
 // lower bound of 1 frame is technical only; reject targets below editorial
 // minimum instead of silently turning an entire sequence into single frames.
-function allocate(groups,desired,target){
+function allocate(groups,desired,target,minimumTotal=FPS){
  const min=groups.map(g=>g[0].kind==="video"?Math.min(15,g[0].sourceFrames):15);
  const max=groups.map(g=>g[0].kind==="video"?Math.min(MAX_FRAMES,g[0].sourceFrames):MAX_FRAMES);
  const low=min.reduce((a,b)=>a+b,0),high=max.reduce((a,b)=>a+b,0);
- if(!Number.isSafeInteger(target)||target<Math.max(FPS,low)||target>Math.min(MAX_FRAMES,high))throw Error("Zieldauer mit allen Medien nicht erreichbar. Bitte Dauer oder Medienauswahl ändern.");
+ if(!Number.isSafeInteger(target)||target<Math.max(minimumTotal,low)||target>Math.min(MAX_FRAMES,high))throw Error("Zieldauer mit allen Medien nicht erreichbar. Bitte Dauer oder Medienauswahl ändern.");
  const frames=[...min];let remaining=target-low;
  // Greedy proportional allocation by lowest relative fulfillment; max 2700 iterations,
  // stable tie-break by source order, no floating remainder or frame loss.
@@ -62,7 +62,7 @@ export function recommendFrames(raw){
 }
 // Never overwrite existing scene plans, including disabled/locked/edited scenes.
 // Next draft workflow will present candidates before explicit application.
-export function planTemplate(raw,{targetFrames=null}={}){
+export function planTemplate(raw,{targetFrames=null,minimumTotal=FPS}={}){
  const p=normalizeProject(raw);
  if(p.scenes.length)throw Error("Bestehende Szenen werden nicht automatisch überschrieben.");
  if(p.timingMode!=="flexible")throw Error("Neue Entwürfe benötigen ein flexibles Ausgangsprojekt.");
@@ -70,18 +70,18 @@ export function planTemplate(raw,{targetFrames=null}={}){
  if(cfg.id==="data-motion"){
   if(!p.dataSnapshot)throw Error("Bitte zuerst einen Datenstand einfrieren.");
   const target=targetFrames??recommendFrames(p),mediaMin=p.media.reduce((n,m)=>n+(m.kind==="video"?Math.min(15,m.sourceFrames):15),0),mediaMax=p.media.reduce((n,m)=>n+(m.kind==="video"?Math.min(MAX_FRAMES,m.sourceFrames):MAX_FRAMES),0);
-  const minMedia=p.media.length?Math.max(FPS,mediaMin):0;
+  const minMedia=mediaMin;
   if(!Number.isSafeInteger(target)||target<Math.max(FPS,minMedia+15)||target>MAX_FRAMES)throw Error("Zieldauer mit Datenszene und allen Medien nicht erreichbar.");
   const dataFrames=p.media.length?Math.max(15,target-mediaMax,Math.min(180,Math.floor(target*.45),target-minMedia)):target;
   const data=createDataScene({sceneId:"data-1",dataView:defaultDataView(p.dataSnapshot,p.seed),durationFrames:dataFrames});
-  const photos=p.media.length?planTemplate({...p,template:{id:"documentary",version:cfg.version}},{targetFrames:target-dataFrames}).project.scenes:[];
+  const photos=p.media.length?planTemplate({...p,template:{id:"documentary",version:cfg.version}},{targetFrames:target-dataFrames,minimumTotal:1}).project.scenes:[];
   const project=normalizeProject({...p,scenes:[data,...photos],cover:{type:"frame",frame:0}});
   return {project,templateVersion:cfg.version,recommendedFrames:recommendFrames(p),totalFrames:target,requiresDepth:false,mediaCount:p.media.length};
  }
  if(!groups.length)throw Error("Bitte zuerst Medien importieren.");
  if(cfg.id==="cinematic-parallax"&&!p.media.some(m=>m.kind==="image"))throw Error("Cinematic Parallax benötigt mindestens ein Foto.");
  const desired=groups.map(g=>g[0].kind==="video"?Math.min(cfg.videoFrames,g[0].sourceFrames):cfg.photoFrames),target=targetFrames??recommendFrames(p);
- const durations=allocate(groups,desired,target),next=random(p.seed),offset=Math.floor(next()*cfg.motion.length);
+ const durations=allocate(groups,desired,target,minimumTotal),next=random(p.seed),offset=Math.floor(next()*cfg.motion.length);
  const scenes=groups.map((g,i)=>{
   const m=g[0],video=m.kind==="video",durationFrames=durations[i],s=createScene({sceneId:"tpl-"+(i+1),mediaId:m.id,durationFrames,trim:video?{startFrame:0,endFrameExclusive:durationFrames}:null});
   // Video stays native, without synthetic parallax or animated crop.

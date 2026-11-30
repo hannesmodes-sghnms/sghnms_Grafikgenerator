@@ -15,7 +15,7 @@ export function drawDataScene(ctx,model,phase){
  text(model.title.toUpperCase(),72,375,76);text(label,72,445,50,MUTED);
  const period=model.filter.from||model.filter.to?(model.filter.from||"…")+" – "+(model.filter.to||"…"):"Verfügbarer Datenstand";
  text(scopeLabel[model.scope]+" · "+period,72,1510,36,MUTED);
- text("QUELLE: SG ANALYTICS · "+model.generatedAt.slice(0,10),72,1568,34,MUTED);
+ text("QUELLE: SG ANALYTICS · "+new Intl.DateTimeFormat("de-DE",{timeZone:"Europe/Berlin"}).format(new Date(model.generatedAt)),72,1568,34,MUTED);
  if(type==="count-up"||type==="result"){
   const own=type==="result"?state.own:state.totals.goalsFor,other=type==="result"?state.other:state.totals.goalsAgainst;
   text(type==="result"?model.match.team:"TORE",540,655,62,WHITE,936,"center");
