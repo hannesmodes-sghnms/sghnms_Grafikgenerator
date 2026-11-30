@@ -108,8 +108,12 @@ async function main(){
  let exchanged=await read();assert.equal(exchanged.project.scenes[1].mediaRefs[0],replacement);assert.equal(exchanged.project.scenes[1].locked,true);assert.ok(exchanged.project.scenes[1].manualOverrides.includes("media"));assert.equal(exchanged.project.media.length,3);
  // Desktop HTML drag-and-drop, in addition to the touch-friendly buttons already exercised.
  await p.setViewportSize({width:1280,height:900});const movedId=exchanged.project.scenes[2].id;
- await p.locator("#scenes li").nth(2).locator(".scene-grip").dragTo(p.locator("#scenes li").first());
- await p.waitForFunction(()=>document.getElementById("status").textContent==="Szene verschoben."&&!document.getElementById("files").disabled);
+ // Target the explicit drag grip instead of the card center, which may now
+ // be a disabled checkbox or a button. Keep real pointer drag/drop and order assertion.
+ const sourceGrip=p.locator("#scenes li").nth(2).locator(".scene-grip"),targetGrip=p.locator("#scenes li").first().locator(".scene-grip");
+ await sourceGrip.dragTo(targetGrip);
+ try{await p.waitForFunction(()=>document.getElementById("status").textContent==="Szene verschoben."&&!document.getElementById("files").disabled);}
+ catch(e){console.error("ADVANCED_DRAG_DIAGNOSTIC",await p.evaluate(()=>({status:document.getElementById("status").textContent,scenes:[...document.querySelectorAll("#scenes li")].map(li=>({title:li.querySelector("strong")?.textContent,grip:li.querySelector(".scene-grip")?.draggable,locked:li.querySelector(".batch-select")?.disabled}))})));throw e;}
  exchanged=await read();assert.equal(exchanged.project.scenes[0].id,movedId);
  await p.locator("#motion-regenerate").click();await p.waitForFunction(()=>document.getElementById("status").textContent.startsWith("Keine automatisch änderbaren Bewegungen.")&&!document.getElementById("motion-regenerate").disabled);assert.deepEqual(await read(),exchanged);
  await p.locator("#media li").last().getByRole("button",{name:"Szene hinzufügen"}).click();await p.waitForFunction(()=>document.querySelectorAll("#scenes li").length===4&&!document.getElementById("motion-regenerate").disabled);
