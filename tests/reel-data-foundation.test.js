@@ -39,3 +39,16 @@ test("last valid independent catalogs survive bad, empty, older, same-time chang
  const newer=payload([match],"2026-11-30T00:00:00Z"),volatile=await refresh(newer,{storage:{getItem:storage.getItem,setItem:()=>{throw Error("quota");}}});assert.equal(volatile.state,"volatile");assert.equal(loadDataCatalog("results",storage).generatedAt,timestamp);
  const latest=await refresh(newer);assert.equal(latest.state,"fresh");assert.equal(loadDataCatalog("results",storage).generatedAt,newer.generatedAt);assert.deepEqual(loadDataCatalog("standings",storage),t.catalog);
 });
+
+test("same-timestamp catalog upgrade adds identities only, never changes known identity or result",async()=>{
+ const map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)};
+ const c=adaptCatalog("results",payload()),legacy={...c,rows:c.rows.map(({opponentId,...r})=>r)};
+ storage.setItem("sghnms-reel-catalog-v1:results",JSON.stringify(legacy));
+ assert.deepEqual(loadDataCatalog("results",storage),legacy);
+ const refresh=p=>refreshDataCatalog("results",{storage,online:true,fetcher:async()=>({ok:true,text:async()=>JSON.stringify(p)})});
+ assert.equal((await refresh(payload())).state,"fresh");
+ assert.equal(loadDataCatalog("results",storage).rows[0].opponentId,"99");
+ assert.equal((await refresh(payload([{...match,home:{id:98,name:"Gegner"}}]))).state,"cached");
+ assert.equal((await refresh(payload([{...match,result:{home:2,away:8}}]))).state,"cached");
+ assert.throws(()=>normalizeCatalog({...c,rows:[{...c.rows[0],opponentId:"86805"}]}));
+});
