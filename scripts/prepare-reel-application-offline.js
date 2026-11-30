@@ -2,10 +2,12 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import {createHash} from "node:crypto";
 const sha=b=>createHash("sha256").update(b).digest("hex");
-// Explicit application closure, not the PoC models or private/local projects.
+// Explicit application closure including pinned inference assets, never local project data.
 export const APPLICATION_ASSETS=Object.freeze([
  "index.html","entry.js","mount.js","app.js","app.css","offline.js",
- "engine/project.js","engine/timeline.js","engine/templates.js","engine/drafts.js","engine/edit.js","engine/smart-crop.js","engine/render.js","engine/export.js","storage/projects.js","media/import.js","media/person-client.js","media/person-worker.js",
+ "engine/depth-artifact.js","engine/project.js","engine/timeline.js","engine/templates.js","engine/drafts.js","engine/edit.js","engine/smart-crop.js","engine/render.js","engine/export.js","storage/projects.js","media/import.js","media/person-client.js","media/person-worker.js","media/depth-client.js","media/depth-worker.js",
+ "../reel-poc/depth/depth-core.js","../reel-poc/depth/depth-worker.js","../reel-poc/depth/motion-core.js","../reel-poc/depth/motion-renderer.js",
+ "../vendor/reel-depth/v1/models/depth-anything-v2-small/preprocessor_config.json","../vendor/reel-depth/v1/models/depth-anything-v2-small/onnx/model_quantized.onnx","../vendor/reel-depth/v1/models/depth-anything-v2-small/README.md","../vendor/reel-depth/v1/licenses/model-LICENSE",
  "../reel-poc/crop/person-core.js","../reel-poc/crop/person-worker.js",
  "../vendor/reel-depth/v1/runtime/ort.webgpu.bundle.min.mjs","../vendor/reel-depth/v1/runtime/ort-wasm-simd-threaded.jsep.mjs","../vendor/reel-depth/v1/runtime/ort-wasm-simd-threaded.jsep.wasm",
  "../vendor/reel-depth/v1/licenses/onnxruntime-LICENSE","../vendor/reel-depth/v1/licenses/onnxruntime-ThirdPartyNotices.txt","../vendor/reel-depth/v1/NOTICE.md",

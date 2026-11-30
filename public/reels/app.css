@@ -10,3 +10,5 @@
 #timing-form{border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0;min-width:0}.scene-grip{display:block;color:#546277;font-size:.8rem;cursor:grab;user-select:none}.scene-drop{outline:2px solid #cf3d48;outline-offset:2px}#scene-replacements{margin:12px 0;display:grid;gap:8px}#motion-regenerate{margin-bottom:10px}
 
 .crop-panel{border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0;min-width:0}.crop-panel h4{margin:0}#crop-report{overflow-wrap:anywhere}
+
+#depth-preview{display:block;width:min(100%,300px);height:auto;margin:8px auto}#depth-preview[hidden]{display:none}#depth-report{overflow-wrap:anywhere}

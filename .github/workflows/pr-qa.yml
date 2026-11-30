@@ -74,6 +74,9 @@ jobs:
           node --check public/reels/engine/smart-crop.js
           node --check public/reels/media/person-client.js
           node --check public/reels/media/person-worker.js
+          node --check public/reels/engine/depth-artifact.js
+          node --check public/reels/media/depth-client.js
+          node --check public/reels/media/depth-worker.js
           node --check public/reels/storage/projects.js
           node --check public/reels/media/import.js
           node --check public/reels/entry.js
@@ -84,7 +87,7 @@ jobs:
           node --check public/reels/offline.js
           node --check public/sw.js
           node --check scripts/prepare-reel-application-offline.js
-          node --test tests/reel-build-download.test.js tests/reel-mvp-smart-crop.test.js tests/reel-mvp-production.test.js tests/reel-mvp-templates.test.js tests/reel-foundation-render.test.js tests/reel-foundation.test.js tests/reel-standings-poc.test.js tests/reel-reference-poc.test.js tests/reel-instagram-poc.test.js tests/reel-offline-poc.test.js tests/reel-data-poc.test.js tests/reel-person-poc.test.js tests/reel-crop-poc.test.js tests/reel-encoding-poc.test.js tests/reel-depth-poc.test.js tests/reel-mixed-poc.test.js tests/reel-compat-poc.test.js tests/reel-audio-poc.test.js
+          node --test tests/reel-mvp-depth.test.js tests/reel-build-download.test.js tests/reel-mvp-smart-crop.test.js tests/reel-mvp-production.test.js tests/reel-mvp-templates.test.js tests/reel-foundation-render.test.js tests/reel-foundation.test.js tests/reel-standings-poc.test.js tests/reel-reference-poc.test.js tests/reel-instagram-poc.test.js tests/reel-offline-poc.test.js tests/reel-data-poc.test.js tests/reel-person-poc.test.js tests/reel-crop-poc.test.js tests/reel-encoding-poc.test.js tests/reel-depth-poc.test.js tests/reel-mixed-poc.test.js tests/reel-compat-poc.test.js tests/reel-audio-poc.test.js
       - name: Prepare static assets
         run: npm run prepare:static
       - name: Build Pages artifact without updating data

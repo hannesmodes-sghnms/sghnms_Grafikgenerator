@@ -6,3 +6,5 @@ Exact frame timeline is preserved. A transition composites the first rendered fr
 
 
 CI incident 2026-11-30: PWA run 46377087854 / job 141707039047 failed during static preparation with depth dependency `fetch failed`, then missing ORT bundle and absent application pack. Other three workflows succeeded. Exact upstream URL/transport code absent from original logs. Build-only fix: bounded retries for transient fetch/body failures and HTTP 408/429/5xx, with URL and cause diagnostics, no retry or bypass for digest mismatch/nonretryable HTTP. Await all concurrent retrievals before cleanup. Add deterministic retry tests; do not weaken pack validation, model pin or any application CI gate. New CI pending.
+
+#75 verified and merged after retry correction; all four relevant suites green. Cinematic integration continues in #76.

@@ -10,13 +10,14 @@ async function loadBebas(){
  if(!bebas)bebas=(async()=>{const face=new FontFace("SGHNMS Bebas",'url("'+new URL("../../assets/fonts/BebasNeue-Bold.ttf",import.meta.url).href+'")',{weight:"700"});await face.load();document.fonts.add(face);return face;})().catch(e=>{bebas=null;throw e;});
  return bebas;
 }
-export function assertRenderable(project,{exporting=false}={}){
+export function assertRenderable(project,{exporting=false,loadDepth=null}={}){
  const p=normalizeProject(project),timeline=compileTimeline(p);
  if(!timeline.totalFrames)throw Error("Bitte mindestens eine Szene hinzufügen.");
  if(exporting&&timeline.totalFrames<FPS)throw Error("Export benötigt mindestens eine Sekunde.");
  if(exporting&&p.output.quality!=="standard")throw Error("Nur das Standard-Qualitätsprofil ist in der Foundation verfügbar.");
  for(const s of p.scenes.filter(s=>s.enabled)){
-  if(s.motion.type==="parallax")throw Error("Parallax wird erst mit dem Cinematic-Template angebunden.");
+  if(s.motion.type==="parallax"&&typeof loadDepth!=="function")throw Error("Parallax benötigt eine lokal vorbereitete Tiefenkarte. Kein automatischer 2D-Fallback.");
+  if(s.motion.type==="parallax"&&s.layout.type!=="cover")throw Error("Parallax benötigt Vollbild-Layout. Bitte Vollbild oder manuell eine 2D-Bewegung wählen.");
   if(exporting&&s.originalAudioEnabled)throw Error("Originalton ist in dieser Foundation noch nicht verfügbar; bitte nicht stillschweigend stumm exportieren.");
  }
  return {project:p,timeline};
@@ -60,24 +61,24 @@ export function transitionPhase(scene,next,localFrame){
  const n=Math.min(12,Math.floor(scene.durationFrames/3)),start=scene.durationFrames-n;
  return localFrame<start?0:ease((localFrame-start+1)/n);
 }
-export async function createRenderer({project,canvas,loadOriginal,signal,exporting=false}){
- const {project:p,timeline}=assertRenderable(project,{exporting}),scenes=new Map(p.scenes.map(s=>[s.id,s])),media=new Map(p.media.map(m=>[m.id,m]));
+export async function createRenderer({project,canvas,loadOriginal,loadDepth=null,signal,exporting=false}){
+ const {project:p,timeline}=assertRenderable(project,{exporting,loadDepth}),scenes=new Map(p.scenes.map(s=>[s.id,s])),media=new Map(p.media.map(m=>[m.id,m]));
  if(canvas.width!==1080||canvas.height!==1920)throw Error("Renderer benötigt 1080 × 1920.");
  const ctx=canvas.getContext("2d",{alpha:false});if(!ctx)throw Error("Canvas nicht verfügbar.");
  const fonts=new Set(p.scenes.filter(s=>s.enabled).flatMap(s=>s.textOverlays.map(o=>o.font)));
  if(fonts.has("Edo"))await loadEdo();if(fonts.has("Bebas Neue"))await loadBebas();active(signal);
- let resident=null,disposed=false,drawnFrames=0,videoFrames=0,transitionImage=null,transitionId=null,transitionFrames=0;
+ let resident=null,disposed=false,drawnFrames=0,videoFrames=0,transitionImage=null,transitionId=null,transitionFrames=0,parallaxFrames=0;
  const nextById=new Map(timeline.entries.slice(0,-1).map((e,i)=>[e.sceneId,scenes.get(timeline.entries[i+1].sceneId)]));
  function clearTransition(){if(transitionImage){transitionImage.width=1;transitionImage.height=1;}transitionImage=null;transitionId=null;}
  async function incomingFrame(next){
   if(transitionImage&&transitionId===next.id)return transitionImage;
   clearTransition();const c=document.createElement("canvas");c.width=1080;c.height=1920;
   const one={...p,timingMode:"flexible",fixedFrames:null,scenes:[{...next,transitionOut:{type:"cut"}}],cover:{type:"frame",frame:0}};
-  let other;try{other=await createRenderer({project:one,canvas:c,loadOriginal,signal,exporting:false});await other.draw(0);active(signal);transitionImage=c;transitionId=next.id;return c;}catch(e){c.width=1;c.height=1;throw e;}finally{await other?.dispose();}
+  let other;try{other=await createRenderer({project:one,canvas:c,loadOriginal,loadDepth,signal,exporting:false});await other.draw(0);active(signal);transitionImage=c;transitionId=next.id;return c;}catch(e){c.width=1;c.height=1;throw e;}finally{await other?.dispose();}
  }
  async function closeResident(){
   if(!resident)return;const r=resident;resident=null;
-  try{await r.iterator?.return?.();}finally{r.input?.dispose();for(const image of r.images||[]){image.width=1;image.height=1;}}
+  try{await r.iterator?.return?.();}finally{r.input?.dispose();try{r.parallax?.dispose();}finally{if(r.depthCanvas){r.depthCanvas.width=1;r.depthCanvas.height=1;}if(r.glCanvas){r.glCanvas.width=1;r.glCanvas.height=1;}for(const image of r.images||[]){image.width=1;image.height=1;}}}
  }
  async function imageProxy(blob,meta){
   const u=URL.createObjectURL(blob),im=new Image();
@@ -96,6 +97,13 @@ export async function createRenderer({project,canvas,loadOriginal,signal,exporti
     const first=await track.getFirstTimestamp(),end=await track.computeDuration(),w=await track.getDisplayWidth(),h=await track.getDisplayHeight();
     if(w!==m.width||h!==m.height||Math.floor((end-first)*FPS+1e-6)!==m.sourceFrames)throw Error("Videometadaten stimmen nicht mehr überein.");
     const scale=Math.min(1,1920/Math.max(w,h));r.sink=new mb.CanvasSink(track,{width:Math.max(1,Math.round(w*scale)),height:Math.max(1,Math.round(h*scale)),fit:"contain",poolSize:1});r.first=first;
+   }
+   if(s.motion.type==="parallax"){
+    const m=media.get(s.mediaRefs[0]),artifact=await loadDepth(m.id);active(signal);
+    const {depthCanvas}=await import("./depth-artifact.js"),{createMotionRenderer}=await import("../../reel-poc/depth/motion-renderer.js");
+    r.depthCanvas=await depthCanvas(artifact,m);active(signal);
+    r.glCanvas=document.createElement("canvas");r.glCanvas.width=1080;r.glCanvas.height=1920;
+    r.parallax=createMotionRenderer(r.glCanvas,r.images[0],r.depthCanvas,{releaseContext:true});
    }
    active(signal);
   }catch(e){await closeResident();throw e;}
@@ -130,7 +138,8 @@ export async function createRenderer({project,canvas,loadOriginal,signal,exporti
   const r=resident,video=r.sink?await sampleVideo(r,s,at.localFrame):null;active(signal);
   ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";ctx.fillStyle="#20385b";ctx.fillRect(0,0,1080,1920);
   const transform=sceneTransform(s,at.phase,p.globalMotionIntensity);
-  if(s.layout.type==="collage")animatedCollageRects(r.images.length,s,at.phase,p.globalMotionIntensity).forEach((box,i)=>paint(r.images[i],box,{mode:"cover",...transform}));
+  if(r.parallax){r.parallax.draw(motionPhase(at.phase,s.motion.curve),s.motion.direction,s.motion.intensity*p.globalMotionIntensity*100,true,{focusX:s.layout.focusX,focusY:s.layout.focusY});ctx.drawImage(r.glCanvas,0,0);parallaxFrames++;}
+  else if(s.layout.type==="collage")animatedCollageRects(r.images.length,s,at.phase,p.globalMotionIntensity).forEach((box,i)=>paint(r.images[i],box,{mode:"cover",...transform}));
   else paint(video||r.images[0],{x:0,y:0,w:1080,h:1920},{mode:s.layout.type,...transform});
   for(const o of s.textOverlays){
    const size=o.size*1080,x=o.x*1080,y=o.y*1920,maxWidth=Math.max(1,2*Math.min(x,1080-x));
@@ -149,5 +158,5 @@ export async function createRenderer({project,canvas,loadOriginal,signal,exporti
    ctx.restore();transitionFrames++;
   }else if(transitionImage)clearTransition();
   drawnFrames++;return at;
- },metrics:()=>({drawnFrames,videoFrames,transitionFrames}),async dispose(){disposed=true;clearTransition();await closeResident();}};
+ },metrics:()=>({drawnFrames,videoFrames,transitionFrames,parallaxFrames}),async dispose(){disposed=true;clearTransition();await closeResident();}};
 }

@@ -10,6 +10,7 @@ out vec4 color;
 uniform sampler2D photo;
 uniform sampler2D depth;
 uniform vec2 cover;
+uniform vec2 center;
 uniform vec2 shift;
 uniform vec2 differential;
 uniform float dolly;
@@ -19,7 +20,7 @@ float smoothDepth(vec2 p){
   return .5*texture(depth,p).r+.125*(texture(depth,p+vec2(depthPixel.x,0.)).r+texture(depth,p-vec2(depthPixel.x,0.)).r+texture(depth,p+vec2(0.,depthPixel.y)).r+texture(depth,p-vec2(0.,depthPixel.y)).r);
 }
 void main(){
-  vec2 base=(uv-.5)*cover/zoom+.5+shift;
+  vec2 base=(uv-.5)*cover/zoom+center+shift;
   vec2 p=base;
   // Inverse depth-dependent displacement; conservative, no invented background.
   for(int i=0;i<3;i++){
@@ -28,18 +29,20 @@ void main(){
   }
   color=texture(photo,clamp(p,vec2(0.),vec2(1.)));
 }`;
-export function createMotionRenderer(canvas,photo,depth){
+export function createMotionRenderer(canvas,photo,depth,{releaseContext=false}={}){
   const gl=canvas.getContext("webgl2",{alpha:false,antialias:false,preserveDrawingBuffer:true,premultipliedAlpha:false});
   if(!gl)throw Error("WebGL2 nicht verfügbar. Kein automatischer 2D-Fallback.");
   const max=gl.getParameter(gl.MAX_TEXTURE_SIZE);
   if(Math.max(photo.width,photo.height,depth.width,depth.height)>max)throw Error("Textur überschreitet das GPU-Limit.");
   const shaders=[],textures=[];
-  let program=null,buffer=null;
+  let program=null,buffer=null,disposed=false;
   function dispose(){
+    if(disposed)return;disposed=true;
     for(const t of textures)gl.deleteTexture(t);
     for(const s of shaders)gl.deleteShader(s);
     if(buffer)gl.deleteBuffer(buffer);
     if(program)gl.deleteProgram(program);
+    if(releaseContext)gl.getExtension("WEBGL_lose_context")?.loseContext();
   }
   try{
     function shader(type,source){
@@ -63,13 +66,19 @@ export function createMotionRenderer(canvas,photo,depth){
       gl.uniform1i(loc(name),unit);
     }
     texture(0,photo,"photo");texture(1,depth,"depth");
-    const uniforms=Object.fromEntries(["cover","shift","differential","dolly","zoom","depthPixel"].map(n=>[n,loc(n)]));
+    const uniforms=Object.fromEntries(["cover","center","shift","differential","dolly","zoom","depthPixel"].map(n=>[n,loc(n)]));
     gl.uniform2f(uniforms.depthPixel,1/depth.width,1/depth.height);
-    return {draw(phase,mode,strength,depthEnabled=true){
-      if(gl.isContextLost())throw Error("WebGL-Kontext verloren");
+    return {draw(phase,mode,strength,depthEnabled=true,focus=null){
+      if(disposed||gl.isContextLost())throw Error("WebGL-Kontext verloren");
       const m=motionAt(mode,phase,strength,depthEnabled);
       gl.viewport(0,0,canvas.width,canvas.height);gl.useProgram(program);
-      gl.uniform2fv(uniforms.cover,coverScale(photo.width,photo.height,canvas.width,canvas.height));
+      const cover=coverScale(photo.width,photo.height,canvas.width,canvas.height);
+      gl.uniform2fv(uniforms.cover,cover);
+      // Application only: base focus within conservative available crop travel;
+      // reserve headroom for differential shift to avoid invented edge pixels.
+      const clamp=v=>Math.max(0,Math.min(1,v));
+      const center=focus?cover.map((v,i)=>{const s=clamp(strength/100),half=v/(2*1.10),margin=Math.min(.5,half+.04*s);return margin+(1-2*margin)*clamp(i===0?focus.focusX:1-focus.focusY);}):[.5,.5];
+      gl.uniform2fv(uniforms.center,center);
       gl.uniform2f(uniforms.shift,m.x,m.y);gl.uniform2f(uniforms.differential,m.dx,m.dy);
       gl.uniform1f(uniforms.dolly,m.dolly);gl.uniform1f(uniforms.zoom,m.zoom);
       gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
