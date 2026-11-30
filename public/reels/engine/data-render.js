@@ -11,7 +11,7 @@ export function drawDataScene(ctx,model,phase){
  function rect(x,y,w,h,color){if(w<=0||h<=0)return;ctx.fillStyle=color;ctx.fillRect(x,y,w,h);}
  function line(x1,y1,x2,y2,color=WHITE,width=7){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();}
  function dot(x,y,color=RED){ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,10,0,2*Math.PI);ctx.fill();}
- const label=model.standing?.team??model.match?.team??(model.filter.teamId?(model.bars?.[0]?.label??model.points?.[0]?.label??model.steps?.at(-1)?.bars?.[0]?.label??"MANNSCHAFT"):"GESAMTE SG");
+ const label=model.pair?.team??model.standing?.team??model.match?.team??(model.filter.teamId?(model.bars?.[0]?.label??model.points?.[0]?.label??model.steps?.at(-1)?.bars?.[0]?.label??"MANNSCHAFT"):"GESAMTE SG");
  text("SG HANDBALL NEUMÜNSTER",72,250,42,MUTED);rect(72,296,936,12,RED);
  text(model.title.toUpperCase(),72,375,76);text(label,72,445,50,MUTED);
  const period=(model.filter.from||model.filter.to?(model.filter.from||"…")+" – "+(model.filter.to||"…"):"Verfügbarer Datenstand")+(model.filter.last?" · MAX. "+model.filter.last+" SPIELE":"");
@@ -27,6 +27,19 @@ export function drawDataScene(ctx,model,phase){
   let prev={seconds:0,own:0,other:0};for(const g of state.goals){const old=prev.own-prev.other,next=g.own-g.other;line(x(prev.seconds),y(old),x(g.seconds),y(old),WHITE,6);line(x(g.seconds),y(old),x(g.seconds),y(next),WHITE,6);prev=g;}
   line(x(prev.seconds),y(prev.own-prev.other),x(state.seconds),y(prev.own-prev.other),WHITE,6);dot(x(state.seconds),y(prev.own-prev.other),GREEN);
   text("VERIFIZIERTE TORFOLGE · "+(f.quality==="warning"?"WEITERE DATENWARNUNG":"ENDSTAND & SPIELUHR GEPRÜFT"),72,1450,32,MUTED);
+ }else if(type==="opponent-check"){
+  const t=state.totals;
+  text("GEGEN "+model.pair.opponent,72,540,58,MUTED);
+  text(n(t.games)+" DIREKTE DUELLE",540,655,68,WHITE,936,"center");
+  [["SIEGE",t.wins,GREEN],["REMIS",t.draws,GRAY],["NIEDERLAGEN",t.losses,RED]].forEach(([label,value,color],i)=>{
+   const x=72+i*318;rect(x,735,300,210,"#2b466c");rect(x,735,300,8,color);text(label,x+150,785,40,MUTED,270,"center");text(n(value),x+150,875,100,WHITE,270,"center");
+  });
+  text(n(t.goalsFor)+" : "+n(t.goalsAgainst),540,1080,150,WHITE,936,"center");
+  text("TORE IN DER AUSWAHL",540,1180,46,MUTED,936,"center");
+  const latest=model.pair.rows.at(-1);
+  text("LETZTES DUELL IN DER AUSWAHL",72,1330,36,MUTED);
+  text(latest.date+" · "+latest.own+":"+latest.other,72,1395,54,WHITE);
+  text("NUR BELEGTE SPIELE MIT MANNSCHAFTS-ID",72,1450,32,MUTED);
  }else if(type==="count-up"||type==="result"){
   const own=type==="result"?state.own:state.totals.goalsFor,other=type==="result"?state.other:state.totals.goalsAgainst;
   text(type==="result"?model.match.team:"TORE",540,655,62,WHITE,936,"center");
