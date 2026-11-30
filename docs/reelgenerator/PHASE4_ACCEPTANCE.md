@@ -84,3 +84,43 @@ Stacked on the automatic team-only opponent source. Every future league fixture 
 
 ### Publication gate cleared
 Analytics commit 220cb3f74b4167e6bad8ed97c540c8c90adc06d5 published both Phase 4 backend contracts. matches.json and senior-match-flows.json share generatedAt 2026-11-30T20:48:28.555Z; the flow export contains 55 senior results, 48 verified, 4 rejected, 3 excluded, 1 warning, 3 comebacks, 2 recovered draws and 20 multi-lead-change games. upcoming-team-matches.json was published at 2026-11-30T20:48:29.132Z with 149 scheduled league fixtures. #109 merged as 65294eb4d67f24efca0547da243f637ac367f0c7 and therefore also contains/supersedes #107. #110 must pass a fresh full applicable CI run against this new main before merge.
+
+
+## Phase 4 technical closeout — 2026-11-30
+
+This section supersedes earlier candidate/pending wording above; those sections remain as implementation history.
+
+### Final merged implementation
+- #109 merged as `65294eb4d67f24efca0547da243f637ac367f0c7`. It includes and supersedes #107: automatic team-only opponent refresh, automatic validated senior-flow catalog, manual flow scenes without per-match detail reads, and evidence-backed retrospective flow stories.
+- #110 merged as `cab3e1b4ac099cd734d1f4cb18285c0d57560ac7`: balanced upcoming-opponent story suggestions using the same team-only frozen evidence and local SG-team rotation.
+- #107 is closed and marked merged because its complete head became reachable through #109.
+
+### Published backend contracts
+Analytics commit `220cb3f74b4167e6bad8ed97c540c8c90adc06d5` published both required contracts:
+- `matches.json` and `senior-match-flows.json`: identical `generatedAt` `2026-11-30T20:48:28.555Z`.
+- `senior-match-flows.json`: 55 finished senior results; 48 verified, 4 rejected, 3 excluded, 1 warning; 3 comeback wins, 2 recovered draws, 20 matches with at least two lead changes.
+- `upcoming-team-matches.json`: `generatedAt` `2026-11-30T20:48:29.132Z`, 149 scheduled league fixtures.
+No legacy upcoming-player payload is required by the new application path and adopting published senior flows makes no `match-analytics/<id>.json` request.
+
+### Fresh integrated CI against current main
+#110 was deliberately changed after #109 merged so GitHub produced a fresh pull-request merge context against the updated `main`. Exact head `db1ad044cac608f2ef07737c571d6e22f842b254` passed all applicable mandatory workflows:
+- Pull request QA: `46510508159`
+- Reel Foundation application: `46510508064`
+- Reel Foundation PWA lifecycle: `46510508422`
+- Reel Foundation storage: `46510508391`
+- Reel MVP original audio and trim: `46510508538`
+
+Evaluation-only or impact-excluded workflows remained skipped as designed.
+
+### Requirement status after closeout
+The safe functional gaps identified in the initial acceptance audit are implemented: independent scene-local snapshots, exact opponent-pair stories, aggregate-only automatic opponent refresh, exhaustive senior flow validation/publication, automatic evidence-backed flow stories, and balanced upcoming-opponent suggestions.
+
+Known boundaries remain deliberate:
+- DATA-10 individual youth statistics remain blocked until explicit editorial/legal clearance, an approved source/access boundary and retention/revocation rules exist. No new individual data was exposed.
+- A claim such as “Sieg gegen damaligen Tabellenführer” is not generated because the dated standings contract records only the SG team's historical position, not every opponent's historical position.
+- “Derby” is not inferred from club names or geography; an explicit derby definition/source would be required.
+- Physical iOS/iPadOS/Android device review, desktop-browser visual/editorial review with real SG productions, and Instagram end-to-end acceptance remain owner/device acceptance work. CI is not evidence for those physical checks.
+- No spectator analytics was added. No new dedicated template was added.
+- The Reel editor remains explicitly gated behind `?reel=true`.
+
+This closes the **technical implementation and automated verification of Phase 4 under the documented data/privacy boundaries**. It is not authorization for Phase 5, removal of the feature flag, public release, or individual-statistics work.
