@@ -8,3 +8,5 @@
 .draft-panel,#scene-form{border:1px solid var(--line);border-radius:12px;padding:12px;margin:16px 0;min-width:0}#draft-result{margin-top:12px}#draft-preview{display:block;width:min(100%,240px);height:auto;aspect-ratio:9/16;background:#20385b;margin:12px auto;border-radius:8px}#scene-form h4{margin:0}#draft-result .actions{margin-top:8px}
 
 #timing-form{border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0;min-width:0}.scene-grip{display:block;color:#546277;font-size:.8rem;cursor:grab;user-select:none}.scene-drop{outline:2px solid #cf3d48;outline-offset:2px}#scene-replacements{margin:12px 0;display:grid;gap:8px}#motion-regenerate{margin-bottom:10px}
+
+.crop-panel{border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0;min-width:0}.crop-panel h4{margin:0}#crop-report{overflow-wrap:anywhere}

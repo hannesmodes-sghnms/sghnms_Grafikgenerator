@@ -34,6 +34,8 @@ const exactReel=u=>{const f=u.searchParams.getAll("reel");return f.length===1&&f
 const isReelPage=u=>u.origin===rootScope.origin&&(u.pathname===reelRoot.pathname||u.pathname===reelRoot.pathname+"index.html");
 const isFlaggedRoot=u=>u.origin===rootScope.origin&&(u.pathname===rootScope.pathname||u.pathname===rootScope.pathname+"index.html")&&exactReel(u);
 const isReelClient=u=>(isReelPage(u)&&exactReel(u))||isFlaggedRoot(u);
+const isReelInferenceWorker=u=>u.origin===rootScope.origin&&u.pathname===new URL("media/person-worker.js",reelRoot).pathname;
+const isInferenceResource=u=>u.pathname.startsWith(new URL("../vendor/reel-depth/v1/runtime/",reelRoot).pathname)||u.pathname.startsWith(new URL("../vendor/reel-person/v1/",reelRoot).pathname)||u.pathname===new URL("../reel-poc/crop/person-core.js",reelRoot).pathname||u.pathname===new URL("../reel-poc/crop/person-worker.js",reelRoot).pathname;
 const digest=async b=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",b)),v=>v.toString(16).padStart(2,"0")).join("");
 async function verifiedReel(url,a){
  const response=await fetch(url,{cache:"no-store",credentials:"omit"});
@@ -227,7 +229,10 @@ self.addEventListener("fetch", (event) => {
     event.respondWith((async()=>{
       const client=event.clientId?await self.clients.get(event.clientId):null;
       const from=client?.url?new URL(client.url):null;
-      if(from&&isReelClient(from))return reelResponse(url.href);
+      if(from&&(isReelClient(from)||isReelInferenceWorker(from)))return reelResponse(url.href);
+      // Some engines omit clientId on dedicated worker module/dependency fetches.
+      // Restrict the fallback to version-pinned inference resources and only the active pack.
+      if(!from&&isInferenceResource(url)&&(await reelStatus()).provisioned)return reelResponse(url.href);
       if(from&&isReelPage(from))return reelResponse(url.href);
       return staleWhileRevalidate(request);
     })());

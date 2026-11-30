@@ -67,10 +67,10 @@ export function editScene(raw,id,action){
    const m=p.media.find(m=>m.id===s.mediaRefs[0]);
    const trim=s.trim?{startFrame:s.trim.startFrame,endFrameExclusive:s.trim.startFrame+d}:null;
    if(trim&&trim.endFrameExclusive>m.sourceFrames)throw Error("Szenendauer überschreitet den Videoclip.");
-   const layout={...s.layout,type:action.layout},motion={type:action.motionType,direction:action.direction,intensity:action.intensity};
+   const layout={...s.layout,type:action.layout,focusX:action.focusX??s.layout.focusX,focusY:action.focusY??s.layout.focusY},motion={type:action.motionType,direction:action.direction,intensity:action.intensity};
    const overrides=new Set(s.manualOverrides);
    if(d!==s.durationFrames){overrides.add("duration");if(trim)overrides.add("trim");}
-   if(layout.type!==s.layout.type)overrides.add("layout");
+   if(JSON.stringify(layout)!==JSON.stringify(s.layout))overrides.add("layout");
    if(JSON.stringify(motion)!==JSON.stringify(s.motion))overrides.add("motion");
    scenes[i]={...s,durationFrames:d,trim,layout,motion,manualOverrides:[...overrides]};break;
   }
@@ -105,4 +105,9 @@ export function regenerateMotion(raw,id=null){
   changed++;return {...s,motion};
  });
  return {project:withScenes(p,scenes),changed};
+}
+
+export function cropEligible(project,scene,{explicit=false}={}){
+ const m=project.media.find(m=>m.id===scene.mediaRefs[0]);
+ return scene.enabled&&!scene.locked&&scene.mediaRefs.length===1&&m?.kind==="image"&&scene.motion.type!=="parallax"&&(explicit||!scene.manualOverrides.some(k=>k==="layout"||k==="motion"));
 }
