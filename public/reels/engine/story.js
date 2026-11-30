@@ -1,6 +1,7 @@
 // Rule-based editorial suggestions, no inferred event or season coverage.
 // Local rotation counts explicit adoption, never views or publication.
-import {freezeData,selectData,resultTotals,normalizeFilter,normalizeDataSnapshot} from "./data-catalog.js";
+import {freezeData,selectData,resultTotals,normalizeFilter,normalizeDataSnapshot,berlinDataDay} from "./data-catalog.js";
+import {selectUpcoming,createUpcomingView} from "./upcoming.js";
 import {flowFacts} from "./match-flow.js";
 const KEY="sghnms-reel-story-rotation-v1",MAX=500;
 const chronological=(a,b)=>a.date.localeCompare(b.date)||a.id.length-b.id.length||a.id.localeCompare(b.id);
@@ -92,4 +93,30 @@ export function adoptStory(catalog,filter,rotation,id,snapshots=[]){
  // last-X selection can contain fewer than X matches for the chosen team.
  const snapshot=story.evidence??freezeData({...catalog,rows:story.rows},story.filter);
  return {snapshot,view:{...story.view,headline:story.headline.slice(0,100)},teamId:story.teamId};
+}
+
+
+export function upcomingStorySuggestions(catalog,rawFilter={},rotation=[]){
+ if(catalog?.kind!=="upcoming")return [];
+ const filter={teamId:rawFilter.teamId??"",group:rawFilter.group??"",from:rawFilter.from??"",to:rawFilter.to??""};
+ const rows=selectUpcoming(catalog,filter,berlinDataDay(catalog.generatedAt)).filter(r=>r.profile?.season.games>0);
+ const history=new Map(rotation.map(r=>[r.teamId,r])),groups=new Map();
+ for(const r of rows){const list=groups.get(r.teamId)??[];list.push(r);groups.set(r.teamId,list);}
+ const buckets=[];
+ for(const [teamId,list] of groups){
+  list.sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)||a.id.localeCompare(b.id));
+  const topics=list.map(r=>{
+   const x=r.profile.season,place=r.home?"Heimspiel":"Auswärtsspiel";
+   return {id:teamId+":upcoming:"+r.id,teamId,team:r.team,rule:"upcoming",priority:50,headline:r.team+" · Gegnercheck "+r.opponent,detail:r.date+" · "+r.time+" Uhr · "+place+" · Gegnerbilanz: "+x.games+" Spiele · "+x.wins+" Siege · "+x.draws+" Remis · "+x.losses+" Niederlagen · "+x.goalsFor+":"+x.goalsAgainst+" Tore.",matchId:r.id};
+  });
+  const h=history.get(teamId);buckets.push({teamId,team:list[0].team,count:h?.count??0,last:h?.last??0,topics});
+ }
+ // Same team rotation as retrospective stories. Fixture date is only a
+ // deterministic tie-breaker after adoption balance, never sporting strength.
+ buckets.sort((a,b)=>a.count-b.count||a.last-b.last||a.topics[0].detail.localeCompare(b.topics[0].detail)||a.team.localeCompare(b.team,"de")||a.teamId.localeCompare(b.teamId));
+ const output=[];for(let i=0;i<Math.max(0,...buckets.map(b=>b.topics.length));i++)for(const b of buckets)if(b.topics[i])output.push(b.topics[i]);return output;
+}
+export function adoptUpcomingStory(catalog,filter,rotation,id){
+ const story=upcomingStorySuggestions(catalog,filter,rotation).find(s=>s.id===id);if(!story)throw Error("Kommendes Thema nicht mehr verfügbar. Bitte erneut auswählen.");
+ return {view:createUpcomingView(catalog,story.matchId,story.headline,berlinDataDay(catalog.generatedAt)),teamId:story.teamId};
 }
