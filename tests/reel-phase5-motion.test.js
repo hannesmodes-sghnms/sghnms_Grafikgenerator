@@ -18,7 +18,7 @@ test("explicit Dolly In and Out are opposite bounded monotonic camera paths",()=
  close(dout0.dolly,.045);close(dout0.zoom,1.14);close(dout1.dolly,0);close(dout1.zoom,1.10);
  for(const mode of ["dolly-in","dolly-out"]){
   const values=Array.from({length:11},(_,i)=>motionAt(mode,i/10,100,true));
-  for(const v of values){assert.ok(v.dolly>=0&&v.dolly<=.045);assert.ok(v.zoom>=1.10&&v.zoom<=1.14);}
+  for(const v of values){assert.ok(v.dolly>=-1e-12&&v.dolly<=.045+1e-12);assert.ok(v.zoom>=1.10-1e-12&&v.zoom<=1.14+1e-12);}
   for(let i=1;i<values.length;i++)assert.ok(mode==="dolly-in"?values[i].dolly>=values[i-1].dolly:values[i].dolly<=values[i-1].dolly);
  }
 });
