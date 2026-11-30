@@ -80,3 +80,7 @@ Die Story Engine schlägt direkte Gegnerbilanzen ab zwei Begegnungen innerhalb d
 
 ### Automatische Mannschafts-Gegnerprofile (Kandidat)
 Der Reelgenerator aktualisiert beim Öffnen neben den vier bestehenden aggregierten Quellen auch upcoming-team-matches.json. Manuelle Aktualisierung bleibt möglich. Bei fehlender oder fehlerhafter Quelle bleibt der letzte gültige lokale Datenstand verfügbar; ohne lokalen Stand wird die Quelle als nicht verfügbar angezeigt. Kein Rückgriff auf den bisherigen Netzwerkexport mit individuellen Torschützen. Bereits eingefrorene Szenen behalten ihre ursprüngliche Quelle. Die Umstellung wird erst nach Veröffentlichung des Backend-Vertrags freigegeben.
+
+
+### Automatische verifizierte Senior-Torverläufe (Kandidat)
+Nach Veröffentlichung von senior-match-flows.json wird dieser Katalog beim Öffnen des Reel-Editors automatisch zusammen mit den anderen aggregierten Daten geladen. Im Bereich „Verifizierte Torverläufe“ erscheinen nur Spiele, deren Mannschaft, Gegner-ID, Datum, Heim/Auswärts-Zuordnung, Endstand und Datenzeitpunkt exakt zum aktuellen matches.json passen. Die Torfolge und Story-Fakten werden im Browser nochmals validiert. Beim Übernehmen wird keine einzelne match-analytics-Datei abgerufen. Die Story Engine kann dadurch Aufholsiege, aufgeholte Remis und Führungswechsel aus allen veröffentlichten verifizierten Seniorenspielen des gewählten Filters vorschlagen. Bereits eingefrorene ältere Torverläufe bleiben kompatibel und offline nutzbar.
