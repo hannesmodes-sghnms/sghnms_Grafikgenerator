@@ -124,3 +124,20 @@ Known boundaries remain deliberate:
 - The Reel editor remains explicitly gated behind `?reel=true`.
 
 This closes the **technical implementation and automated verification of Phase 4 under the documented data/privacy boundaries**. It is not authorization for Phase 5, removal of the feature flag, public release, or individual-statistics work.
+
+
+## Live owner-acceptance harness candidate
+
+A read-only live acceptance workflow now complements synthetic CI. It targets the actually published GitHub Pages opt-in URL with the exact `?reel=true` gate and the public analytics contracts. It does not refresh, write or publish backend data.
+
+Checks:
+- deployment contains the Phase 4 flow catalog and upcoming-story implementation before proceeding;
+- six and only six aggregate analytics routes are read after deliberate Reel-tab entry; zero analytics reads before entry, no legacy `upcoming-matches.json` or per-match `match-analytics/<id>.json` request;
+- live `matches.json` and `senior-match-flows.json` share one exact generatedAt and classify every finished senior result;
+- team-only upcoming and senior-flow contracts contain none of the blocked individual/player keys;
+- published flow count and upcoming profile counts appear in the actual editor;
+- Desktop 1280×900 and mobile 390×844 have no page/host horizontal overflow and produce screenshots;
+- a real-data senior results selection creates and fully exports a 15-second 1080×1920/30fps AVC MP4, verified with ffprobe;
+- the same project is extended to a 90-second mixed data + locally generated image timeline. Total duration and scene boundaries are read back from IndexedDB and five full-HD preview positions across the 2700-frame timeline are rendered and hashed. The 90-second timeline is sampled rather than fully encoded to avoid spending CI minutes on redundant codec coverage already exercised elsewhere.
+
+Evidence contains only the generated QA image, screenshots, technical JSON report and the test MP4. No private media or individual statistics. This remains browser emulation on GitHub's Linux runner, not physical iOS/iPadOS/Android, Safari/WebKit or an Instagram upload test.
