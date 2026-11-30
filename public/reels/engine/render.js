@@ -116,6 +116,10 @@ export async function createRenderer({project,canvas,loadOriginal,signal,exporti
   // a narrow portrait canvas. Contain deliberately retains background.
   const overscan=angle&&options.mode==="cover"?Math.max(Math.abs(Math.cos(angle))+r.h/r.w*Math.abs(Math.sin(angle)),Math.abs(Math.cos(angle))+r.w/r.h*Math.abs(Math.sin(angle))):1;
   const f=fit(im.width,im.height,r.w,r.h,{...options,zoom:(options.zoom??1)*overscan});
+  if(angle&&options.mode==="cover"){
+   const bw=Math.abs(Math.cos(angle))*r.w+Math.abs(Math.sin(angle))*r.h,bh=Math.abs(Math.sin(angle))*r.w+Math.abs(Math.cos(angle))*r.h;
+   const left=(r.w-bw)/2,top=(r.h-bh)/2;f.x=Math.max(left+bw-f.w,Math.min(left,f.x));f.y=Math.max(top+bh-f.h,Math.min(top,f.y));
+  }
   ctx.save();ctx.beginPath();ctx.rect(r.x,r.y,r.w,r.h);ctx.clip();
   if(angle){ctx.translate(r.x+r.w/2,r.y+r.h/2);ctx.rotate(angle);ctx.translate(-r.x-r.w/2,-r.y-r.h/2);}
   ctx.drawImage(im,r.x+f.x,r.y+f.y,f.w,f.h);ctx.restore();

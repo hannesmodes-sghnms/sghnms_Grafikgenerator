@@ -58,7 +58,7 @@ export function normalizeProject(raw){
  const p=object(raw,["schemaVersion","projectId","title","template","seed","output","timingMode","fixedFrames","globalMotionIntensity","media","dataSnapshot","scenes","cover"],"project");
  const projectId=id(p.projectId,"project ID"),template=object(p.template,["id","version"],"template"),output=object(p.output,["width","height","fps","codecPreference","quality"],"output");
  if(output.width!==1080||output.height!==1920||output.fps!==FPS)fail("Foundation supports 1080x1920 at 30 fps only");
- if(template.version!==1)fail("Unsupported template version");
+ if(![1,2].includes(template.version))fail("Unsupported template version");
  const media=array(p.media,1000,"project media").map(m=>readMedia(m,projectId));unique(media.map(m=>m.id),"media ID");
  const byId=new Map(media.map(m=>[m.id,m])),scenes=array(p.scenes,MAX_FRAMES,"scenes").map(s=>readScene(s,byId));unique(scenes.map(s=>s.id),"scene ID");
  const total=scenes.reduce((n,s)=>n+(s.enabled?s.durationFrames:0),0);integer(total,0,MAX_FRAMES,"total duration");
@@ -70,10 +70,10 @@ export function normalizeProject(raw){
  const cover=object(p.cover,["type","frame"],"cover");choice(cover.type,["frame"],"cover type");
  if(total===0&&cover.frame!==null||total>0&&cover.frame===null)fail("Cover frame requires non-empty timeline");
  if(total>0)integer(cover.frame,0,total-1,"cover frame");
- return {schemaVersion:SCHEMA_VERSION,projectId,title:text(p.title,80,"project title"),template:{id:choice(template.id,TEMPLATE_IDS,"template ID"),version:1},seed:integer(p.seed,0,0xffffffff,"seed"),output:{width:1080,height:1920,fps:FPS,codecPreference:choice(output.codecPreference,["hevc","avc"],"codec preference"),quality:choice(output.quality,["compact","standard","high"],"quality")},timingMode,fixedFrames,globalMotionIntensity:number(p.globalMotionIntensity,0,1,"global motion intensity"),media,dataSnapshot:null,scenes,cover:{type:"frame",frame:cover.frame}};
+ return {schemaVersion:SCHEMA_VERSION,projectId,title:text(p.title,80,"project title"),template:{id:choice(template.id,TEMPLATE_IDS,"template ID"),version:template.version},seed:integer(p.seed,0,0xffffffff,"seed"),output:{width:1080,height:1920,fps:FPS,codecPreference:choice(output.codecPreference,["hevc","avc"],"codec preference"),quality:choice(output.quality,["compact","standard","high"],"quality")},timingMode,fixedFrames,globalMotionIntensity:number(p.globalMotionIntensity,0,1,"global motion intensity"),media,dataSnapshot:null,scenes,cover:{type:"frame",frame:cover.frame}};
 }
 export function createProject({projectId,title="Neues Reel",templateId="dynamic-sports",seed=0}){
- return normalizeProject({schemaVersion:1,projectId,title,template:{id:templateId,version:1},seed,output:{width:1080,height:1920,fps:30,codecPreference:"hevc",quality:"standard"},timingMode:"flexible",fixedFrames:null,globalMotionIntensity:.65,media:[],dataSnapshot:null,scenes:[],cover:{type:"frame",frame:null}});
+ return normalizeProject({schemaVersion:1,projectId,title,template:{id:templateId,version:2},seed,output:{width:1080,height:1920,fps:30,codecPreference:"hevc",quality:"standard"},timingMode:"flexible",fixedFrames:null,globalMotionIntensity:.65,media:[],dataSnapshot:null,scenes:[],cover:{type:"frame",frame:null}});
 }
 export function createScene({sceneId,mediaId,durationFrames=90,trim=null}){
  return {id:sceneId,durationFrames,enabled:true,locked:false,mediaRefs:[mediaId],layout:{type:"contain",focusX:.5,focusY:.5},motion:{type:"none",direction:"none",intensity:1},transitionOut:{type:"cut"},trim,originalAudioEnabled:false,textOverlays:[],manualOverrides:[]};
