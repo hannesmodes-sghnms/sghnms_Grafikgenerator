@@ -1,10 +1,8 @@
 // Use the existing anonymous person detector geometry; no identity or boxes persisted.
 import {normalizeProject} from "./project.js";
 import {personPlan} from "../../reel-poc/crop/person-core.js";
-export function cropEligible(project,scene,{explicit=false}={}){
- const m=project.media.find(m=>m.id===scene.mediaRefs[0]);
- return scene.enabled&&!scene.locked&&scene.mediaRefs.length===1&&m?.kind==="image"&&scene.motion.type!=="parallax"&&(explicit||!scene.manualOverrides.some(k=>k==="layout"||k==="motion"));
-}
+import {cropEligible} from "./edit.js";
+export {cropEligible};
 export function recommendCrop(media,boxes){
  if(media.kind!=="image"||!Array.isArray(boxes))throw Error("Motivanalyse benötigt ein Foto.");
  const aspect=9/16,axis=media.width/media.height>=aspect?"x":"y";

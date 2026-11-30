@@ -106,3 +106,8 @@ export function regenerateMotion(raw,id=null){
  });
  return {project:withScenes(p,scenes),changed};
 }
+
+export function cropEligible(project,scene,{explicit=false}={}){
+ const m=project.media.find(m=>m.id===scene.mediaRefs[0]);
+ return scene.enabled&&!scene.locked&&scene.mediaRefs.length===1&&m?.kind==="image"&&scene.motion.type!=="parallax"&&(explicit||!scene.manualOverrides.some(k=>k==="layout"||k==="motion"));
+}

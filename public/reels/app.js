@@ -1,8 +1,7 @@
 import {createProject,createScene,MAX_FRAMES} from "./engine/project.js";
 import {compileTimeline} from "./engine/timeline.js";
 import {generateDrafts} from "./engine/drafts.js";
-import {editScene,setTiming,appendScene,regenerateMotion} from "./engine/edit.js";
-import {cropEligible,applyCrop} from "./engine/smart-crop.js";
+import {editScene,setTiming,appendScene,regenerateMotion,cropEligible} from "./engine/edit.js";
 import {saveProject,getProject,listProjects,deleteProject,storageEstimate,getOriginal} from "./storage/projects.js";
 import {inspectMedia} from "./media/import.js";
 import {attachOffline} from "./offline.js";
@@ -103,7 +102,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  async function smartCrop(id){await rendering(async signal=>{
   const e=current,explicit=id!==null,eligible=e.project.scenes.filter(s=>(!explicit||s.id===id)&&cropEligible(e.project,s,{explicit}));
   if(!eligible.length)throw Error("Keine geeigneten Fotoszenen.");
-  const {analyzePhoto}=await import("./media/person-client.js"),results=new Map();let project=e.project,covered=0,contained=0,persons=0;
+  const {analyzePhoto}=await import("./media/person-client.js"),{applyCrop}=await import("./engine/smart-crop.js"),results=new Map();let project=e.project,covered=0,contained=0,persons=0;
   for(let i=0;i<eligible.length;i++){
    if(signal.aborted)throw new DOMException("Abgebrochen","AbortError");
    const s=eligible[i],m=e.project.media.find(m=>m.id===s.mediaRefs[0]);

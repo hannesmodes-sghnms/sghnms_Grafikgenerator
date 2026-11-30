@@ -1,6 +1,13 @@
 const {chromium}=require(process.env.PLAYWRIGHT_PATH),fs=require("node:fs"),path=require("node:path"),http=require("node:http"),os=require("node:os"),assert=require("node:assert/strict"),{execFileSync}=require("node:child_process"),{createHash}=require("node:crypto");
-const root=path.resolve("dist"),tmp=fs.mkdtempSync(path.join(os.tmpdir(),"reel-foundation-app-")),mime={".js":"text/javascript",".mjs":"text/javascript",".html":"text/html",".css":"text/css",".json":"application/json"};
+const root=path.resolve("dist"),tmp=fs.mkdtempSync(path.join(os.tmpdir(),"reel-foundation-app-")),mime={".js":"text/javascript",".mjs":"text/javascript",".html":"text/html",".css":"text/css",".json":"application/json",".wasm":"application/wasm"};
 const server=http.createServer((req,res)=>{const u=new URL(req.url,"http://localhost"),f=path.resolve(root,"."+u.pathname+(u.pathname.endsWith("/")?"index.html":""));if(!f.startsWith(root+path.sep)||!fs.existsSync(f))return res.writeHead(404).end();res.setHeader("Content-Type",mime[path.extname(f)]||"application/octet-stream");fs.createReadStream(f).pipe(res);});
+
+async function cropFixture(){
+ const r=await fetch("https://raw.githubusercontent.com/scikit-image/scikit-image/v0.25.2/skimage/data/astronaut.png",{signal:AbortSignal.timeout(30000)});
+ if(!r.ok)throw Error("Public domain fixture HTTP "+r.status);
+ const b=Buffer.from(await r.arrayBuffer());assert.equal(createHash("sha1").update("blob "+b.length+"\0").update(b).digest("hex"),"834cda0012478c5edc8d43bade96d315dedeaab4");return b;
+}
+
 async function main(){
  const clip=path.join(tmp,"clip.mp4");execFileSync("ffmpeg",["-v","error","-f","lavfi","-i","color=c=red:s=320x240:r=25:d=2","-c:v","libx264","-pix_fmt","yuv420p","-movflags","+faststart",clip]);
  await new Promise(r=>server.listen(0,"127.0.0.1",r));const origin="http://127.0.0.1:"+server.address().port,b=await chromium.launch({channel:"chrome",headless:true,args:["--no-sandbox","--disable-dev-shm-usage"]});
@@ -108,6 +115,27 @@ async function main(){
  const afterRegen=await read();assert.deepEqual(afterRegen.project.scenes.slice(0,3),preRegen.project.scenes.slice(0,3));assert.notDeepEqual(afterRegen.project.scenes[3].motion,preRegen.project.scenes[3].motion);assert.deepEqual(afterRegen.project.media,preRegen.project.media);
  await p.reload();await p.locator("#projects li").getByRole("button",{name:"Öffnen"}).click();await p.waitForFunction(()=>document.querySelectorAll("#scenes li").length===4&&!document.getElementById("files").disabled);assert.deepEqual(await read(),afterRegen);
  console.log("MVP_SCENE_CONTROL_RESULT",JSON.stringify({fixedTarget:target,exactRedistribution:true,lockedConflictAtomic:true,flexible:true,mediumExchange:true,dragSort:true,protectedRegen:true,automaticMotionRegen:true,reopen:true}));
+ // Real pinned YOLOX inference through the application UI, not a mock.
+ assert.ok(!requests.some(u=>/\/vendor\/reel-person\/|\/vendor\/reel-depth\/v1\/runtime\//.test(u)),"No model before deliberate analysis");
+ const sample=await cropFixture(),photos=await p.evaluate(async png=>{
+  const i=new Image();i.src="data:image/png;base64,"+png;await i.decode();const output=[];
+  for(const kind of ["right","group","blank"]){const c=document.createElement("canvas");c.width=1200;c.height=640;const x=c.getContext("2d");x.fillStyle="#a4a4a4";x.fillRect(0,0,1200,640);
+   if(kind==="right"){for(let j=0;j<20;j++){x.fillStyle=j%2?"#111":"#eee";x.fillRect(j*23,0,23,640);}x.drawImage(i,690,64,512,512);}
+   if(kind==="group"){x.drawImage(i,10,90,480,480);x.drawImage(i,710,90,480,480);}
+   output.push(c.toDataURL("image/png").split(",")[1]);
+  }return output;
+ },sample.toString("base64"));
+ await p.locator("#new-title").fill("Smart Crop CI");await p.locator("#template").selectOption("dynamic-sports");await p.locator("#create-project").click();await p.waitForFunction(()=>document.getElementById("project-title").textContent==="Smart Crop CI"&&!document.getElementById("files").disabled);
+ await p.locator("#files").setInputFiles(photos.map((s,i)=>({name:"photo-"+i+".png",mimeType:"image/png",buffer:Buffer.from(s,"base64")})));await p.waitForFunction(()=>document.getElementById("status").textContent.includes("3 von 3 Dateien lokal importiert.")&&!document.getElementById("files").disabled);
+ for(let i=0;i<3;i++){await p.locator("#media li").nth(i).getByRole("button",{name:"Szene hinzufügen"}).click();await p.waitForFunction(n=>document.querySelectorAll("#scenes li").length===n&&!document.getElementById("files").disabled,i+1);}
+ const beforeCrop=await read();
+ await p.locator("#smart-crop-all").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Smart Crop gespeichert."&&!document.getElementById("files").disabled,{},{timeout:180000});
+ let cropped=await read();assert.equal(cropped.project.scenes[1].layout.type,"contain");assert.equal(cropped.project.scenes[2].layout.type,"contain");assert.ok(cropped.project.scenes.every(s=>s.motion.type==="none"&&s.manualOverrides.includes("layout")&&s.manualOverrides.includes("motion")));assert.deepEqual(cropped.project.media,beforeCrop.project.media);assert.equal(cropped.project.scenes.reduce((n,s)=>n+s.durationFrames,0),270);
+ const report=await p.locator("#crop-report").textContent();const counts=report.match(/(\d+) erkannte Personenregionen/);assert.ok(counts&&Number(counts[1])>=3,report);if(cropped.project.scenes[0].layout.type==="cover")assert.ok(cropped.project.scenes[0].layout.focusX>.5);
+ assert.equal(await p.locator("#smart-crop-all").isDisabled(),true);
+ await p.locator("#scenes li").first().getByRole("button",{name:"Bearbeiten",exact:true}).click();await p.locator("#scene-layout").selectOption("cover");await p.locator("#scene-focus-x").fill("0.8");await p.locator("#scene-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Szeneneinstellungen gespeichert."&&!document.getElementById("scene-save").disabled);cropped=await read();assert.equal(cropped.project.scenes[0].layout.focusX,.8);
+ await p.reload();await p.locator("#projects li").filter({hasText:"Smart Crop CI"}).getByRole("button",{name:"Öffnen"}).click();await p.waitForFunction(()=>document.getElementById("project-title").textContent==="Smart Crop CI"&&!document.getElementById("files").disabled);assert.deepEqual(await read(),cropped);
+ console.log("MVP_SMART_CROP_RESULT",JSON.stringify({realModel:true,detectedRegions:Number(counts[1]),groupContain:true,blankContain:true,manualFocus:.8,reopen:true,originalMetadataPreserved:true,report}));
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.deepEqual(nonRead,[]);
  console.log("FOUNDATION_APP_RESULT",JSON.stringify({browser:b.version(),flagIsolation:true,validImports:2,invalidRejected:1,originalHashesMatch:true,source25fpsSampledAt30:true,sceneFrames:[90,60],reopen:true,rename:true,scopedDelete:true,mobileWidth:390,externalRequests:0,nonReadRequests:0,pageErrors:0}));
  }finally{await b.close();server.close();server.closeAllConnections();fs.rmSync(tmp,{recursive:true,force:true});}}

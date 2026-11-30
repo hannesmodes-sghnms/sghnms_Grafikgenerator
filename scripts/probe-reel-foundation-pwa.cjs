@@ -1,6 +1,6 @@
 const {chromium}=require(process.env.PLAYWRIGHT_PATH),fs=require("node:fs"),fsp=require("node:fs/promises"),path=require("node:path"),http=require("node:http"),os=require("node:os"),assert=require("node:assert/strict"),{execFileSync}=require("node:child_process"),{createHash}=require("node:crypto"),{pathToFileURL}=require("node:url");
 const root=path.resolve("dist"),tmp=fs.mkdtempSync(path.join(os.tmpdir(),"reel-pwa-")),second=path.join(tmp,"v2"),prefix="/sghnms_Grafikgenerator",app=prefix+"/reels/",hits=[];
-const mime={".js":"text/javascript",".mjs":"text/javascript",".html":"text/html",".css":"text/css",".json":"application/json",".png":"image/png",".ttf":"font/ttf",".txt":"text/plain"};
+const mime={".js":"text/javascript",".mjs":"text/javascript",".html":"text/html",".css":"text/css",".json":"application/json",".png":"image/png",".ttf":"font/ttf",".txt":"text/plain",".wasm":"application/wasm"};
 let variant="v1";
 const server=http.createServer((req,res)=>{
  const u=new URL(req.url,"http://localhost");hits.push(u.pathname);
@@ -16,7 +16,15 @@ const server=http.createServer((req,res)=>{
  fs.createReadStream(chosen).pipe(res);
 });
 const hash=b=>createHash("sha256").update(b).digest("hex");
+
+async function cropFixture(){
+ const r=await fetch("https://raw.githubusercontent.com/scikit-image/scikit-image/v0.25.2/skimage/data/astronaut.png",{signal:AbortSignal.timeout(30000)});
+ if(!r.ok)throw Error("Public domain fixture HTTP "+r.status);
+ const b=Buffer.from(await r.arrayBuffer());assert.equal(createHash("sha1").update("blob "+b.length+"\0").update(b).digest("hex"),"834cda0012478c5edc8d43bade96d315dedeaab4");return b;
+}
+
 async function main(){
+ const cropPhoto=await cropFixture();
  const v1=JSON.parse(fs.readFileSync(path.join(root,"reels","pack.json"),"utf8"));assert.ok(!fs.existsSync(path.join(root,"reels","sw.js")));assert.ok(!fs.existsSync(path.join(root,"reels","manifest.json")));const manifest=JSON.parse(fs.readFileSync(path.join(root,"manifest.json"),"utf8"));assert.equal(manifest.id,"./");assert.equal(manifest.start_url,"./");assert.equal(manifest.scope,"./");
  for(const a of v1.assets){const file=path.resolve(root,"reels",a.path),dest=path.resolve(second,"reels",a.path);assert.ok(file.startsWith(root+path.sep));assert.ok(dest.startsWith(second+path.sep));assert.equal(hash(fs.readFileSync(file)),a.sha256);await fsp.mkdir(path.dirname(dest),{recursive:true});await fsp.copyFile(file,dest);}
  const idx=path.join(second,"reels","index.html"),html=fs.readFileSync(idx,"utf8").replace('name="reel-app-pack" content="'+v1.version+'"','name="reel-app-pack" content="development"');
@@ -102,6 +110,16 @@ async function main(){
   const fixed=await integrated.evaluate(async base=>{const api=await import(base+"/reels/storage/projects.js"),row=(await api.listProjects()).find(x=>x.title==="Offline Entwürfe");return (await api.getProject(row.projectId)).project;},prefix);
   assert.equal(fixed.fixedFrames,100);assert.equal(fixed.scenes[0].durationFrames,100);assert.equal(fixed.scenes[0].mediaRefs.length,2);
   console.log("MVP_SCENE_CONTROL_OFFLINE_RESULT",JSON.stringify({fixedFrames:100,regenerated:true,mediaPreserved:true}));
+  // Actual local person model inference after origin shutdown, from the same root tab.
+  await host.locator("#new-title").fill("Offline Smart Crop");await host.locator("#template").selectOption("dynamic-sports");await host.locator("#create-project").click();
+  await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("project-title")?.textContent==="Offline Smart Crop"&&!s.getElementById("files").disabled;});
+  await host.locator("#files").setInputFiles({name:"public-domain.png",mimeType:"image/png",buffer:cropPhoto});await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("status")?.textContent.includes("1 von 1 Dateien lokal importiert.")&&!s.getElementById("files").disabled;});
+  await host.locator("#media li").first().getByRole("button",{name:"Szene hinzufügen"}).click();await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.querySelectorAll("#scenes li").length===1&&!s.getElementById("smart-crop-all").disabled;});
+  await host.locator("#smart-crop-all").click();await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("status")?.textContent==="Smart Crop gespeichert."&&!s.getElementById("files").disabled;},{},{timeout:90000});
+  const cropReport=await host.locator("#crop-report").textContent(),counts=cropReport.match(/(\d+) erkannte Personenregionen/);assert.ok(counts&&Number(counts[1])>=1,cropReport);
+  await host.locator("#export-cover").click();await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s&&!s.getElementById("export-download").hidden&&!s.getElementById("export-cover").disabled;});
+  const sc=integrated.waitForEvent("download");await host.locator("#export-download").click();const scPath=path.join(tmp,"smart-crop.png");await(await sc).saveAs(scPath);const scBytes=fs.readFileSync(scPath);assert.equal(scBytes.readUInt32BE(16),1080);assert.equal(scBytes.readUInt32BE(20),1920);
+  console.log("MVP_SMART_CROP_OFFLINE_RESULT",JSON.stringify({actualModel:true,regions:Number(counts[1]),cover:true,originHits:hits.length-before}));
   assert.equal(hits.length,before);assert.deepEqual(external,[]);assert.deepEqual(nonRead,[]);assert.deepEqual(errors,[]);
   console.log("FOUNDATION_PWA_RESULT",JSON.stringify({browser:b.version(),assets:v2.assets.length,bytes:pack1.bytes,oldVersion:v1.version,newVersion:v2.version,corruptRejected:true,waitingWhileExport:true,singleSharedWorker:true,lazyGraphics:true,graphicsDataAndPocCachesPreserved:true,repair:true,offlineReopen:true,originalHashesMatch:true,offlineEdit:true,fontsLoaded:true,offlineFrames:150,fullDecode:true,offlineOriginHits:0,externalRequests:0,nonReadRequests:0,pageErrors:0}));
  }finally{await b.close();if(server.listening){server.close();server.closeAllConnections();}fs.rmSync(tmp,{recursive:true,force:true});}}
