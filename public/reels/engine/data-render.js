@@ -1,6 +1,7 @@
 // Shared logical 1080 x 1920 canvas; preview/export use the same frame clock.
-import {dataViewAt} from "./data-motion.js";
+import {dataViewAt,dayISO} from "./data-motion.js";
 const NAVY="#20385b",RED="#cf3d48",WHITE="#ffffff",MUTED="#b6c4d6",GREEN="#52bb91",GRAY="#a6b1c1";
+const shortDate=v=>v.slice(8,10)+"."+v.slice(5,7)+".";
 const n=v=>String(v).replace(/\B(?=(\d{3})+(?!\d))/g,".");
 const scopeLabel={league:"LIGA",all:"LIGA + TURNIERE",tournament:"TURNIERE"};
 export function drawDataScene(ctx,model,phase){
@@ -43,15 +44,20 @@ export function drawDataScene(ctx,model,phase){
   state.points.forEach((p,i)=>{if(i)line(x(i-1),y(state.points[i-1].value),x(i),y(p.value),WHITE);dot(x(i),y(p.value),p.value>=0?GREEN:RED);});
   const last=state.points.at(-1);text(last.date+" · "+last.label,72,1390,40,MUTED);text((last.value>0?"+":"")+last.value,1008,1390,60,WHITE,170,"right");
  }else if(type==="standings-line"){
-  const s=model.standing,x=r=>108+(r-s.points[0].round)*864/Math.max(1,s.current.round-s.points[0].round),y=p=>600+(p-1)*680/Math.max(1,s.teamCount-1);
+  const s=model.standing,x=d=>108+(d-s.firstDay)*864/Math.max(1,s.lastDay-s.firstDay),y=p=>600+(p-1)*680/Math.max(1,s.teamCount-1);
   text(s.phaseName,72,520,48,MUTED);line(108,600,108,1280,MUTED,3);text("1",72,600,34,MUTED,40);text(s.teamCount,72,1280,34,MUTED,40);
-  for(const [a,b] of state.segments)line(x(a.round),y(a.position),x(b.round),y(b.position),WHITE);
-  for(const p of state.visible)dot(x(p.round),y(p.position));
-  text("SPIELTAG "+state.round+(state.current?" · PLATZ "+state.current.position:" · KEIN DATENPUNKT"),72,1400,48,WHITE);
+  for(const [a,b] of state.segments)line(x(a.day),y(a.position),x(b.day),y(b.position),WHITE);
+  for(const p of state.visible)dot(x(p.day),y(p.position));
+  dot(x(state.day),y(state.current.position),GREEN);
+  text(shortDate(dayISO(s.firstDay)),108,1310,34,MUTED,220);
+  if(s.lastDay!==s.firstDay)text(shortDate(dayISO(s.lastDay)),972,1310,34,MUTED,220,"right");
+  text(shortDate(state.date)+" · PLATZ "+state.current.position,72,1390,48,WHITE);
+  text(state.observed?"VERÖFFENTLICHTER STAND":"LETZTER BEKANNTER STAND VOM "+shortDate(state.current.date),72,1450,34,MUTED);
  }else if(type==="standings-table"){
-  text(model.standing.phaseName,72,520,48,MUTED);text("SPIELTAG",90,625,40,MUTED);text("PLATZ",460,625,40,MUTED);text("PUNKTE",990,625,40,MUTED,180,"right");
-  state.visible.slice(-6).forEach((p,i)=>{const y=705+i*110;rect(72,y-43,936,92,i%2?"#2b466c":"#294263");text(p.round,90,y,56);text(p.position,460,y,56);text(p.points,990,y,56,WHITE,200,"right");});
-  text(state.current?"SPIELTAG "+state.round+" · PLATZ "+state.current.position:"SPIELTAG "+state.round+" · KEIN DATENPUNKT",72,1400,42,MUTED);
+  text(model.standing.phaseName,72,520,48,MUTED);text("DATUM",90,625,40,MUTED);text("PLATZ",460,625,40,MUTED);text("PUNKTE",990,625,40,MUTED,180,"right");
+  state.visible.slice(-6).forEach((p,i)=>{const y=705+i*110;rect(72,y-43,936,92,i%2?"#2b466c":"#294263");text(shortDate(p.date),90,y,56);text(p.position,460,y,56);text(p.points,990,y,56,WHITE,200,"right");});
+  text(shortDate(state.date)+" · PLATZ "+state.current.position,72,1390,48,WHITE);
+  text(state.observed?"VERÖFFENTLICHTER STAND":"LETZTER BEKANNTER STAND VOM "+shortDate(state.current.date),72,1450,34,MUTED);
  }
  ctx.restore();
 }
