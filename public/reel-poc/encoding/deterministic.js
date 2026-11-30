@@ -6,13 +6,14 @@ import {assessAudio} from "../mixed/audio-core.js";
 const VERSION="1.66.5";
 const yieldUi=()=>new Promise(resolve=>setTimeout(resolve,0));
 
-export async function encodeDeterministic({canvas,draw,kind,cancelled,progress,run,seconds=SECONDS,audioBuffer=null}){
+export async function encodeDeterministic({canvas,draw,kind,cancelled,progress,run,seconds=SECONDS,audioBuffer=null,videoBitrate=null}){
   const {frames}=exportTiming(seconds,FPS);
   run.secondsTarget=seconds;run.framesTarget=frames;
   const mb=await import("../../vendor/mediabunny/1.66.5/mediabunny.min.mjs");
   const {Output,Mp4OutputFormat,BufferTarget,CanvasSource,Quality,canEncodeVideo,Input,BlobSource,ALL_FORMATS,EncodedPacketSink}=mb;
   run.library="Mediabunny "+VERSION;
-  const quality=new Quality({bitrate:CODECS[kind].bitrate});
+  const bitrate=videoBitrate??CODECS[kind].bitrate;if(!Number.isSafeInteger(bitrate)||bitrate<1000000||bitrate>20000000)throw Error("Ungültige Video-Bitrate.");
+  run.targetBitrate=bitrate;const quality=new Quality({bitrate});
   const config={codec:kind,quality,keyFrameInterval:2,hardwareAcceleration:"no-preference",latencyMode:"quality"};
   const ensureActive=()=>{if(cancelled())throw new DOMException("Abgebrochen","AbortError");};
   ensureActive();

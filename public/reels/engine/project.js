@@ -23,6 +23,17 @@ function readMedia(raw,projectId){
  if(kind==="image"&&(m.sourceFrames!==null||m.hasAudio!==false))fail("Image cannot have video timing/audio");
  return {id:mid,storageKey:m.storageKey,kind,mime,bytes:integer(m.bytes,1,Number.MAX_SAFE_INTEGER,"media bytes"),width:integer(m.width,1,65536,"media width"),height:integer(m.height,1,65536,"media height"),sourceFrames,hasAudio:bool(m.hasAudio,"audio availability")};
 }
+function readOverlays(input){
+ const overlays=array(input,20,"overlays").map(raw=>{
+  const o=object(raw,["id","text","font","x","y","size","fill","stroke","animation","wrap"],"overlay");
+  const color=v=>{if(typeof v!=="string"||!/^#[0-9A-Fa-f]{6}$/.test(v))fail("Invalid overlay color");return v.toUpperCase();};
+  const font=choice(o.font,["Edo","Bebas Neue"],"overlay font"),fill=color(o.fill),stroke=color(o.stroke);
+  if(font==="Edo"&&(fill!=="#FFFFFF"||stroke!=="#000000"))fail("Edo overlay requires white fill and black stroke");
+  return {id:id(o.id,"overlay ID"),text:text(o.text,500,"overlay text"),font,x:number(o.x,0,1,"overlay x"),y:number(o.y,0,1,"overlay y"),size:number(o.size,.005,.5,"overlay size"),fill,stroke,...(o.animation!==undefined&&choice(o.animation,["static","fade","rise"],"text animation")!=="static"?{animation:o.animation}:{}),...(o.wrap!==undefined&&bool(o.wrap,"wrap")?{wrap:true}:{})};
+ });
+ unique(overlays.map(o=>o.id),"overlay ID");
+ return overlays;
+}
 function readScene(raw,media){
  const s=object(raw,["id","durationFrames","enabled","locked","mediaRefs","layout","motion","transitionOut","trim","originalAudioEnabled","audioSettings","textOverlays","manualOverrides"],"scene");
  const refs=unique(array(s.mediaRefs,4,"media references").map(x=>id(x,"media reference")),"scene media reference");
@@ -45,20 +56,13 @@ function readScene(raw,media){
  if(originalAudioEnabled&&(!video||!assets[0].hasAudio))fail("No original audio available");
  let audioSettings=null;
  if(s.audioSettings!==undefined){if(!video)fail("Image cannot have audio settings");const a=object(s.audioSettings,["volume","fadeInFrames","fadeOutFrames"],"audio settings");audioSettings={volume:number(a.volume,0,1,"audio volume"),fadeInFrames:integer(a.fadeInFrames,0,30,"audio fade in"),fadeOutFrames:integer(a.fadeOutFrames,0,30,"audio fade out")};if(JSON.stringify(audioSettings)===JSON.stringify(DEFAULT_AUDIO))audioSettings=null;}
- const overlays=array(s.textOverlays,20,"overlays").map(raw=>{
-  const o=object(raw,["id","text","font","x","y","size","fill","stroke"],"overlay");
-  const color=v=>{if(typeof v!=="string"||!/^#[0-9A-Fa-f]{6}$/.test(v))fail("Invalid overlay color");return v.toUpperCase();};
-  const font=choice(o.font,["Edo","Bebas Neue"],"overlay font"),fill=color(o.fill),stroke=color(o.stroke);
-  if(font==="Edo"&&(fill!=="#FFFFFF"||stroke!=="#000000"))fail("Edo overlay requires white fill and black stroke");
-  return {id:id(o.id,"overlay ID"),text:text(o.text,500,"overlay text"),font,x:number(o.x,0,1,"overlay x"),y:number(o.y,0,1,"overlay y"),size:number(o.size,.005,.5,"overlay size"),fill,stroke};
- });
- unique(overlays.map(o=>o.id),"overlay ID");
+ const overlays=readOverlays(s.textOverlays);
  const overrides=unique(array(s.manualOverrides,8,"manual overrides").map(x=>choice(x,["duration","media","layout","motion","transition","trim","audio","text"],"manual override")),"override");
  return {id:id(s.id,"scene ID"),durationFrames,enabled:bool(s.enabled,"enabled"),locked:bool(s.locked,"locked"),mediaRefs:refs,layout:{type:layoutType,focusX:number(layout.focusX,0,1,"focus x"),focusY:number(layout.focusY,0,1,"focus y")},motion:{type:motionType,direction,intensity:number(motion.intensity,0,1,"motion intensity"),...(curve==="smooth"?{}:{curve})},transitionOut:{type:transitionType},trim,originalAudioEnabled,...(audioSettings?{audioSettings}:{}),textOverlays:overlays,manualOverrides:overrides};
 }
 export function normalizeProject(raw){
  if(raw?.schemaVersion!==SCHEMA_VERSION)fail("Unsupported project schema version");
- const p=object(raw,["schemaVersion","projectId","title","template","seed","output","timingMode","fixedFrames","globalMotionIntensity","media","dataSnapshot","scenes","cover"],"project");
+ const p=object(raw,["schemaVersion","projectId","title","template","seed","output","timingMode","fixedFrames","globalMotionIntensity","media","dataSnapshot","scenes","cover","branding"],"project");
  const projectId=id(p.projectId,"project ID"),template=object(p.template,["id","version"],"template"),output=object(p.output,["width","height","fps","codecPreference","quality"],"output");
  if(output.width!==1080||output.height!==1920||output.fps!==FPS)fail("Foundation supports 1080x1920 at 30 fps only");
  if(![1,2].includes(template.version))fail("Unsupported template version");
@@ -70,10 +74,13 @@ export function normalizeProject(raw){
  if(timingMode==="fixed"&&total!==fixedFrames)fail("Fixed duration conflicts with enabled scenes");
  if(timingMode==="flexible"&&p.fixedFrames!==null)fail("Flexible duration cannot have fixed frame target");
  if(p.dataSnapshot!==null)fail("Data snapshots not supported in Foundation schema v1 yet");
- const cover=object(p.cover,["type","frame"],"cover");choice(cover.type,["frame"],"cover type");
+ const cover=object(p.cover,["type","frame","overlays"],"cover");choice(cover.type,["frame","designed"],"cover type");
+ const coverOverlays=cover.type==="designed"?readOverlays(cover.overlays):[];if(cover.type==="frame"&&cover.overlays!==undefined)fail("Frame cover cannot contain independent overlays");
+ if(cover.type==="designed"&&!coverOverlays.length)fail("Designed cover requires text");
+ let branding=null;if(p.branding!==undefined){const b=object(p.branding,["logo","team"],"branding");const logo=bool(b.logo,"brand logo"),team=text(b.team,60,"team label",true);if(logo||team)branding={logo,team};}
  if(total===0&&cover.frame!==null||total>0&&cover.frame===null)fail("Cover frame requires non-empty timeline");
  if(total>0)integer(cover.frame,0,total-1,"cover frame");
- return {schemaVersion:SCHEMA_VERSION,projectId,title:text(p.title,80,"project title"),template:{id:choice(template.id,TEMPLATE_IDS,"template ID"),version:template.version},seed:integer(p.seed,0,0xffffffff,"seed"),output:{width:1080,height:1920,fps:FPS,codecPreference:choice(output.codecPreference,["hevc","avc"],"codec preference"),quality:choice(output.quality,["compact","standard","high"],"quality")},timingMode,fixedFrames,globalMotionIntensity:number(p.globalMotionIntensity,0,1,"global motion intensity"),media,dataSnapshot:null,scenes,cover:{type:"frame",frame:cover.frame}};
+ return {schemaVersion:SCHEMA_VERSION,projectId,title:text(p.title,80,"project title"),template:{id:choice(template.id,TEMPLATE_IDS,"template ID"),version:template.version},seed:integer(p.seed,0,0xffffffff,"seed"),output:{width:1080,height:1920,fps:FPS,codecPreference:choice(output.codecPreference,["hevc","avc"],"codec preference"),quality:choice(output.quality,["compact","standard","high"],"quality")},timingMode,fixedFrames,globalMotionIntensity:number(p.globalMotionIntensity,0,1,"global motion intensity"),media,dataSnapshot:null,scenes,cover:{type:cover.type,frame:cover.frame,...(cover.type==="designed"?{overlays:coverOverlays}:{})},...(branding?{branding}:{})};
 }
 export function createProject({projectId,title="Neues Reel",templateId="dynamic-sports",seed=0}){
  return normalizeProject({schemaVersion:1,projectId,title,template:{id:templateId,version:2},seed,output:{width:1080,height:1920,fps:30,codecPreference:"hevc",quality:"standard"},timingMode:"flexible",fixedFrames:null,globalMotionIntensity:.65,media:[],dataSnapshot:null,scenes:[],cover:{type:"frame",frame:null}});

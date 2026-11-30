@@ -33,7 +33,7 @@ function withScenes(project,scenes,{mode=project.timingMode,target=project.fixed
   const at=frameAt(old,project.cover.frame);let start=0;
   for(const s of scenes){if(!s.enabled)continue;if(s.id===at.sceneId){frame=start+Math.min(at.localFrame,s.durationFrames-1);break;}start+=s.durationFrames;}
  }
- return normalizeProject({...project,scenes,timingMode:mode,fixedFrames:mode==="fixed"?target:null,cover:{type:"frame",frame}});
+ return normalizeProject({...project,scenes,timingMode:mode,fixedFrames:mode==="fixed"?target:null,cover:{...project.cover,frame}});
 }
 export function editScene(raw,id,action){
  const p=normalizeProject(raw),i=p.scenes.findIndex(s=>s.id===id);
@@ -58,6 +58,9 @@ export function editScene(raw,id,action){
    if(s.originalAudioEnabled&&!next.hasAudio)throw Error("Ersatzclip besitzt keinen Originalton.");
    const mediaRefs=[...s.mediaRefs];mediaRefs[slot]=next.id;
    scenes[i]={...s,mediaRefs,manualOverrides:[...new Set([...s.manualOverrides,"media"])]};break;
+  }
+  case "text":{
+   scenes[i]={...s,textOverlays:action.overlays,manualOverrides:[...new Set([...s.manualOverrides,"text"])]};break;
   }
   case "remove":scenes.splice(i,1);break;
   case "toggle":scenes[i]={...s,enabled:!s.enabled};break;
