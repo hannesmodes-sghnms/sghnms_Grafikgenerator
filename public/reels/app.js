@@ -11,7 +11,7 @@ import {isZip,readZip,makeZip} from "./media/zip.js";
 import {attachOffline} from "./offline.js";
 import {sceneNeedsDepth} from "./engine/depth-artifact.js";
 import {makePreset,applyPreset} from "./engine/presets.js";
-import {DATA_VIEWS,dataViewOptions,dataViewKeys,MANUAL_METRICS,manualOriginal,createManualView,dataViewUsesSnapshot} from "./engine/data-motion.js";
+import {DATA_VIEWS,dataViewOptions,dataViewKeys,MANUAL_METRICS,manualOriginal,createManualView,dataViewUsesSnapshot,dataViewSnapshot,detachDataViews} from "./engine/data-motion.js";
 import {fetchVerifiedFlow} from "./engine/flow-client.js";
 import {flowFacts} from "./engine/match-flow.js";
 import {GROUPS,periodBounds,teamGroup} from "./engine/data-periods.js";
@@ -93,8 +93,9 @@ export async function start({root=document,packVersion=document.querySelector('m
   status("SG Wrapped als "+p.views.length+" Datenszenen übernommen."+(persisted?"":" Themenhistorie konnte nicht gespeichert werden."));
  });
 
+ const selectedView=()=>current?.project.scenes.find(s=>s.id===sceneId)?.dataView;
  function viewSelect(prefix,{view=null}={}){
-  const snapshot=current?.project.dataSnapshot,sel=$(prefix+"-view"),old=view?.type??sel.value;sel.replaceChildren();
+  const snapshot=prefix==="scene-data"?dataViewSnapshot(view??selectedView(),current?.project.dataSnapshot):current?.project.dataSnapshot,sel=$(prefix+"-view"),old=view?.type??sel.value;sel.replaceChildren();
   for(const item of dataViewOptions(snapshot))option(sel,item.type,item.label);
   if([...sel.options].some(o=>o.value===old))sel.value=old;
   const keys=$(prefix+"-key"),prior=view?.key??keys.value;keys.replaceChildren();
@@ -136,7 +137,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   await save(appendScene(current.project,createDataScene({sceneId:uid(),dataView:view,durationFrames:Number($("upcoming-frames").value)})));status("Gegnerprofil als Datenszene übernommen.");
  });
  function manualFields(prefix,view=null){
-  const snapshot=current?.project.dataSnapshot,select=$(prefix+"-metric"),prior=view?view.manual.original?.metric??"":select.value;
+  const snapshot=prefix==="scene-manual"?view?.snapshot??selectedView()?.snapshot??current?.project.dataSnapshot:current?.project.dataSnapshot,select=$(prefix+"-metric"),prior=view?view.manual.original?.metric??"":select.value;
   select.replaceChildren();option(select,"","Eigene Statistik");
   if(snapshot?.kind==="results")for(const [key,label] of Object.entries(MANUAL_METRICS))option(select,key,label+" · Originalwert "+manualOriginal(snapshot,key).value);
   if([...select.options].some(o=>o.value===prior))select.value=prior;
@@ -144,7 +145,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   manualControls(prefix);
  }
  function manualControls(prefix){
-  const select=$(prefix+"-metric"),metric=select.value,override=!!metric,snapshot=current?.project.dataSnapshot;
+  const select=$(prefix+"-metric"),metric=select.value,override=!!metric,snapshot=prefix==="scene-manual"?selectedView()?.snapshot??current?.project.dataSnapshot:current?.project.dataSnapshot;
   const original=override&&snapshot?.kind==="results"?manualOriginal(snapshot,metric):null;
   $(prefix+"-original").textContent=original?"Originalwert: "+original.value+" · "+original.source+" · "+new Date(original.generatedAt).toLocaleString("de-DE",{timeZone:"Europe/Berlin"}):"Eigene Zahl ohne Backend-Original.";
   $(prefix+"-label").disabled=busy||override;$(prefix+"-unit").disabled=busy||override;
@@ -156,9 +157,10 @@ export async function start({root=document,packVersion=document.querySelector('m
   const value=$(prefix+"-value").value.trim();
   if(!value)throw Error("Bitte einen manuellen Wert eingeben.");
   const params={metric:$(prefix+"-metric").value,label:$(prefix+"-label").value,unit:$(prefix+"-unit").value,value:Number(value),source:$(prefix+"-source").value,reason:$(prefix+"-reason").value,recordedAt:previous?.manual.recordedAt??new Date().toISOString(),headline};
-  const next=createManualView(current.project.dataSnapshot,params);
-  if(previous&&JSON.stringify(next.manual)!==JSON.stringify(previous.manual))return createManualView(current.project.dataSnapshot,{...params,recordedAt:new Date().toISOString()});
-  return next;
+  const snapshot=previous?.snapshot??current.project.dataSnapshot;
+  let next=createManualView(snapshot,params);
+  if(previous&&JSON.stringify(next.manual)!==JSON.stringify(previous.manual))next=createManualView(snapshot,{...params,recordedAt:new Date().toISOString()});
+  return previous?.snapshot&&next.manual.original?{...next,snapshot:previous.snapshot}:next;
  }
  $("manual-add").onclick=()=>task(async()=>{
   const view=readManual("manual",$("manual-headline").value.trim());
@@ -195,11 +197,11 @@ export async function start({root=document,packVersion=document.querySelector('m
   $("quality-matches").disabled=busy||dataBusy||$("quality-matches").options.length<=1;$("data-refresh").disabled=busy||dataBusy;$("data-scope").disabled=busy||standings;$("data-from").disabled=$("data-to").disabled=busy||standings;
   $("data-team").disabled=busy||!c;$("data-group").disabled=busy||!c;$("data-period").disabled=busy||standings;$("data-anchor").disabled=busy||standings||["free","last"].includes($("data-period").value);$("data-last").disabled=busy||standings||$("data-period").value!=="last";let valid=false;try{valid=!!c&&selectData(c,dataFilter()).length>0;}catch{}
   const used=!!current?.project.scenes.some(protectsData),snapshot=current?.project.dataSnapshot;wrappedControls();
-  $("data-freeze").disabled=busy||dataBusy||!current||!valid||used;$("data-clear").disabled=busy||!snapshot||used;
+  $("data-freeze").disabled=busy||dataBusy||!current||!valid||used;$("data-clear").disabled=busy||!snapshot||used;$("data-detach").disabled=busy||dataBusy||!used;
   $("upcoming-refresh").disabled=busy||upcomingBusy;for(const id of ["upcoming-team","upcoming-match","upcoming-from","upcoming-to"])$(id).disabled=busy||upcomingBusy||!upcoming;upcomingDetails();manualControls("manual");$("manual-add").disabled=busy||!current;const available=dataViewOptions(snapshot).length>0;$("data-scene-add").disabled=busy||!available;for(const id of ["data-scene-view","data-scene-key","data-scene-frames","data-scene-headline"])$(id).disabled=busy||!available;
   $("flow-match").disabled=busy||dataBusy||!flowCandidates.length;$("flow-add").disabled=busy||dataBusy||!current||used||!navigator.onLine||!flowCandidates.some(r=>r.id===$("flow-match").value);
   $("story-select").disabled=busy||dataBusy||!stories.length;$("story-adopt").disabled=busy||dataBusy||!current||used||!stories.some(s=>s.id===$("story-select").value);
-  $("data-snapshot-lock").textContent=used?"Datenstand durch vorhandene Datenszenen geschützt. Erst diese Szenen entfernen, um die Quelle zu wechseln.":snapshot?.kind==="standings"&&!available?"Keine datierte Tabellenhistorie im Snapshot. Bitte aktualisieren und erneut einfrieren.":"";
+  $("data-snapshot-lock").textContent=used?"Gemeinsamer Datenstand geschützt. Mit „Datenszenen unabhängig einfrieren“ kannst du die Quelle wechseln, ohne bestehende Szenen zu verändern.":snapshot?.kind==="standings"&&!available?"Keine datierte Tabellenhistorie im Snapshot. Bitte aktualisieren und erneut einfrieren.":"";
  }
  function qualityDisplay(){
   const source=(kind,c)=>catalogStates[kind]+(c?" · "+new Date(c.generatedAt).toLocaleString("de-DE",{timeZone:"Europe/Berlin"}):" · Kein gültiger Datenstand");
@@ -241,6 +243,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  $("data-kind").onchange=$("data-scope").onchange=()=>dataDisplay({teams:true});
  $("data-team").onchange=()=>dataDisplay();$("data-from").onchange=$("data-to").onchange=()=>{$("data-period").value="free";dataDisplay();};
  $("data-freeze").onclick=()=>task(async()=>{if(current.project.scenes.some(protectsData))throw Error("Datenszenen schützen den Datenstand.");if(current.project.dataSnapshot&&!confirm("Eingefrorenen Projekt-Datenstand ausdrücklich ersetzen?"))return;await save({...current.project,dataSnapshot:freezeData(catalogs[dataKind()],dataFilter())});status("Datenstand im Projekt eingefroren.");});
+ $("data-detach").onclick=()=>task(async()=>{if(!confirm("Alle bisherigen Datenszenen behalten exakt ihren bisherigen Datenstand. Anschließend kann ein anderer gemeinsamer Datenstand gewählt werden. Fortfahren?"))return;await save(detachDataViews(current.project));status("Datenszenen unabhängig eingefroren.");});
  $("data-clear").onclick=()=>task(async()=>{if(current.project.scenes.some(protectsData))throw Error("Datenszenen schützen den Datenstand.");if(!confirm("Eingefrorenen Datenstand aus dem Projekt entfernen?"))return;await save({...current.project,dataSnapshot:null});status("Projekt-Datenstand entfernt.");});
  function controls(){for(const e of $("workspace").querySelectorAll("button,input,select,textarea"))e.disabled=busy;const ready=!!current&&compileTimeline(current.project).totalFrames>0;for(const id of ["preview-frame","preview-show","preview-play","cover-frame","export-cover","export-hevc","export-avc"])$(id).disabled=busy||!ready;$("render-cancel").disabled=!controller;$("export-zip").disabled=busy||!ready;$("export-diagnostic").disabled=busy||!$("export-report").textContent;$("paste-zone").disabled=busy||!current;
   $("draft-generate").disabled=busy||!current||!!current.project.scenes.length||(current.project.template.id==="data-motion"?!dataViewOptions(current.project.dataSnapshot).length:!current.project.media.length);$("draft-template").disabled=busy||!current||!!current.project.scenes.length;$("draft-template-save").disabled=$("draft-template").disabled;$("scrub-live").disabled=busy||!ready;if(scrubbing)$("preview-frame").disabled=false;
@@ -312,6 +315,7 @@ export async function start({root=document,packVersion=document.querySelector('m
 
   const m=current.project.media.find(m=>m.id===s.mediaRefs[0])??{};$("scene-data-fields").hidden=!s.dataView;$("scene-photo-fields").hidden=!!s.dataView;const manual=s.dataView?.type==="manual-count";
   const upcomingView=s.dataView?.type==="upcoming-opponent";
+  $("scene-snapshot-info").hidden=!s.dataView?.snapshot;if(s.dataView?.snapshot){const d=s.dataView.snapshot;$("scene-snapshot-info").textContent="Eigener eingefrorener Datenstand: "+d.source+" · "+d.rows.length+" Datensätze · "+new Date(d.generatedAt).toLocaleString("de-DE",{timeZone:"Europe/Berlin"});}
   $("scene-manual-fields").hidden=!manual;$("scene-data-selectors").hidden=manual||upcomingView;$("scene-upcoming-info").hidden=!upcomingView;
   if(upcomingView){const u=s.dataView.upcoming;$("scene-upcoming-info").textContent="Eingefroren: "+u.match.team+" – "+u.match.opponent+" · "+u.match.date+" · Quelle "+u.source+" · "+new Date(u.generatedAt).toLocaleString("de-DE",{timeZone:"Europe/Berlin"});$("scene-data-headline").value=s.dataView.headline??"";}
   if(manual){manualFields("scene-manual",s.dataView);$("scene-data-headline").value=s.dataView.headline??"";}
@@ -450,7 +454,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  $("scene-trim-start").oninput=()=>syncTrim("range");$("scene-trim-end").oninput=()=>syncTrim("range");$("scene-frames").oninput=()=>syncTrim("duration");$("scene-audio-enabled").onchange=controls;
  $("scene-form").onsubmit=e=>{e.preventDefault();task(async()=>{
   if(!sceneId)return;const selected=current.project.scenes.find(s=>s.id===sceneId);if(selected?.dataView){
-   const view=selected.dataView.type==="manual-count"?readManual("scene-manual",$("scene-data-headline").value.trim(),selected.dataView):selected.dataView.type==="upcoming-opponent"?{type:selected.dataView.type,key:selected.dataView.key,upcoming:selected.dataView.upcoming,...($("scene-data-headline").value.trim()?{headline:$("scene-data-headline").value.trim()}:{})}:dataSceneView("scene-data");
+   const view=selected.dataView.type==="manual-count"?readManual("scene-manual",$("scene-data-headline").value.trim(),selected.dataView):selected.dataView.type==="upcoming-opponent"?{type:selected.dataView.type,key:selected.dataView.key,upcoming:selected.dataView.upcoming,...($("scene-data-headline").value.trim()?{headline:$("scene-data-headline").value.trim()}:{})}:{...dataSceneView("scene-data"),...(selected.dataView.snapshot?{snapshot:selected.dataView.snapshot}:{})};
    if(view.manual?.original&&JSON.stringify(view.manual)!==JSON.stringify(selected.dataView.manual)&&!confirm("Manuellen Wert dieser Szene ausdrücklich ändern?"))return;
    await mutateScene(sceneId,{type:"data-settings",durationFrames:Number($("scene-frames").value),transition:$("scene-transition").value,dataView:view},"Szeneneinstellungen gespeichert.");return;}
   const [motionType,direction]=$("scene-motion").value.split(":"),s=currentVideoScene();
