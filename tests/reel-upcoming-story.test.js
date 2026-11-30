@@ -25,7 +25,10 @@ test("team/date filtering and adoption freeze exactly the selected opponent evid
  assert.throws(()=>adoptUpcomingStory(catalog,{teamId:"86806"},[],s.id));
 });
 test("future story selection is deterministic for the published source date, not wall-clock now",()=>{
- const s=upcomingStorySuggestions(catalog);assert.equal(s.length,2);
- const later=adaptUpcoming("upcoming",{...raw,generatedAt:"2026-12-03T12:00:00Z"});
- assert.equal(upcomingStorySuggestions(later).length,0);
+ const historical={generatedAt:"2026-01-01T12:00:00Z",matches:[
+  fixture(21,"2026-02-01","86805","HERREN 1","99","Stark",strong),
+  fixture(22,"2026-02-02","86806","HERREN 2","98","Schwach",weak)
+ ]};
+ const c=adaptUpcoming("upcoming",historical);
+ assert.deepEqual(upcomingStorySuggestions(c).map(x=>x.matchId),["21","22"]);
 });
