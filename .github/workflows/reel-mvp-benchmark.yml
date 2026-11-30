@@ -3,6 +3,17 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      codec:
+        description: Codec or both
+        type: choice
+        options: [all, avc, hevc]
+        default: all
+      template:
+        description: Template or all
+        type: choice
+        options: [all, dynamic-sports, documentary, photo-collage, cinematic-parallax]
+        default: all
 permissions:
   contents: read
 concurrency:
@@ -14,15 +25,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: macos-15-intel
-            codec: avc
-          - os: macos-15-intel
-            codec: hevc
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+        codec: ${{ fromJSON(github.event_name == 'pull_request' && '["hevc"]' || inputs.codec == 'avc' && '["avc"]' || inputs.codec == 'hevc' && '["hevc"]' || '["avc","hevc"]') }}
+        template: ${{ fromJSON(github.event_name == 'pull_request' && '["cinematic-parallax"]' || inputs.template != 'all' && format('["{0}"]', inputs.template) || '["dynamic-sports","documentary","photo-collage","cinematic-parallax"]') }}
+    runs-on: macos-15-intel
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # Targeted PR retry may reuse prior evidence only if nothing else changed.
+      - name: Verify unchanged production and fixture inputs
+        if: github.event_name == 'pull_request'
+        run: |
+          git diff --exit-code 0796f4d2c7235bf266feb517fbc927a017a083c0 HEAD -- . ':(exclude).github/workflows/reel-mvp-benchmark.yml' ':(exclude)scripts/probe-reel-mvp-benchmark.cjs' ':(exclude)docs/reelgenerator/MVP_INTEGRATED_BENCHMARK.md'
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -40,17 +55,18 @@ jobs:
       - run: |
           export PLAYWRIGHT_PATH="$RUNNER_TEMP/mvp-benchmark/node_modules/playwright"
           export BENCH_CODEC="${{ matrix.codec }}"
+          export BENCH_TEMPLATE="${{ matrix.template }}"
           node --check scripts/probe-reel-mvp-benchmark.cjs
           node scripts/probe-reel-mvp-benchmark.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: mvp-benchmark-${{ matrix.codec }}
+          name: mvp-benchmark-${{ matrix.codec }}-${{ matrix.template }}
           path: mvp-benchmark-${{ matrix.codec }}.json
           retention-days: 7
 
   webkit-depth-diagnostic:
-    if: github.head_ref == 'feat/reel-mvp-integrated-benchmark' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-15-intel
     timeout-minutes: 8
     steps:

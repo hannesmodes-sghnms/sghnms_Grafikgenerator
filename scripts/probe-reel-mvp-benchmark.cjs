@@ -2,6 +2,7 @@
 const {chromium,webkit}=require(process.env.PLAYWRIGHT_PATH),fs=require("node:fs"),path=require("node:path"),http=require("node:http"),os=require("node:os"),assert=require("node:assert/strict"),{execFileSync}=require("node:child_process"),{createHash}=require("node:crypto");
 const root=path.resolve("dist"),tmp=fs.mkdtempSync(path.join(os.tmpdir(),"reel-mvp-benchmark-")),kind=process.env.BENCH_CODEC||"avc";
 assert.ok(["avc","hevc"].includes(kind));
+const templates=["dynamic-sports","documentary","photo-collage","cinematic-parallax"],selection=process.env.BENCH_TEMPLATE||"all";assert.ok(selection==="all"||templates.includes(selection));
 const mime={".js":"text/javascript",".mjs":"text/javascript",".html":"text/html",".css":"text/css",".json":"application/json",".wasm":"application/wasm",".png":"image/png",".ttf":"font/ttf"};
 const server=http.createServer((req,res)=>{const u=new URL(req.url,"http://127.0.0.1"),f=path.resolve(root,"."+u.pathname+(u.pathname.endsWith("/")?"index.html":""));if(!f.startsWith(root+path.sep)||!fs.existsSync(f))return res.writeHead(404).end();res.setHeader("Content-Type",mime[path.extname(f)]||"application/octet-stream");fs.createReadStream(f).pipe(res);});
 const run=(bin,args)=>execFileSync(bin,args,{timeout:240000,maxBuffer:40*1024*1024}),ff=args=>run("ffmpeg",["-v","error","-nostdin",...args]);
@@ -31,9 +32,10 @@ async function main(){
   },Array.from(sample));
   const inputs=[...photos.slice(0,3).map((x,i)=>({name:"photo-"+i+".png",mimeType:"image/png",buffer:Buffer.from(x)})),{name:"landscape.mp4",mimeType:"video/mp4",buffer:clips[0]},{name:"photo-3.png",mimeType:"image/png",buffer:Buffer.from(photos[3])},{name:"portrait.mp4",mimeType:"video/mp4",buffer:clips[1]}];
   const expectedHashes=inputs.map(x=>sha(x.buffer)),results=[];
-  const report={browser:b.version(),platform:os.platform(),arch:os.arch(),cpu:os.cpus()[0]?.model,cores:os.cpus().length,memory:os.totalmem(),kind,capability,results,complete:false};
+  const graphics=await p.evaluate(()=>{const c=document.createElement("canvas"),gl=c.getContext("webgl2"),ext=gl?.getExtension("WEBGL_debug_renderer_info");const out={renderer:ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl?.getParameter(gl.RENDERER),vendor:ext?gl.getParameter(ext.UNMASKED_VENDOR_WEBGL):gl?.getParameter(gl.VENDOR)};gl?.getExtension("WEBGL_lose_context")?.loseContext();return out;});
+  const report={browser:b.version(),platform:os.platform(),arch:os.arch(),cpu:os.cpus()[0]?.model,cores:os.cpus().length,memory:os.totalmem(),kind,selection,capability,graphics,results,complete:false};
   const checkpoint=()=>fs.writeFileSync("mvp-benchmark-"+kind+".json",JSON.stringify(report,null,2));checkpoint();
-  for(const template of ["dynamic-sports","documentary","photo-collage","cinematic-parallax"]){
+  for(const template of templates.filter(t=>selection==="all"||t===selection)){
    await p.locator("#new-title").fill("Benchmark "+template);await p.locator("#template").selectOption(template);await p.locator("#create-project").click();await p.waitForFunction(t=>document.getElementById("project-title").textContent==="Benchmark "+t&&!document.getElementById("files").disabled,template);
    const importStart=Date.now();await p.locator("#files").setInputFiles(inputs);await p.waitForFunction(()=>document.getElementById("status").textContent==="6 von 6 Dateien lokal importiert."&&!document.getElementById("files").disabled);const importMs=Date.now()-importStart;
    // Fix seed before generating drafts so both codec jobs use the same recipe.
@@ -64,7 +66,21 @@ async function main(){
    const before=await fingerprint();assert.deepEqual(before.hashes,expectedHashes);assert.equal(before.depth.length,depthCount);
    const modelsBefore=modelRequests.length,outputs=[],decoded=[];
    for(let repeat=0;repeat<2;repeat++){
-    const start=Date.now();await p.locator("#export-"+kind).click();await p.waitForFunction(()=>!document.getElementById("export-avc").disabled,{},{timeout:300000});const wallMs=Date.now()-start,r=JSON.parse(await p.locator("#export-report").textContent());
+    const start=Date.now();await p.locator("#export-"+kind).click();
+    let lastFrame=-1,lastAdvance=start,lastStatus="",nextLog=0;
+    try{
+     while(true){
+      const state=await p.evaluate(()=>({busy:document.getElementById("export-avc").disabled,status:document.getElementById("status").textContent}));const now=Date.now(),match=state.status.match(/^Render (\d+) \/ (\d+)/),frame=match?Number(match[1]):null;
+      if(frame!==null&&frame>lastFrame){lastFrame=frame;lastAdvance=now;}else if(frame===null&&state.status!==lastStatus){lastAdvance=now;}
+      lastStatus=state.status;
+      if(now>=nextLog||!state.busy){const progress={template,kind,repeat,elapsedMs:now-start,lastFrame,status:state.status,busy:state.busy};console.log("MVP_BENCHMARK_PROGRESS",JSON.stringify(progress));report.active=progress;checkpoint();nextLog=now+15000;}
+      if(!state.busy)break;
+      if(now-lastAdvance>120000)throw Error("No export progress for 120s; last frame "+lastFrame+"; "+lastStatus);
+      if(now-start>720000)throw Error("Export exceeded 720s diagnostic ceiling; last frame "+lastFrame+"; "+lastStatus);
+      await new Promise(resolve=>setTimeout(resolve,3000));
+     }
+    }catch(error){report.failure={template,kind,repeat,lastFrame,lastStatus,elapsedMs:Date.now()-start,error:String(error.message||error)};checkpoint();console.log("MVP_BENCHMARK_STALLED",JSON.stringify(report.failure));await p.locator("#render-cancel").click({timeout:5000}).catch(()=>{});throw error;}
+    const wallMs=Date.now()-start,r=JSON.parse(await p.locator("#export-report").textContent());delete report.active;
     console.log("MVP_BENCHMARK_EXPORT",JSON.stringify({template,kind,repeat,wallMs,run:r}));
     assert.equal(r.status,"deterministic-output",r.error);assert.equal(r.track.packetCount,450);assert.equal(r.drawnFrames,450);assert.equal(r.track.width,1080);assert.equal(r.track.height,1920);assert.equal(r.track.timestampsMatch,true);assert.equal(r.audioValidated,true);
     assert.equal(r.videoFrames,prepared.project.scenes.filter(s=>s.trim).reduce((n,s)=>n+s.durationFrames,0));if(depthCount)assert.equal(r.parallaxFrames,prepared.project.scenes.filter(s=>s.motion.type==="parallax").reduce((n,s)=>n+s.durationFrames,0));
