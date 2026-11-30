@@ -68,9 +68,9 @@ export function createMotionRenderer(canvas,photo,depth,{releaseContext=false}={
     texture(0,photo,"photo");texture(1,depth,"depth");
     const uniforms=Object.fromEntries(["cover","center","shift","differential","dolly","zoom","depthPixel"].map(n=>[n,loc(n)]));
     gl.uniform2f(uniforms.depthPixel,1/depth.width,1/depth.height);
-    return {draw(phase,mode,strength,depthEnabled=true,focus=null){
+    return {draw(phase,mode,strength,depthEnabled=true,focus=null,depthStrength=strength){
       if(disposed||gl.isContextLost())throw Error("WebGL-Kontext verloren");
-      const m=motionAt(mode,phase,strength,depthEnabled);
+      const m=motionAt(mode,phase,strength,depthEnabled,depthStrength);
       gl.viewport(0,0,canvas.width,canvas.height);gl.useProgram(program);
       const cover=coverScale(photo.width,photo.height,canvas.width,canvas.height);
       gl.uniform2fv(uniforms.cover,cover);
