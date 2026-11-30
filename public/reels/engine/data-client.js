@@ -1,8 +1,11 @@
 import {DATA_FILES,adaptCatalog,normalizeCatalog} from "./data-catalog.js";
+import {adaptQualityCatalog,normalizeQualityCatalog} from "./data-quality.js";
+const FILES=Object.freeze({...DATA_FILES,coverage:"coverage.json",quality:"quality.json"});
+const diagnosticKind=kind=>kind==="coverage"||kind==="quality";
 const KEY="sghnms-reel-catalog-v1:",ROOT="/sghnms_analytics/data/";
 const MAX_RESPONSE=8*1024*1024,MAX_CACHE=3*1024*1024;
 export function loadDataCatalog(kind,storage=localStorage){
- try{const c=normalizeCatalog(JSON.parse(storage.getItem(KEY+kind)||"null"));return c.kind===kind?c:null;}catch{return null;}
+ try{const c=(diagnosticKind(kind)?normalizeQualityCatalog:normalizeCatalog)(JSON.parse(storage.getItem(KEY+kind)||"null"));return c.kind===kind?c:null;}catch{return null;}
 }
 // A same-timestamp upgrade may add only previously absent opponent IDs.
 function identityUpgrade(previous,next){
@@ -15,14 +18,14 @@ function identityUpgrade(previous,next){
 // Explicit same-origin public routes; no player exports, credentials, proxy,
 // redirects, backend writes or raw-payload persistence.
 export async function refreshDataCatalog(kind,{previous=null,storage=localStorage,online=navigator.onLine,fetcher=fetch}={}){
- if(!Object.hasOwn(DATA_FILES,kind))throw Error("Unbekannte Datenquelle.");
+ if(!Object.hasOwn(FILES,kind))throw Error("Unbekannte Datenquelle.");
  const cached=loadDataCatalog(kind,storage),latest=[previous,cached].filter(c=>c?.kind===kind).sort((a,b)=>Date.parse(b.generatedAt)-Date.parse(a.generatedAt))[0]??null;
  if(!online)return {catalog:latest,state:latest?"cached":"unavailable",reason:"offline"};
  try{
-  const response=await fetcher(ROOT+DATA_FILES[kind],{cache:"no-store",credentials:"omit",redirect:"error",signal:AbortSignal.timeout(15000)});
+  const response=await fetcher(ROOT+FILES[kind],{cache:"no-store",credentials:"omit",redirect:"error",signal:AbortSignal.timeout(15000)});
   if(!response.ok)throw Error("HTTP "+response.status);
   const text=await response.text();if(text.length>MAX_RESPONSE)throw Error("Export zu groß");
-  const next=adaptCatalog(kind,JSON.parse(text)),newest=loadDataCatalog(kind,storage);
+  const next=(diagnosticKind(kind)?adaptQualityCatalog:adaptCatalog)(kind,JSON.parse(text)),newest=loadDataCatalog(kind,storage);
   const baseline=[latest,newest].filter(Boolean).sort((a,b)=>Date.parse(b.generatedAt)-Date.parse(a.generatedAt))[0]??null;
   if(baseline&&(Date.parse(next.generatedAt)<Date.parse(baseline.generatedAt)||Date.parse(next.generatedAt)===Date.parse(baseline.generatedAt)&&JSON.stringify(next)!==JSON.stringify(baseline)&&!identityUpgrade(baseline,next)))return {catalog:baseline,state:"cached",reason:"Älterer oder widersprüchlicher gleicher Datenstand"};
   try{const serialized=JSON.stringify(next);if(serialized.length>MAX_CACHE)throw Error("Katalog zu groß");storage.setItem(KEY+kind,serialized);}catch{return {catalog:next,state:"volatile",reason:"Lokales Speichern nicht möglich"};}
