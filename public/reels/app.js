@@ -12,8 +12,8 @@ import {attachOffline} from "./offline.js";
 import {sceneNeedsDepth} from "./engine/depth-artifact.js";
 import {makePreset,applyPreset} from "./engine/presets.js";
 import {DATA_VIEWS,dataViewOptions,dataViewKeys,MANUAL_METRICS,manualOriginal,createManualView,dataViewUsesSnapshot,dataViewSnapshot,detachDataViews} from "./engine/data-motion.js";
-import {fetchVerifiedFlow} from "./engine/flow-client.js";
 import {flowFacts} from "./engine/match-flow.js";
+import {flowSnapshotsForSelection} from "./engine/flow-catalog.js";
 import {GROUPS,periodBounds,teamGroup} from "./engine/data-periods.js";
 import {storySuggestions,adoptStory,readRotation,recordRotation} from "./engine/story.js";
 import {berlinDataDay,freezeData,selectData,resultTotals} from "./engine/data-catalog.js";
@@ -26,7 +26,7 @@ const uid=()=>crypto.randomUUID(),size=n=>new Intl.NumberFormat("de-DE",{maximum
 export async function start({root=document,packVersion=document.querySelector('meta[name="reel-app-pack"]')?.content}={}){
  const $=id=>root.getElementById(id);
  let current=null,busy=false,controller=null,downloadUrl=null,drafts=[],draftRevision=null,sceneId=null,dragged=null,draftDepth=new Map(),scrubTimer=null,scrubbing=false,scrubWanted=0,selection=new Set(),selectionProject=null,positioning=false,presets=[];
- const kinds=["results","standings","coverage","quality"],catalogs=Object.fromEntries(kinds.map(k=>[k,loadDataCatalog(k)])),catalogStates=Object.fromEntries(kinds.map(k=>[k,"Lokaler Stand"]));let dataBusy=false;
+ const kinds=["results","standings","coverage","quality","flows"],catalogs=Object.fromEntries(kinds.map(k=>[k,loadDataCatalog(k)])),catalogStates=Object.fromEntries(kinds.map(k=>[k,"Lokaler Stand"]));let dataBusy=false;
  const status=s=>$("status").textContent=s;
  const error=e=>e?.name==="QuotaExceededError"?"Nicht genug lokaler Speicher. Projekt unverändert.":e?.name==="InvalidStateError"?"Projekt wurde in einem anderen Tab geändert. Bitte neu öffnen.":(e instanceof DOMException?e.name+": ":"")+String(e?.message||e).slice(0,300);
  const dataKind=()=>$("data-kind").value;
@@ -37,7 +37,13 @@ export async function start({root=document,packVersion=document.querySelector('m
  $("data-last").oninput=$("data-last").onchange=()=>dataDisplay();
  $("data-group").onchange=()=>dataDisplay({teams:true});
  let stories=[];
- const storyEvidence=()=>current?[current.project.dataSnapshot,...current.project.scenes.map(s=>s.dataView?.snapshot)].filter(Boolean):[];
+ const storyEvidence=()=>{
+  const local=current?[current.project.dataSnapshot,...current.project.scenes.map(s=>s.dataView?.snapshot)].filter(Boolean):[];
+  try{
+   if(dataKind()==="results"&&catalogs.results&&catalogs.flows)return [...local,...flowSnapshotsForSelection(catalogs.results,catalogs.flows,selectData(catalogs.results,dataFilter()))];
+  }catch{}
+  return local;
+ };
  function showStoryDetails(){const item=stories.find(s=>s.id===$("story-select").value);$("story-detail").textContent=item?item.detail:"Thema bewusst auswählen. Vorschläge erzeugen noch kein Reel.";dataControls();}
  $("story-select").onchange=showStoryDetails;
  function renderStories(){
@@ -179,19 +185,21 @@ export async function start({root=document,packVersion=document.querySelector('m
  let flowCandidates=[];
  function flowOptions(){
   const sel=$("flow-match");let next=[];
-  try{if(dataKind()==="results"&&catalogs.results)next=selectData(catalogs.results,dataFilter()).filter(r=>teamGroup(r.team,"senior"));}catch{}
+  try{
+   if(dataKind()==="results"&&catalogs.results&&catalogs.flows)next=flowSnapshotsForSelection(catalogs.results,catalogs.flows,selectData(catalogs.results,dataFilter())).map(snapshot=>({row:snapshot.rows[0],snapshot,facts:flowFacts(snapshot.flow)}));
+  }catch{}
   if(JSON.stringify(flowCandidates)===JSON.stringify(next)&&sel.options.length)return;
   flowCandidates=next;sel.replaceChildren();option(sel,"","Seniorenspiel auswählen ("+next.length+")");
-  for(const row of next)option(sel,row.id,row.date+" · "+row.team+" – "+row.opponent+" · "+row.own+":"+row.other);
+  for(const item of next){const row=item.row;option(sel,row.id,row.date+" · "+row.team+" – "+row.opponent+" · "+row.own+":"+row.other);}
   // A changed selection requires fresh explicit selection.
  }
  $("flow-match").onchange=()=>dataControls();
  $("flow-add").onclick=()=>task(async()=>{
   if(dataBusy||current.project.scenes.some(protectsData))throw Error("Datenszenen schützen den vorhandenen Datenstand.");
-  const row=flowCandidates.find(r=>r.id===$("flow-match").value);if(!row)throw Error("Bitte Seniorenspiel auswählen.");
+  const item=flowCandidates.find(x=>x.row.id===$("flow-match").value);if(!item)throw Error("Bitte verifiziertes Seniorenspiel auswählen.");
+  const {row,snapshot,facts}=item;
   if(current.project.dataSnapshot&&!confirm("Vorhandenen Datenstand durch dieses geprüfte Spiel ersetzen?"))return;
-  status("Prüfe offizielle Ereignisse und Spieluhr …");
-  const snapshot=await fetchVerifiedFlow(row),facts=flowFacts(snapshot.flow),view={type:"match-flow",key:row.id,...(facts.comeback?{headline:row.team+" · Aufholjagd nach "+facts.maxDeficit+" Toren Rückstand"}:{})};
+  const view={type:"match-flow",key:row.id,...(facts.comeback?{headline:row.team+" · Aufholjagd nach "+facts.maxDeficit+" Toren Rückstand"}:{})};
   await save(appendScene({...current.project,dataSnapshot:snapshot},createDataScene({sceneId:uid(),dataView:view,durationFrames:180})));
   status("Verifizierten Torverlauf übernommen.");
  });
@@ -202,7 +210,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   const used=!!current?.project.scenes.some(protectsData),snapshot=current?.project.dataSnapshot;wrappedControls();
   $("data-freeze").disabled=busy||dataBusy||!current||!valid||used;$("data-clear").disabled=busy||!snapshot||used;$("data-detach").disabled=busy||dataBusy||!used;
   $("upcoming-refresh").disabled=busy||dataBusy||upcomingBusy;for(const id of ["upcoming-team","upcoming-match","upcoming-from","upcoming-to"])$(id).disabled=busy||upcomingBusy||!upcoming;upcomingDetails();manualControls("manual");$("manual-add").disabled=busy||!current;const available=dataViewOptions(snapshot).length>0;$("data-scene-add").disabled=busy||!available;for(const id of ["data-scene-view","data-scene-key","data-scene-frames","data-scene-headline"])$(id).disabled=busy||!available;
-  $("flow-match").disabled=busy||dataBusy||!flowCandidates.length;$("flow-add").disabled=busy||dataBusy||!current||used||!navigator.onLine||!flowCandidates.some(r=>r.id===$("flow-match").value);
+  $("flow-match").disabled=busy||dataBusy||!flowCandidates.length;$("flow-add").disabled=busy||dataBusy||!current||used||!flowCandidates.some(x=>x.row.id===$("flow-match").value);
   $("story-select").disabled=busy||dataBusy||!stories.length;$("story-adopt").disabled=busy||dataBusy||!current||used||!stories.some(s=>s.id===$("story-select").value);
   $("data-snapshot-lock").textContent=used?"Gemeinsamer Datenstand geschützt. Mit „Datenszenen unabhängig einfrieren“ kannst du die Quelle wechseln, ohne bestehende Szenen zu verändern.":snapshot?.kind==="standings"&&!available?"Keine datierte Tabellenhistorie im Snapshot. Bitte aktualisieren und erneut einfrieren.":"";
  }
@@ -234,7 +242,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   $("data-source").textContent=(dataBusy?"Aktualisiere veröffentlichte Daten …":catalogStates[dataKind()])+(c?" · "+new Date(c.generatedAt).toLocaleString("de-DE",{timeZone:"Europe/Berlin"}):" · Kein gültiger Datenstand");
   try{const rows=c?selectData(c,dataFilter()):[];if(standings)$("data-summary").textContent=rows.length+" Ligaphasen (ohne Turniere) · "+rows.filter(r=>r.dateHistory?.length).length+" mit datierter Historie";else{const t=resultTotals(rows);$("data-summary").textContent=t.games+" Spiele · "+t.wins+" S / "+t.draws+" U / "+t.losses+" N · "+t.goalsFor+":"+t.goalsAgainst+" Tore";}}catch(e){$("data-summary").textContent=String(e.message);}
   const snap=current?.project.dataSnapshot;$("data-frozen").textContent=snap?"Projekt eingefroren: "+snap.source+" · "+new Date(snap.generatedAt).toLocaleString("de-DE",{timeZone:"Europe/Berlin"})+" · "+snap.rows.length+" Datensätze · "+snap.filter.scope+(snap.filter.teamId?" · Team "+snap.filter.teamId:"")+(snap.filter.group?" · "+GROUPS[snap.filter.group]:"")+(snap.filter.last?" · max. "+snap.filter.last+" Spiele":"")+(snap.filter.from||snap.filter.to?" · "+(snap.filter.from||"…")+" bis "+(snap.filter.to||"…"):""):"Projekt ohne eingefrorenen Datenstand.";
-  $("flow-quality").textContent=snap?.flow?"Eingefroren: "+snap.flow.source+" · "+snap.flow.goals.length+" Tore · Endstand und Spieluhr geprüft"+(snap.flow.quality==="warning"?" · weitere Datenwarnung":"")+" · "+new Date(snap.flow.generatedAt).toLocaleString("de-DE",{timeZone:"Europe/Berlin"}):"Nur nach ausdrücklicher Auswahl und aktueller Qualitätsprüfung. Offizielle Ergebnisse bleiben unabhängig nutzbar.";
+  $("flow-quality").textContent=snap?.flow?"Eingefroren: "+snap.flow.source+" · "+snap.flow.goals.length+" Tore · Endstand und Spieluhr geprüft"+(snap.flow.quality==="warning"?" · weitere Datenwarnung":"")+" · "+new Date(snap.flow.generatedAt).toLocaleString("de-DE",{timeZone:"Europe/Berlin"}):catalogs.flows?catalogStates.flows+" · "+catalogs.flows.totals.verified+" verifizierte Seniorenspiele · "+catalogs.flows.totals.rejected+" Detailabweichungen · "+catalogs.flows.totals.excluded+" ausgeschlossen.":"Verifizierte Torverläufe noch nicht verfügbar.";
   qualityDisplay();renderStories();wrappedDisplay();flowOptions();viewSelect("data-scene");manualFields("manual");upcomingDisplay({teams:true});dataControls();
  }
  async function refreshData(){
