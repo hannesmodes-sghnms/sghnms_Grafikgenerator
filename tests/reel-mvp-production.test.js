@@ -1,7 +1,7 @@
 import test from "node:test";import assert from "node:assert/strict";
 import {createProject,normalizeProject} from "../public/reels/engine/project.js";
 import {generateDrafts} from "../public/reels/engine/drafts.js";
-import {editScene,setTiming,appendScene,regenerateMotion} from "../public/reels/engine/edit.js";
+import {editScene,setTiming,appendScene,regenerateMotion,regenerateTransitions,regenerateStaging} from "../public/reels/engine/edit.js";
 import {compileTimeline,frameAt} from "../public/reels/engine/timeline.js";
 const image=id=>({id,storageKey:"p/"+id,kind:"image",mime:"image/png",bytes:100,width:1600,height:900,sourceFrames:null,hasAudio:false});
 const video=id=>({...image(id),kind:"video",mime:"video/mp4",sourceFrames:60,hasAudio:true});
@@ -33,4 +33,19 @@ test("same-type medium exchange protects timing, audio and originals; motion reg
  assert.throws(()=>editScene(p,a.id,{type:"replace",slot:0,mediaId:"v"}));
  const protectedProject=normalizeProject({...p,scenes:[{...a,locked:true},{...b,manualOverrides:["motion"]},v]});assert.equal(regenerateMotion(protectedProject).changed,0);
  const one=regenerateMotion(p,b.id);assert.equal(one.changed,1);assert.deepEqual(one.project.scenes[0],a);assert.deepEqual(one.project.scenes[2],v);assert.deepEqual({...one.project.scenes[1],motion:b.motion},b);assert.deepEqual(one,regenerateMotion(p,b.id));
+});
+
+test("transition regeneration preserves manual fields, media, cover, fixed timing and locked boundaries",()=>{
+ const p=generateDrafts(base([image("a"),image("b"),image("c"),image("d"),video("v"),image("e")]),{targetFrames:300})[0].project;
+ const [a,b,c,d,v,f]=p.scenes,q=normalizeProject({...p,timingMode:"fixed",fixedFrames:300,scenes:[a,{...b,manualOverrides:["transition"]},{...c,locked:true},d,v,f]});
+ const result=regenerateTransitions(q);assert.equal(result.changed,1);assert.deepEqual(result.project.scenes.slice(1),q.scenes.slice(1));assert.notEqual(result.project.scenes[0].transitionOut.type,a.transitionOut.type);
+ assert.deepEqual({...result.project.scenes[0],transitionOut:a.transitionOut},a);assert.deepEqual(result.project.cover,q.cover);assert.deepEqual(result.project.media,q.media);assert.equal(result.project.fixedFrames,300);
+ assert.equal(regenerateTransitions(q,b.id).changed,0);assert.equal(regenerateTransitions(q,d.id).changed,0);
+ const both=regenerateStaging(q,a.id);assert.equal(both.motions,1);assert.equal(both.transitions,1);assert.deepEqual(both.project.scenes.slice(1),q.scenes.slice(1));assert.deepEqual({...both.project.scenes[0],motion:a.motion,transitionOut:a.transitionOut},a);
+});
+test("disabled neighbors are skipped; locked incoming boundary and incompatible parallax are protected",()=>{
+ const p=generateDrafts(base([image("a"),image("b"),image("c")]),{targetFrames:120})[0].project,[a,b,c]=p.scenes;
+ const q=normalizeProject({...p,scenes:[a,{...b,enabled:false},{...c,locked:true}]});assert.equal(regenerateTransitions(q).changed,0);
+ const cinema=normalizeProject({...p,template:{id:"cinematic-parallax",version:2},scenes:p.scenes.map(s=>({...s,layout:{type:"contain",focusX:.5,focusY:.5,zoom:1.5}}))});
+ assert.equal(regenerateMotion(cinema).changed,0);
 });
