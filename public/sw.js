@@ -32,6 +32,8 @@ const reelUrls=new Map((REEL_PACK?.assets||[]).map(a=>[new URL(a.path,reelRoot).
 const readyKey=new URL(".offline-ready",reelRoot).href;
 const exactReel=u=>{const f=u.searchParams.getAll("reel");return f.length===1&&f[0]==="true";};
 const isReelPage=u=>u.origin===rootScope.origin&&(u.pathname===reelRoot.pathname||u.pathname===reelRoot.pathname+"index.html");
+const isFlaggedRoot=u=>u.origin===rootScope.origin&&(u.pathname===rootScope.pathname||u.pathname===rootScope.pathname+"index.html")&&exactReel(u);
+const isReelClient=u=>(isReelPage(u)&&exactReel(u))||isFlaggedRoot(u);
 const digest=async b=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",b)),v=>v.toString(16).padStart(2,"0")).join("");
 async function verifiedReel(url,a){
  const response=await fetch(url,{cache:"no-store",credentials:"omit"});
@@ -70,7 +72,7 @@ async function previouslyProvisioned(){
 self.addEventListener("message",e=>{
  if(!e.ports[0]||!["reel-pack-status","reel-pack-provision"].includes(e.data?.type))return;
  const u=e.source?.url?new URL(e.source.url):null;
- if(!u||!isReelPage(u)||!exactReel(u))return;
+ if(!u||!isReelClient(u))return;
  e.waitUntil((async()=>{try{e.ports[0].postMessage(e.data.type==="reel-pack-provision"?await provisionReel():await reelStatus());}
  catch(error){e.ports[0].postMessage({error:String(error.message||error)});}})());
 });
@@ -225,6 +227,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith((async()=>{
       const client=event.clientId?await self.clients.get(event.clientId):null;
       const from=client?.url?new URL(client.url):null;
+      if(from&&isReelClient(from))return reelResponse(url.href);
       if(from&&isReelPage(from))return reelResponse(url.href);
       return staleWhileRevalidate(request);
     })());

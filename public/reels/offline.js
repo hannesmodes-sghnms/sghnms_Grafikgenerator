@@ -1,5 +1,4 @@
 const swUrl=new URL("../sw.js",import.meta.url).href,scope=new URL("../",import.meta.url).href;
-const version=()=>document.querySelector('meta[name="reel-app-pack"]')?.content;
 const controller=()=>navigator.serviceWorker?.controller?.scriptURL===swUrl?navigator.serviceWorker.controller:null;
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 async function request(type="reel-pack-status"){
@@ -24,8 +23,9 @@ async function waitInstalled(worker){
   worker.addEventListener("statechange",check);check();
  });
 }
-export function attachOffline({task,status}){
- const text=document.getElementById("offline-state"),button=document.getElementById("offline-action");
+export function attachOffline({task,status,root=document,packVersion}){
+ const version=()=>packVersion;
+ const text=root.getElementById("offline-state"),button=root.getElementById("offline-action");
  let watched=null,checking=0;
  function watch(reg){
   if(!reg||watched===reg)return;watched=reg;
@@ -66,7 +66,7 @@ export function attachOffline({task,status}){
   }
   await refresh();status("Bitte Reel-Seite neu öffnen, um die installierte Version zu aktivieren.");
  });
- document.getElementById("offline-persist").onclick=()=>task(async()=>{
+ root.getElementById("offline-persist").onclick=()=>task(async()=>{
   if(!navigator.storage?.persist)throw Error("Dauerhafter Speicher nicht verfügbar.");
   status(await navigator.storage.persist()?"Dauerhafter Speicher gewährt.":"Browser hat dauerhaften Speicher nicht gewährt. Lokale Projekte können durch den Browser entfernt werden.");
  });
