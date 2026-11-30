@@ -126,7 +126,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  $("text-delete").onclick=()=>task(async()=>{const s=current.project.scenes.find(s=>s.id===sceneId),id=$("text-select").value;if(!s||id==="new")return;await mutateScene(s.id,{type:"text",overlays:s.textOverlays.filter(o=>o.id!==id)},"Text entfernt.");});
  $("brand-form").onsubmit=e=>{e.preventDefault();task(async()=>{await save({...current.project,branding:{logo:$("brand-logo").checked,team:$("brand-team").value.trim()}});status("Branding gespeichert.");});};
  $("profile-form").onsubmit=e=>{e.preventDefault();task(async()=>{await save({...current.project,output:{...current.project.output,quality:$("export-quality").value,codecPreference:$("export-codec").value}});status("Exportprofil gespeichert.");});};
- function guides(){const mode=$("safe-zone").value,z=SAFE_ZONES[mode],el=$("safe-guide");el.hidden=!z;if(z){el.style.setProperty("--safe-top",z.top/1920*100+"%");el.style.setProperty("--safe-bottom",z.bottom/1920*100+"%");el.style.setProperty("--safe-left",z.left/1080*100+"%");el.style.setProperty("--safe-right",z.right/1080*100+"%");}}
+ function guides(){const mode=$("safe-zone").value,z=SAFE_ZONES[mode],el=$("safe-guide");el.hidden=!z;el.dataset.zone=mode;}
  $("safe-zone").onchange=guides;
  $("cover-design-save").onclick=()=>task(async()=>{
   const text=$("cover-text").value.trim();if(!text)throw Error("Bitte Covertext eingeben.");
