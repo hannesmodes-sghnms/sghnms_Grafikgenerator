@@ -79,6 +79,7 @@ jobs:
           node --check public/reels/engine/audio.js
           node --check public/reels/engine/design.js
           node --check public/reels/engine/photo.js
+          node --check public/reels/engine/preview.js
           node --check public/reels/media/depth-client.js
           node --check public/reels/media/depth-worker.js
           node --check public/reels/storage/projects.js

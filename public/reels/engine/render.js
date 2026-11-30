@@ -3,6 +3,7 @@ import {compileTimeline,frameAt} from "./timeline.js";
 import {loadEdo} from "../../reel-poc/shared/edo.js";
 import {drawText,textLayout,SG_COLORS} from "./design.js";
 import {photoSettings,adjustPixels,blurPixels} from "./photo.js";
+import {PREVIEW_SIZES} from "./preview.js";
 const active=signal=>{if(signal?.aborted)throw new DOMException("Abgebrochen","AbortError");};
 const ease=t=>t*t*(3-2*t);
 const clamp=n=>Math.max(0,Math.min(1,n));
@@ -63,9 +64,11 @@ export function transitionPhase(scene,next,localFrame){
  const n=Math.min(12,Math.floor(scene.durationFrames/3)),start=scene.durationFrames-n;
  return localFrame<start?0:ease((localFrame-start+1)/n);
 }
-export async function createRenderer({project,canvas,loadOriginal,loadDepth=null,signal,exporting=false}){
+export async function createRenderer({project,canvas,loadOriginal,loadDepth=null,signal,exporting=false,playback=false}){
  const {project:p,timeline}=assertRenderable(project,{exporting,loadDepth}),scenes=new Map(p.scenes.map(s=>[s.id,s])),media=new Map(p.media.map(m=>[m.id,m]));
- if(canvas.width!==1080||canvas.height!==1920)throw Error("Renderer benötigt 1080 × 1920.");
+ const full=canvas.width===1080&&canvas.height===1920;
+ if(!full&&(exporting||!playback||!PREVIEW_SIZES.some(([w,h])=>w===canvas.width&&h===canvas.height)))throw Error("Renderer benötigt 1080 × 1920; kleinere Puffer nur für Wiedergabe.");
+ const scale=canvas.width/1080,proxyLimit=canvas.height;
  const ctx=canvas.getContext("2d",{alpha:false});if(!ctx)throw Error("Canvas nicht verfügbar.");
  const fonts=new Set([...p.scenes.filter(s=>s.enabled).flatMap(s=>s.textOverlays.map(o=>o.font)),...(p.cover.overlays??[]).map(o=>o.font)]);if(p.branding?.team)fonts.add("Bebas Neue");
  if(fonts.has("Edo"))await loadEdo();if(fonts.has("Bebas Neue"))await loadBebas();
@@ -77,9 +80,9 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
  function clearTransition(){if(transitionImage){transitionImage.width=1;transitionImage.height=1;}transitionImage=null;transitionId=null;}
  async function incomingFrame(next){
   if(transitionImage&&transitionId===next.id)return transitionImage;
-  clearTransition();const c=document.createElement("canvas");c.width=1080;c.height=1920;
+  clearTransition();const c=document.createElement("canvas");c.width=canvas.width;c.height=canvas.height;
   const {branding:ignoredBrand,...rest}=p;const one={...rest,timingMode:"flexible",fixedFrames:null,scenes:[{...next,transitionOut:{type:"cut"}}],cover:{type:"frame",frame:0}};
-  let other;try{other=await createRenderer({project:one,canvas:c,loadOriginal,loadDepth,signal,exporting:false});await other.draw(0);active(signal);transitionImage=c;transitionId=next.id;return c;}catch(e){c.width=1;c.height=1;throw e;}finally{await other?.dispose();}
+  let other;try{other=await createRenderer({project:one,canvas:c,loadOriginal,loadDepth,signal,exporting:false,playback});await other.draw(0);active(signal);transitionImage=c;transitionId=next.id;return c;}catch(e){c.width=1;c.height=1;throw e;}finally{await other?.dispose();}
  }
  async function closeResident(){
   if(!resident)return;const r=resident;resident=null;
@@ -88,7 +91,7 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
  async function imageProxy(blob,meta){
   const u=URL.createObjectURL(blob),im=new Image();
   try{im.src=u;await im.decode();active(signal);if(im.naturalWidth!==meta.width||im.naturalHeight!==meta.height)throw Error("Bildmetadaten stimmen nicht mehr überein.");
-   const scale=Math.min(1,1920/Math.max(meta.width,meta.height)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(meta.width*scale));c.height=Math.max(1,Math.round(meta.height*scale));const x=c.getContext("2d",{alpha:false}),settings=photoSettings(p,meta.id);x.drawImage(im,0,0,c.width,c.height);if(Object.values(settings).some(Boolean)){const pixels=x.getImageData(0,0,c.width,c.height);adjustPixels(pixels.data,c.width,c.height,settings);x.putImageData(pixels,0,0);}return c;
+   const scale=Math.min(1,proxyLimit/Math.max(meta.width,meta.height)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(meta.width*scale));c.height=Math.max(1,Math.round(meta.height*scale));const x=c.getContext("2d",{alpha:false}),settings=photoSettings(p,meta.id);x.drawImage(im,0,0,c.width,c.height);if(Object.values(settings).some(Boolean)){const pixels=x.getImageData(0,0,c.width,c.height);adjustPixels(pixels.data,c.width,c.height,settings);x.putImageData(pixels,0,0);}return c;
   }finally{im.removeAttribute("src");URL.revokeObjectURL(u);}
  }
  async function openScene(s,localFrame){
@@ -101,14 +104,14 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
     const track=await r.input.getPrimaryVideoTrack();if(!track||!await track.canDecode())throw Error("Video kann nicht dekodiert werden.");
     const first=await track.getFirstTimestamp(),end=await track.computeDuration(),w=await track.getDisplayWidth(),h=await track.getDisplayHeight();
     if(w!==m.width||h!==m.height||Math.floor((end-first)*FPS+1e-6)!==m.sourceFrames)throw Error("Videometadaten stimmen nicht mehr überein.");
-    const scale=Math.min(1,1920/Math.max(w,h));r.sink=new mb.CanvasSink(track,{width:Math.max(1,Math.round(w*scale)),height:Math.max(1,Math.round(h*scale)),fit:"contain",poolSize:1});r.first=first;
+    const scale=Math.min(1,proxyLimit/Math.max(w,h));r.sink=new mb.CanvasSink(track,{width:Math.max(1,Math.round(w*scale)),height:Math.max(1,Math.round(h*scale)),fit:"contain",poolSize:1});r.first=first;
    }
    if(s.layout.background==="blur"){const c=document.createElement("canvas");c.width=64;c.height=114;const x=c.getContext("2d",{alpha:false}),im=r.images[0],f=fit(im.width,im.height,c.width,c.height);x.drawImage(im,f.x,f.y,f.w,f.h);const pixels=x.getImageData(0,0,c.width,c.height);blurPixels(pixels.data,c.width,c.height);x.putImageData(pixels,0,0);r.background=c;}
    if(s.motion.type==="parallax"){
     const m=media.get(s.mediaRefs[0]),artifact=await loadDepth(m.id);active(signal);
     const {depthCanvas}=await import("./depth-artifact.js"),{createMotionRenderer}=await import("../../reel-poc/depth/motion-renderer.js");
     r.depthCanvas=await depthCanvas(artifact,m);active(signal);
-    r.glCanvas=document.createElement("canvas");r.glCanvas.width=1080;r.glCanvas.height=1920;
+    r.glCanvas=document.createElement("canvas");r.glCanvas.width=canvas.width;r.glCanvas.height=canvas.height;
     r.parallax=createMotionRenderer(r.glCanvas,r.images[0],r.depthCanvas,{releaseContext:true});
    }
    active(signal);
@@ -142,10 +145,10 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
   if(disposed)throw Error("Renderer geschlossen.");active(signal);const at=frameAt(timeline,frame),s=scenes.get(at.sceneId);
   if(resident?.id!==s.id){clearTransition();await openScene(s,at.localFrame);}
   const r=resident,video=r.sink?await sampleVideo(r,s,at.localFrame):null;active(signal);
-  ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";ctx.fillStyle="#20385b";ctx.fillRect(0,0,1080,1920);
+  ctx.setTransform(scale,0,0,scale,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";ctx.fillStyle="#20385b";ctx.fillRect(0,0,1080,1920);
   if(r.background){ctx.drawImage(r.background,0,0,1080,1920);ctx.fillStyle="rgba(0,0,0,.25)";ctx.fillRect(0,0,1080,1920);}
   const transform=sceneTransform(s,at.phase,p.globalMotionIntensity);
-  if(r.parallax){r.parallax.draw(motionPhase(at.phase,s.motion.curve),s.motion.direction,s.motion.intensity*p.globalMotionIntensity*100,true,{focusX:s.layout.focusX,focusY:s.layout.focusY});ctx.drawImage(r.glCanvas,0,0);parallaxFrames++;}
+  if(r.parallax){r.parallax.draw(motionPhase(at.phase,s.motion.curve),s.motion.direction,s.motion.intensity*p.globalMotionIntensity*100,true,{focusX:s.layout.focusX,focusY:s.layout.focusY});ctx.drawImage(r.glCanvas,0,0,1080,1920);parallaxFrames++;}
   else if(s.layout.type==="collage")animatedCollageRects(r.images.length,s,at.phase,p.globalMotionIntensity).forEach((box,i)=>paint(r.images[i],box,{mode:"cover",...transform}));
   else paint(video||r.images[0],{x:0,y:0,w:1080,h:1920},{mode:s.layout.type,...transform});
   for(const o of s.textOverlays)drawText(ctx,o,at.localFrame,s.durationFrames);
@@ -153,10 +156,10 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
   if(phase>0){
    const image=await incomingFrame(next);active(signal);ctx.save();
    switch(s.transitionOut.type){
-    case "crossfade":ctx.globalAlpha=phase;ctx.drawImage(image,0,0);break;
-    case "slide":ctx.drawImage(image,1080*(1-phase),0);break;
+    case "crossfade":ctx.globalAlpha=phase;ctx.drawImage(image,0,0,1080,1920);break;
+    case "slide":ctx.drawImage(image,1080*(1-phase),0,1080,1920);break;
     case "zoom":{const z=1+.14*(1-phase);ctx.globalAlpha=phase;ctx.drawImage(image,(1080-1080*z)/2,(1920-1920*z)/2,1080*z,1920*z);break;}
-    case "wipe":{const edge=1080*phase;ctx.beginPath();ctx.rect(0,0,edge,1920);ctx.clip();ctx.drawImage(image,0,0);if(phase<1){ctx.fillStyle="#cf3d48";ctx.fillRect(Math.max(0,edge-12),0,Math.min(edge,12),1920);}break;}
+    case "wipe":{const edge=1080*phase;ctx.beginPath();ctx.rect(0,0,edge,1920);ctx.clip();ctx.drawImage(image,0,0,1080,1920);if(phase<1){ctx.fillStyle="#cf3d48";ctx.fillRect(Math.max(0,edge-12),0,Math.min(edge,12),1920);}break;}
    }
    ctx.restore();transitionFrames++;
   }else if(transitionImage)clearTransition();
