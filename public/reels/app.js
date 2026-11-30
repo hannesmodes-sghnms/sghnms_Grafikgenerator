@@ -1,6 +1,7 @@
 import {createProject,createScene,MAX_FRAMES,DEFAULT_AUDIO} from "./engine/project.js";
 import {compileTimeline} from "./engine/timeline.js";
 import {SAFE_ZONES} from "./engine/design.js";
+import {playAdaptive} from "./engine/preview.js";
 import {NEUTRAL_PHOTO,photoSettings,setPhotoSettings} from "./engine/photo.js";
 import {generateDrafts} from "./engine/drafts.js";
 import {editScene,setTiming,appendScene,regenerateMotion,regenerateTransitions,regenerateStaging,cropEligible,setGlobalMotion} from "./engine/edit.js";
@@ -41,10 +42,10 @@ export async function start({root=document,packVersion=document.querySelector('m
   try{const s=await storageEstimate();$("storage").textContent=s?.quota!=null?"Browser-Speicher (gesamte Website): "+size(s.usage??0)+" / "+size(s.quota):"Speicherquote nicht verfügbar.";}catch{$("storage").textContent="Speicherquote nicht verfügbar.";}
  }
  function clearOutput(){if(downloadUrl)URL.revokeObjectURL(downloadUrl);downloadUrl=null;$("export-download").hidden=true;$("export-download").removeAttribute("href");$("export-report").textContent="";}
- function resetPreview(t){clearOutput();const c=$("preview");c.getContext("2d",{alpha:false}).fillStyle="#20385b";c.getContext("2d").fillRect(0,0,c.width,c.height);$("preview-frame").max=Math.max(0,t.totalFrames-1);$("preview-frame").value=0;$("frame-label").textContent=t.totalFrames?"Frame 1 / "+t.totalFrames:"Keine Szenen";$("cover-label").textContent="Cover: "+(current.project.cover.frame===null?"–":current.project.cover.frame+1)+(current.project.cover.type==="designed"?" · gestaltet":"");$("design-warnings").textContent="";}
+ function resetPreview(t){clearOutput();const c=$("preview");c.getContext("2d",{alpha:false}).fillStyle="#20385b";c.getContext("2d").fillRect(0,0,c.width,c.height);$("preview-frame").max=Math.max(0,t.totalFrames-1);$("preview-frame").value=0;$("frame-label").textContent=t.totalFrames?"Frame 1 / "+t.totalFrames:"Keine Szenen";$("cover-label").textContent="Cover: "+(current.project.cover.frame===null?"–":current.project.cover.frame+1)+(current.project.cover.type==="designed"?" · gestaltet":"");$("design-warnings").textContent="";$("preview-quality").textContent="Einzelbild und Export: Full HD.";}
  function selectedDraft(){return drafts.find(d=>d.id===$("draft-select").value)||null;}
  function wipeDraftCanvas(){const c=$("draft-preview"),ctx=c.getContext("2d",{alpha:false});ctx.fillStyle="#20385b";ctx.fillRect(0,0,c.width,c.height);}
- function clearDrafts(){drafts=[];draftRevision=null;draftDepth=new Map();$("draft-select").replaceChildren();$("draft-result").hidden=true;$("draft-info").textContent="";wipeDraftCanvas();}
+ function clearDrafts(){drafts=[];draftRevision=null;draftDepth=new Map();$("draft-select").replaceChildren();$("draft-result").hidden=true;$("draft-info").textContent="";$("draft-quality").textContent="";wipeDraftCanvas();}
  function draftDetails(){const d=selectedDraft();wipeDraftCanvas();if(!d)return;
   $("draft-info").textContent=d.project.scenes.length+" Szenen · "+(d.totalFrames/30).toLocaleString("de-DE",{maximumFractionDigits:2})+" s · "+d.mediaCount+" Medien"+(d.equivalentTo?" · Mit diesen Medien entspricht dieser Entwurf einem anderen Entwurf.":"")+(d.requiresDepth?" · Tiefenkarten werden bei Vorschau lokal berechnet; erst die Übernahme speichert sie.":"");
   controls();
@@ -63,20 +64,9 @@ export async function start({root=document,packVersion=document.querySelector('m
  });
  async function showDraft(play){await rendering(async signal=>{
   const d=selectedDraft();if(!d||current.revision!==draftRevision)throw Error("Entwurf veraltet.");
-  const e=current,loadDepth=await prepareDepths(e,d.project,signal,{draft:true}),{createRenderer}=await import("./engine/render.js"),r=await createRenderer({project:d.project,canvas:$("draft-preview"),loadOriginal:id=>getOriginal(e.project.projectId,id,e.revision),loadDepth,signal});
-  try{
-   if(!play){await r.draw(0);status("Entwurf: erstes Bild angezeigt.");return;}
-   const start=performance.now();let i=0;
-   while(i<r.timeline.totalFrames){
-    if(signal.aborted)throw new DOMException("Abgebrochen","AbortError");
-    await r.draw(i);
-    const due=start+(i+1)*1000/30,delay=Math.max(0,due-performance.now());
-    if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
-    i=Math.max(i+1,Math.floor((performance.now()-start)*30/1000));
-   }
-   if(signal.aborted)throw new DOMException("Abgebrochen","AbortError");
-   await r.draw(r.timeline.totalFrames-1);status("Entwurf abgespielt.");
-  }finally{await r.dispose();}
+  const e=current,loadDepth=await prepareDepths(e,d.project,signal,{draft:true}),{createRenderer}=await import("./engine/render.js"),options={project:d.project,loadOriginal:id=>getOriginal(e.project.projectId,id,e.revision),loadDepth,signal},canvas=$("draft-preview");
+  if(!play){const r=await createRenderer({...options,canvas});try{await r.draw(0);$("draft-quality").textContent="Einzelbild: Full HD.";status("Entwurf: erstes Bild angezeigt.");}finally{await r.dispose();}return;}
+  await playAdaptive({canvas,create:c=>createRenderer({...options,canvas:c,playback:true}),totalFrames:d.totalFrames,signal,onQuality:(w,h)=>$("draft-quality").textContent="Wiedergabe: "+w+" × "+h+" (automatisch)."});status("Entwurf abgespielt.");
  });}
  $("draft-show").onclick=()=>showDraft(false);$("draft-play").onclick=()=>showDraft(true);$("draft-cancel").onclick=()=>controller?.abort();
  function option(select,value,label){const o=document.createElement("option");o.value=value;o.textContent=label;select.append(o);}
@@ -138,7 +128,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  $("cover-design-remove").onclick=()=>task(async()=>{await save({...current.project,cover:{type:"frame",frame:current.project.cover.frame}});status("Covergestaltung entfernt.");});
  $("cover-preview").onclick=()=>rendering(async signal=>{
   const {createRenderer}=await import("./engine/render.js"),r=await createRenderer({...await snapshot(signal),signal});
-  try{await r.draw(current.project.cover.frame);r.drawCoverDesign();showWarnings(r);status("Cover-Vorschau bereit.");}finally{await r.dispose();}
+  try{await r.draw(current.project.cover.frame);r.drawCoverDesign();showWarnings(r);$("preview-quality").textContent="Cover-Vorschau: Full HD.";status("Cover-Vorschau bereit.");}finally{await r.dispose();}
  });
  function showWarnings(r){$("design-warnings").textContent=r.warnings().join(" · ")||"Keine Text- oder Auflösungswarnungen erkannt.";}
 
@@ -313,12 +303,12 @@ export async function start({root=document,packVersion=document.querySelector('m
  $("render-cancel").onclick=()=>controller?.abort();
  $("preview-show").onclick=()=>rendering(async signal=>{
   const {createRenderer}=await import("./engine/render.js"),r=await createRenderer({...await snapshot(signal),signal});
-  try{const i=Number($("preview-frame").value);await r.draw(i);frameLabel(i,r.timeline.totalFrames);showWarnings(r);status("Vorschau bereit.");}finally{await r.dispose();}
+  try{const i=Number($("preview-frame").value);await r.draw(i);frameLabel(i,r.timeline.totalFrames);showWarnings(r);$("preview-quality").textContent="Einzelbild und Export: Full HD.";status("Vorschau bereit.");}finally{await r.dispose();}
  });
  $("preview-frame").oninput=()=>{$("frame-label").textContent="Gewählt: Frame "+(Number($("preview-frame").value)+1)+" (Vorschau aktualisieren)";};
  $("preview-play").onclick=()=>rendering(async signal=>{
-  const {createRenderer}=await import("./engine/render.js"),r=await createRenderer({...await snapshot(signal),signal});let i=0;
-  try{const start=performance.now();while(i<r.timeline.totalFrames){if(signal.aborted)throw new DOMException("Abgebrochen","AbortError");await r.draw(i);frameLabel(i,r.timeline.totalFrames);await new Promise(resolve=>requestAnimationFrame(resolve));i=Math.max(i+1,Math.floor((performance.now()-start)*30/1000));}if(Number($("preview-frame").value)!==r.timeline.totalFrames-1){await r.draw(r.timeline.totalFrames-1);frameLabel(r.timeline.totalFrames-1,r.timeline.totalFrames);}status("Stumme Vorschau beendet.");}finally{await r.dispose();}
+  const {createRenderer}=await import("./engine/render.js"),options=await snapshot(signal);
+  await playAdaptive({canvas:options.canvas,create:c=>createRenderer({...options,canvas:c,signal,playback:true}),totalFrames:compileTimeline(options.project).totalFrames,signal,onFrame:frameLabel,onQuality:(w,h)=>$("preview-quality").textContent="Wiedergabe: "+w+" × "+h+" (automatisch). Export: Full HD."});status("Stumme Vorschau beendet.");
  });
  $("cover-frame").onclick=()=>task(async()=>{await save({...current.project,cover:{...current.project.cover,frame:Number($("preview-frame").value)}});status("Cover-Frame gespeichert.");});
  function filename(ext){const base=$("export-name").value.trim().replace(/\.(mp4|png|zip)$/i,"").replace(/[^a-zA-Z0-9_äöüÄÖÜß .-]/g,"_").replace(/^[. ]+|[. ]+$/g,"").slice(0,100);return (base||"sghnms-reel-"+current.project.template.id+"-"+new Date().toISOString().slice(0,10))+"."+ext;}
