@@ -129,6 +129,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  function guides(){const mode=$("safe-zone").value,z=SAFE_ZONES[mode],el=$("safe-guide");el.hidden=!z;el.dataset.zone=mode;}
  $("safe-zone").onchange=guides;
  $("cover-design-save").onclick=()=>task(async()=>{
+  if(!$("cover-x").checkValidity()||!$("cover-y").checkValidity()||!$("cover-size").checkValidity())throw Error("Ungültige Coverposition oder Größe.");
   const text=$("cover-text").value.trim();if(!text)throw Error("Bitte Covertext eingeben.");
   const o={id:"cover-title",text,font:$("cover-font").value,x:Number($("cover-x").value),y:Number($("cover-y").value),size:Number($("cover-size").value)/100,fill:"#FFFFFF",stroke:"#000000",wrap:true};
   await save({...current.project,cover:{type:"designed",frame:current.project.cover.frame,overlays:[o]}});status("Covergestaltung gespeichert.");
@@ -212,7 +213,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  $("history-undo").onclick=()=>task(()=>restoreHistory("undo"));$("history-redo").onclick=()=>task(()=>restoreHistory("redo"));$("history-target").onchange=controls;$("history-jump").onclick=()=>task(()=>{const [direction,n]=$("history-target").value.split(":");return restoreHistory(direction,Number(n));});
  $("batch-mode").onchange=()=>{for(const panel of $("batch-form").querySelectorAll("[data-batch]"))panel.hidden=panel.dataset.batch!==$("batch-mode").value;};
  $("batch-clear").onclick=()=>{selection.clear();for(const box of $("scenes").querySelectorAll(".batch-select"))box.checked=false;controls();};
- $("batch-form").onsubmit=ev=>{ev.preventDefault();void task(async()=>{const type=$("batch-mode").value;let action={type};if(type==="duration")action.frames=Number($("batch-frames").value);else if(type==="motion"){const [motion,direction]=$("batch-motion").value.split(":");action.motion={type:motion,direction,intensity:motion==="none"?0:Number($("batch-intensity").value)/100};}else if(type==="transition")action.transition=$("batch-transition").value;else if(type==="photo")action.settings=Object.fromEntries(photoKeys.map(k=>[k,Number($("batch-"+k).value)/100]));await save(editScenes(current.project,[...selection],action));status("Mehrfachbearbeitung gespeichert.");});};
+ $("batch-form").onsubmit=ev=>{ev.preventDefault();void task(async()=>{const type=$("batch-mode").value;for(const field of $("batch-form").querySelectorAll("[data-batch]:not([hidden]) input"))if(field.value===""||!field.checkValidity())throw Error("Ungültiger Wert für Mehrfachbearbeitung.");let action={type};if(type==="duration")action.frames=Number($("batch-frames").value);else if(type==="motion"){const [motion,direction]=$("batch-motion").value.split(":");action.motion={type:motion,direction,intensity:motion==="none"?0:Number($("batch-intensity").value)/100};}else if(type==="transition")action.transition=$("batch-transition").value;else if(type==="photo")action.settings=Object.fromEntries(photoKeys.map(k=>[k,Number($("batch-"+k).value)/100]));await save(editScenes(current.project,[...selection],action));status("Mehrfachbearbeitung gespeichert.");});};
  function render(){
   positioning=false;positionMarker();if(selectionProject!==current?.project.projectId){selection.clear();selectionProject=current?.project.projectId;}selection=new Set([...selection].filter(id=>current?.project.scenes.some(s=>s.id===id&&!s.locked)));renderHistory();
   clearDrafts();$("draft-seconds").value="";$("crop-report").textContent="";$("depth-report").textContent="";hideDepth();
@@ -319,7 +320,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  });
  async function snapshot(signal){const e=current,loadDepth=await prepareDepths(e,e.project,signal);return {project:e.project,canvas:$("preview"),loadOriginal:id=>getOriginal(e.project.projectId,id,e.revision),loadDepth};}
  function frameLabel(i,total){$("preview-frame").value=i;$("frame-label").textContent="Frame "+(i+1)+" / "+total;}
- async function rendering(fn){await task(async()=>{if(!current)return;controller=new AbortController();controls();try{await fn(controller.signal);}finally{controller=null;controls();}});}
+ async function rendering(fn){await task(async()=>{if(!current)return;positioning=false;positionMarker();controller=new AbortController();controls();try{await fn(controller.signal);}finally{controller=null;controls();}});}
  $("render-cancel").onclick=()=>controller?.abort();
  $("preview-show").onclick=()=>rendering(async signal=>{
   const {createRenderer}=await import("./engine/render.js"),r=await createRenderer({...await snapshot(signal),signal});
@@ -328,7 +329,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  async function scrub(){if(busy||!current||!$("scrub-live").checked)return;scrubbing=true;try{await rendering(async signal=>{
   try{const {createRenderer}=await import("./engine/render.js"),r=await createRenderer({...await snapshot(signal),signal});try{let i;do{i=scrubWanted;await r.draw(i);if(signal.aborted)throw new DOMException("Abgebrochen","AbortError");if(i===scrubWanted){frameLabel(i,r.timeline.totalFrames);showWarnings(r);$("preview-quality").textContent="Einzelbild und Export: Full HD.";}}while(i!==scrubWanted);status("Direktvorschau bereit.");}finally{await r.dispose();}}finally{scrubbing=false;}
  });}finally{scrubbing=false;controls();}}
- $("preview-frame").oninput=()=>{scrubWanted=Number($("preview-frame").value);$("frame-label").textContent="Gewählt: Frame "+(scrubWanted+1);if(!$("scrub-live").checked||scrubbing||busy)return;clearTimeout(scrubTimer);scrubTimer=setTimeout(()=>void scrub(),120);};
+ $("preview-frame").oninput=()=>{positioning=false;positionMarker();scrubWanted=Number($("preview-frame").value);$("frame-label").textContent="Gewählt: Frame "+(scrubWanted+1);if(!$("scrub-live").checked||scrubbing||busy)return;clearTimeout(scrubTimer);scrubTimer=setTimeout(()=>void scrub(),120);};
  $("scrub-live").onchange=()=>{clearTimeout(scrubTimer);if($("scrub-live").checked){scrubWanted=Number($("preview-frame").value);scrubTimer=setTimeout(()=>void scrub(),120);}};
  $("scene-preview-play").onclick=()=>rendering(async signal=>{
   const t=compileTimeline(current.project),entry=t.entries.find(e=>e.sceneId===sceneId);if(!entry)throw Error("Nur aktive Szenen abspielen.");

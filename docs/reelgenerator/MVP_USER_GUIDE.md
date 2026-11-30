@@ -24,3 +24,6 @@ Bei Fehlern zunächst Status/technische Exportdiagnose prüfen. JSON über „Te
 ## Bekannte Grenzen
 
 MVP hat vier Templates; erweiterte Historie, eigene Presets, Daten-Reels und weitere 3D-Funktionen später. Realgeräte-/Instagram-/visuelle Abnahme, 120s-Performanceziel und WebKit-Modellinitialisierung nicht vollständig bestätigt. Aktueller Stand in [Anforderungsmatrix](MVP_REQUIREMENT_AUDIT.md) und [Abnahmekandidat](MVP_ACCEPTANCE_GATE.md). 
+
+## Phase 3 Editor-Erweiterung (Kandidat)
+Änderungshistorie: Rückgängig/Wiederholen oder gezielt einen Stand auswählen. Lokal über Projekt-Neuöffnung erhalten, 30 Schritte bzw. 2 MiB Metadaten. Originalimport und endgültiges Entfernen setzen die Historie zurück; Szenenentfernung bleibt rückgängig machbar. Szenen über Checkboxen auswählen und Dauer, Bewegung, Übergang oder Fotooptimierung als einen Schritt anwenden. Gesperrte Szenen zuerst entsperren; bei gemeinsam genutzten Fotos alle betreffenden Szenen auswählen. Textposition im tatsächlichen Vorschaubild tippen/ziehen, Größe per Regler einstellen, danach ausdrücklich speichern. Die Markierung wird nicht exportiert.
