@@ -289,7 +289,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   $("smart-crop-all").disabled=busy||!p?.scenes.some(s=>cropEligible(p,s));
   $("smart-crop-cancel").disabled=!controller;
   $("depth-prepare").disabled=busy||!p?.scenes.some(s=>s.enabled&&sceneNeedsDepth(s));
-  $("depth-view").disabled=busy||!s||!s.enabled||!sceneNeedsDepth(s);$("depth-cancel").disabled=!controller;
+  const guidanceMedia=depthGuidanceEligible(p,s);$("depth-assess").disabled=busy||!guidanceMedia;$("depth-view").disabled=busy||!s||!s.enabled||!sceneNeedsDepth(s);$("depth-cancel").disabled=!controller;renderDepthGuidance();
   $("text-delete").disabled=busy||!sceneId||$("text-select").value==="new";enforceEdo();
   $("history-undo").disabled=busy||!current?.history?.past.length;$("history-redo").disabled=busy||!current?.history?.future.length;$("history-jump").disabled=busy||!current?.history||!$("history-target").value;$("batch-apply").disabled=busy||!selection.size;$("batch-count").textContent=selection.size+" Szenen ausgewählt";for(const box of $("scenes").querySelectorAll(".batch-select"))box.disabled=busy||box.dataset.locked==="true";$("text-position").disabled=busy||!s?.enabled;
   for(const id of ["scene-composition","scene-mask","scene-blur"])$(id).disabled=busy||!s||!!s.trim||s.mediaRefs.length!==1;
@@ -356,7 +356,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  }
  function sceneSettings(id){
   positioning=false;positionMarker();
-  hideDepth();sceneId=id;const s=current?.project.scenes.find(x=>x.id===id);
+  hideDepth();if(sceneId!==id)depthGuidance=null;sceneId=id;const s=current?.project.scenes.find(x=>x.id===id);
   $("scene-form").hidden=!s;$("text-form").hidden=!s;if(!s){sceneId=null;return;}
   populateText(s.textOverlays);
   const source=$("annotation-text-source");source.replaceChildren();option(source,"","Medienbeschriftung auswählen");for(const ref of s.mediaRefs){const text=mediaAnnotationText(current.project,ref);if(text)option(source,ref,text.replace(/\s+/g," ").slice(0,70));}
@@ -499,7 +499,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   if(from==="duration"){const d=Number($("scene-frames").value);if(Number.isSafeInteger(d)&&d>0)$("scene-trim-end").value=start+d;}
   else{const end=Number($("scene-trim-end").value);if(Number.isSafeInteger(end))$("scene-frames").value=end-start;}
  }
- $("scene-trim-start").oninput=()=>syncTrim("range");$("scene-trim-end").oninput=()=>syncTrim("range");$("scene-frames").oninput=()=>syncTrim("duration");$("scene-motion").onchange=controls;$("scene-audio-enabled").onchange=controls;
+ $("scene-trim-start").oninput=()=>syncTrim("range");$("scene-trim-end").oninput=()=>syncTrim("range");$("scene-frames").oninput=()=>syncTrim("duration");$("scene-motion").onchange=()=>{controls();renderDepthGuidance();};$("scene-intensity").oninput=$("scene-depth").oninput=renderDepthGuidance;$("scene-audio-enabled").onchange=controls;
  $("scene-form").onsubmit=e=>{e.preventDefault();task(async()=>{
   if(!sceneId)return;const selected=current.project.scenes.find(s=>s.id===sceneId);if(selected?.dataView){
    const view=selected.dataView.type==="manual-count"?readManual("scene-manual",$("scene-data-headline").value.trim(),selected.dataView):selected.dataView.type==="upcoming-opponent"?{type:selected.dataView.type,key:selected.dataView.key,upcoming:selected.dataView.upcoming,...($("scene-data-headline").value.trim()?{headline:$("scene-data-headline").value.trim()}:{})}:{...dataSceneView("scene-data"),...(selected.dataView.snapshot?{snapshot:selected.dataView.snapshot}:{})};
