@@ -21,7 +21,7 @@ export function periodBounds(type,anchor){
  case "weekend":{const monday=n-weekday-(weekday<4?7:0);from=monday+4;to=monday+6;break;}
  case "week":from=n-weekday;to=from+6;break;
  case "month":from=start(year,month);to=start(year,month+1)-1;break;
- case "quarter":from=start(year,Math.floor(month/3)*3);to=from+90;to=start(year,Math.floor(month/3)*3+3)-1;break;
+ case "quarter":from=start(year,Math.floor(month/3)*3);to=start(year,Math.floor(month/3)*3+3)-1;break;
  case "year":from=start(year,0);to=start(year+1,0)-1;break;
  case "season":{const y=month>=6?year:year-1;from=start(y,6);to=start(y+1,6)-1;break;}
  default:throw Error("Unbekannter Zeitraum.");

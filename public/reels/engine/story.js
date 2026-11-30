@@ -13,11 +13,20 @@ export function recordRotation(teamId,storage=localStorage,now=Date.now()){
  try{storage.setItem(KEY,JSON.stringify(next));return true;}catch{return false;}
 }
 export function storySuggestions(catalog,rawFilter={},rotation=[]){
- if(catalog?.kind!=="results")return [];
- const filter=normalizeFilter("results",rawFilter),selection=selectData(catalog,filter),groups=new Map(),history=new Map(rotation.map(r=>[r.teamId,r]));
+ if(!["results","standings"].includes(catalog?.kind))return [];
+ const filter=normalizeFilter(catalog.kind,rawFilter),selection=selectData(catalog,filter),groups=new Map(),history=new Map(rotation.map(r=>[r.teamId,r]));
  for(const r of selection){const rows=groups.get(r.teamId)??[];rows.push(r);groups.set(r.teamId,rows);}
  const buckets=[];
  for(const [teamId,raw] of groups){
+  if(catalog.kind==="standings"){
+   const topics=[];
+   for(const phase of raw.filter(p=>p.dateHistory?.length)){
+    const first=phase.dateHistory[0],last=phase.dateHistory.at(-1),change=first.position-last.position;
+    topics.push({id:teamId+":standing:"+phase.phaseId,teamId,team:phase.team,rule:"standing",priority:change!==0?70:35,headline:phase.team+" · "+(change!==0?"Platz "+first.position+" → "+last.position:"Platz "+last.position),detail:phase.phaseName+" · "+first.date+" bis "+last.date+" · veröffentlichte Tabellenstände ("+phase.dateHistory.length+" Beobachtungen).",view:{type:change!==0?"standings-line":"standings-table",key:phase.key},rows:[phase],filter:{...filter,teamId},source:catalog.generatedAt});
+   }
+   if(topics.length){topics.sort((a,b)=>b.priority-a.priority||a.id.localeCompare(b.id));const h=history.get(teamId);buckets.push({teamId,team:topics[0].team,count:h?.count??0,last:h?.last??0,topics});}
+   continue;
+  }
   const rows=[...raw].sort(chronological),latest=rows.at(-1),team=latest.team,totals=resultTotals(rows),topics=[];
   const propose=(rule,priority,headline,detail,view)=>topics.push({id:teamId+":"+rule,teamId,team,rule,priority,headline,detail,view,rows,filter:{...filter,teamId},source:catalog.generatedAt});
   const match=latest.own>latest.other?"Sieg":latest.own===latest.other?"Remis":"Niederlage";
@@ -26,10 +35,10 @@ export function storySuggestions(catalog,rawFilter={},rotation=[]){
    propose("balance",40,team+" · Bilanz der Auswahl",totals.games+" Spiele · "+totals.wins+" Siege · "+totals.draws+" Remis · "+totals.losses+" Niederlagen · "+totals.goalsFor+":"+totals.goalsAgainst,{type:"tiles",key:""});
    let streak=0;for(let i=rows.length-1;i>=0&&rows[i].own>rows[i].other;i--)streak++;
    // Same-day results without kickoff order cannot prove a sequence.
-   const distinctDates=new Set(rows.map(r=>r.date)).size===rows.length;
-   if(distinctDates&&streak>=2)propose("wins",75,team+" · "+streak+" Siege in Folge","Letzte "+streak+" Spiele innerhalb der Auswahl gewonnen.",{type:"form",key:""});
+   const eligible=selectData(catalog,{...filter,last:0,teamId}),distinctDates=new Set(rows.map(r=>r.date)).size===rows.length&&rows.every(r=>eligible.filter(x=>x.date===r.date).length===1);
+   if(distinctDates&&streak>=2)propose("wins",75,team+" · "+streak+" Siege in Folge","Letzte "+streak+" Spiele innerhalb der Auswahl gewonnen.",{type:streak<=12?"form":"tiles",key:""});
    if(distinctDates&&latest.own>=latest.other){let losses=0;for(let i=rows.length-2;i>=0&&rows[i].own<rows[i].other;i--)losses++;
-    if(losses>=2)propose("loss-end",85,team+" · Niederlagenserie beendet",losses+" vorherige Niederlagen innerhalb der Auswahl; danach "+match.toLowerCase()+".",{type:"form",key:""});
+    if(losses>=2)propose("loss-end",85,team+" · Niederlagenserie beendet",losses+" vorherige Niederlagen innerhalb der Auswahl; danach "+match.toLowerCase()+".",{type:losses<12?"form":"tiles",key:""});
    }
    if(distinctDates&&latest.own>latest.other&&totals.wins===1)propose("first-win",80,team+" · Erster Sieg der Auswahl","Erster belegter Sieg im gewählten Datenausschnitt, nicht zwingend der Saison.",{type:"result",key:latest.id});
    const before=totals.goalsFor-latest.own,threshold=[100,250,500,1000,2000,3000,4000,5000].filter(n=>before<n&&totals.goalsFor>=n).at(-1);

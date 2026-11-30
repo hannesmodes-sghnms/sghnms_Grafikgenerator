@@ -499,6 +499,24 @@ async function main(){
   await dataExport("data-photo-video",60,15);
   await p.reload();await p.locator("#projects li").filter({hasText:"Data Foundation CI"}).getByRole("button",{name:"Öffnen"}).click();await p.waitForFunction(()=>document.getElementById("project-title").textContent==="Data Foundation CI"&&!document.getElementById("files").disabled);assert.deepEqual(await readData(),mixed);
   console.log("DATA_MOTION_RESULT",JSON.stringify({charts:charts.map(c=>c.type),opaque:true,animated:true,dataOnlyFrames:30,mixedFrames:60,videoFrames:15,fullDecode:true,sourceProtected:true,reopen:true}));
+  // Distinct team results; two candidate groups, no automatic draft.
+  const youth={...testMatch,id:10,ownTeamId:"87110",ownTeam:{label:"WJE 2",ageGroup:"youth"},away:{id:87110,name:"SG"},date:"2026-11-08",result:{home:25,away:20}};
+  dataResponse={generatedAt:"2026-12-02T12:00:00Z",matches:[testMatch,youth,{...youth,id:11,date:"2026-11-15"},{...youth,id:12,date:"2026-11-22",result:{home:24,away:25}}]};
+  await p.locator("#new-title").fill("Story CI");await p.locator("#template").selectOption("data-motion");await p.locator("#create-project").click();await p.waitForFunction(()=>document.getElementById("project-title").textContent==="Story CI"&&!document.getElementById("files").disabled);
+  await p.locator("#data-refresh").click();await p.waitForFunction(()=>document.getElementById("data-source").textContent.startsWith("Aktuell geladen")&&!document.getElementById("data-refresh").disabled);
+  await p.locator("#data-group").selectOption("E");await p.locator("#data-period").selectOption("month");await p.locator("#data-anchor").fill("2026-11-30");
+  assert.equal(await p.locator("#data-from").inputValue(),"2026-11-01");assert.equal(await p.locator("#data-to").inputValue(),"2026-11-30");assert.match(await p.locator("#data-summary").textContent(),/^3 Spiele · 1 S/);
+  const readStory=()=>p.evaluate(async()=>{const api=await import("/reels/storage/projects.js");const row=(await api.listProjects()).find(x=>x.title==="Story CI");return api.getProject(row.projectId);});
+  const initial=await readStory();assert.equal(initial.project.dataSnapshot,null);assert.equal(initial.project.scenes.length,0);assert.equal(await p.locator("#story-adopt").isDisabled(),true);
+  await p.locator("#story-select").selectOption("87110:loss-end");assert.match(await p.locator("#story-detail").textContent(),/2 vorherige Niederlagen/);assert.deepEqual(await readStory(),initial);
+  await p.locator("#story-adopt").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Thema als Datenszene übernommen."&&!document.getElementById("files").disabled);
+  const adopted=await readStory();assert.equal(adopted.project.dataSnapshot.rows.length,3);assert.equal(adopted.project.dataSnapshot.filter.teamId,"87110");assert.equal(adopted.project.scenes[0].dataView.headline,"WJE 2 · Niederlagenserie beendet");assert.equal(await p.locator("#story-adopt").isDisabled(),true);
+  await p.reload();await p.locator("#projects li").filter({hasText:"Story CI"}).getByRole("button",{name:"Öffnen"}).click();await p.waitForFunction(()=>document.getElementById("project-title").textContent==="Story CI"&&!document.getElementById("files").disabled);assert.deepEqual(await readStory(),adopted);
+  const rotation=await p.evaluate(async()=>{const {readRotation}=await import("/reels/engine/story.js");return readRotation();});assert.equal(rotation.find(r=>r.teamId==="87110").count,1);
+  await p.locator("#scenes li").first().getByRole("button",{name:"Bearbeiten",exact:true}).click();assert.equal(await p.locator("#scene-data-headline").inputValue(),"WJE 2 · Niederlagenserie beendet");
+  await p.locator("#scene-data-headline").fill("WJE 2 · Spieltagsmomente");await p.locator("#scene-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Szeneneinstellungen gespeichert."&&!document.getElementById("scene-save").disabled);assert.equal((await readStory()).project.scenes[0].dataView.headline,"WJE 2 · Spieltagsmomente");
+  console.log("STORY_EXPLORER_RESULT",JSON.stringify({group:true,calendarPeriod:true,manualSelection:true,sourceFrozen:true,rotationPersisted:true,editableHeadline:true,reopen:true}));
+
 
  }
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.deepEqual(nonRead,[]);
