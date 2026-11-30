@@ -5,6 +5,7 @@ import {generateDrafts} from "./engine/drafts.js";
 import {editScene,setTiming,appendScene,regenerateMotion,cropEligible,setGlobalMotion} from "./engine/edit.js";
 import {saveProject,getProject,listProjects,deleteProject,storageEstimate,getOriginal,getDepth,storeDepth} from "./storage/projects.js";
 import {inspectMedia} from "./media/import.js";
+import {isZip,readZip,makeZip} from "./media/zip.js";
 import {attachOffline} from "./offline.js";
 const uid=()=>crypto.randomUUID(),size=n=>new Intl.NumberFormat("de-DE",{maximumFractionDigits:2}).format(n/1048576)+" MiB";
 export async function start({root=document,packVersion=document.querySelector('meta[name="reel-app-pack"]')?.content}={}){
@@ -12,7 +13,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  let current=null,busy=false,controller=null,downloadUrl=null,drafts=[],draftRevision=null,sceneId=null,dragged=null,draftDepth=new Map();
  const status=s=>$("status").textContent=s;
  const error=e=>e?.name==="QuotaExceededError"?"Nicht genug lokaler Speicher. Projekt unverändert.":e?.name==="InvalidStateError"?"Projekt wurde in einem anderen Tab geändert. Bitte neu öffnen.":(e instanceof DOMException?e.name+": ":"")+String(e?.message||e).slice(0,300);
- function controls(){for(const e of $("workspace").querySelectorAll("button,input,select,textarea"))e.disabled=busy;const ready=!!current&&compileTimeline(current.project).totalFrames>0;for(const id of ["preview-frame","preview-show","preview-play","cover-frame","export-cover","export-hevc","export-avc"])$(id).disabled=busy||!ready;$("render-cancel").disabled=!controller;
+ function controls(){for(const e of $("workspace").querySelectorAll("button,input,select,textarea"))e.disabled=busy;const ready=!!current&&compileTimeline(current.project).totalFrames>0;for(const id of ["preview-frame","preview-show","preview-play","cover-frame","export-cover","export-hevc","export-avc"])$(id).disabled=busy||!ready;$("render-cancel").disabled=!controller;$("export-zip").disabled=busy||!ready;$("paste-zone").disabled=busy||!current;
   $("draft-generate").disabled=busy||!current?.project.media.length||!!current?.project.scenes.length;
   const d=selectedDraft();$("draft-select").disabled=busy||!drafts.length;$("draft-show").disabled=$("draft-play").disabled=busy||!d;$("draft-apply").disabled=busy||!d;$("draft-cancel").disabled=!controller;
   $("scene-save").disabled=busy||!sceneId;$("text-save").disabled=busy||!sceneId;$("brand-save").disabled=busy||!current;$("profile-save").disabled=busy||!current;$("cover-design-save").disabled=$("cover-preview").disabled=busy||!ready;$("cover-design-remove").disabled=busy||!ready||current?.project.cover.type!=="designed";
@@ -239,14 +240,20 @@ export async function start({root=document,packVersion=document.querySelector('m
  $("refresh-projects").onclick=()=>task(refresh);
  $("delete-project").onclick=()=>task(async()=>{if(!current||!confirm("Dieses Projekt, seine Originalmedien und Tiefenkarten dauerhaft lokal löschen?"))return;await deleteProject(current.project.projectId,current.revision);current=null;render();await refresh();status("Projekt gelöscht.");});
  async function importFiles(files){if(!files.length||!current||busy)return;await task(async()=>{
-  $("import-errors").replaceChildren();const project=current.project,metas=[],blobs=new Map();
+  $("import-errors").replaceChildren();const project=current.project,metas=[],blobs=new Map();let archives=0;
   for(let i=0;i<files.length;i++){
    status("Prüfe Datei "+(i+1)+" / "+files.length+" …");
-   try{const {meta,blob}=await inspectMedia(files[i],project.projectId);metas.push(meta);blobs.set(meta.id,blob);}
-   catch(e){const li=document.createElement("li");li.textContent="Datei "+(i+1)+": "+error(e);$("import-errors").append(li);}
+   const report=(label,e)=>{const li=document.createElement("li");li.textContent=label+": "+error(e);$("import-errors").append(li);};
+   const inspect=async(file,label)=>{try{const {meta,blob}=await inspectMedia(file,project.projectId);metas.push(meta);blobs.set(meta.id,blob);}catch(e){report(label,e);}};
+   try{
+    if(await isZip(files[i])){archives++;
+     const entries=await readZip(files[i]);if(!entries.length)throw Error("Archiv enthält keine Dateien.");
+     for(const [j,entry] of entries.entries()){const label="Archiv "+(i+1)+", Eintrag "+(j+1);try{await inspect(await entry.extract(),label);}catch(e){report(label,e);}}
+    }else await inspect(files[i],"Datei "+(i+1));
+   }catch(e){report("Datei "+(i+1),e);}
   }
   if(metas.length){status("Speichere "+metas.length+" Originalmedien lokal …");try{await save({...project,media:[...project.media,...metas]},blobs);}catch(e){if(["QuotaExceededError","InvalidStateError"].includes(e.name))throw e;throw Error("Lokale Speicherung fehlgeschlagen: "+e.name+": "+e.message,{cause:e});}}
-  status(metas.length+" von "+files.length+" Dateien lokal importiert.");
+  status(archives?metas.length+" Medien aus "+files.length+" Eingabedateien lokal importiert.":metas.length+" von "+files.length+" Dateien lokal importiert.");
  });}
  // Precompute all selected 3D scenes before wall-clock playback; never infer during playback.
  // Saved projects keep frozen artifacts per immutable original; unadopted drafts stay in memory.
@@ -299,15 +306,16 @@ export async function start({root=document,packVersion=document.querySelector('m
   try{const start=performance.now();while(i<r.timeline.totalFrames){if(signal.aborted)throw new DOMException("Abgebrochen","AbortError");await r.draw(i);frameLabel(i,r.timeline.totalFrames);await new Promise(resolve=>requestAnimationFrame(resolve));i=Math.max(i+1,Math.floor((performance.now()-start)*30/1000));}if(Number($("preview-frame").value)!==r.timeline.totalFrames-1){await r.draw(r.timeline.totalFrames-1);frameLabel(r.timeline.totalFrames-1,r.timeline.totalFrames);}status("Stumme Vorschau beendet.");}finally{await r.dispose();}
  });
  $("cover-frame").onclick=()=>task(async()=>{await save({...current.project,cover:{...current.project.cover,frame:Number($("preview-frame").value)}});status("Cover-Frame gespeichert.");});
- function filename(ext){const base=$("export-name").value.trim().replace(/\.(mp4|png)$/i,"").replace(/[^a-zA-Z0-9_äöüÄÖÜß .-]/g,"_").replace(/^[. ]+|[. ]+$/g,"").slice(0,100);return (base||"sghnms-reel-"+current.project.template.id+"-"+new Date().toISOString().slice(0,10))+"."+ext;}
+ function filename(ext){const base=$("export-name").value.trim().replace(/\.(mp4|png|zip)$/i,"").replace(/[^a-zA-Z0-9_äöüÄÖÜß .-]/g,"_").replace(/^[. ]+|[. ]+$/g,"").slice(0,100);return (base||"sghnms-reel-"+current.project.template.id+"-"+new Date().toISOString().slice(0,10))+"."+ext;}
  function download(blob,name){if(downloadUrl)URL.revokeObjectURL(downloadUrl);downloadUrl=URL.createObjectURL(blob);const a=$("export-download");a.href=downloadUrl;a.download=name;a.textContent=name+" herunterladen";a.hidden=false;}
  $("export-cover").onclick=()=>rendering(async signal=>{clearOutput();const {exportCover}=await import("./engine/export.js");const blob=await exportCover({...await snapshot(signal),signal});if(signal.aborted)throw new DOMException("Abgebrochen","AbortError");download(blob,filename("png"));status("PNG-Cover bereit.");});
- async function video(kind){await rendering(async signal=>{clearOutput();const run={kind,status:"preparing"},totalFrames=compileTimeline(current.project).totalFrames;try{
+ async function video(kind,bundle=false){await rendering(async signal=>{clearOutput();const run={kind,status:"preparing"},totalFrames=compileTimeline(current.project).totalFrames;try{
   const {exportVideo}=await import("./engine/export.js"),blob=await exportVideo({...await snapshot(signal),kind,signal,run,progress:(n,ms)=>{const total=totalFrames,remain=n?Math.max(0,(ms/n)*(total-n)/1000):0;status("Render "+n+" / "+total+" · "+Math.round(n/total*100)+" % · ca. "+Math.round(remain)+" s verbleibend");}});
-  if(signal.aborted)throw new DOMException("Abgebrochen","AbortError");download(blob,filename("mp4"));$("design-warnings").textContent=run.warnings?.join(" · ")||"Keine Text- oder Auflösungswarnungen erkannt.";status("MP4 validiert und bereit.");
+  if(signal.aborted)throw new DOMException("Abgebrochen","AbortError");if(bundle){status("PNG-Cover und ZIP werden erstellt …");const {exportCover}=await import("./engine/export.js"),cover=await exportCover({...await snapshot(signal),signal});const name=filename("zip"),base=name.slice(0,-4),zip=await makeZip([{name:base+".mp4",blob},{name:base+".png",blob:cover}]);if(signal.aborted)throw new DOMException("Abgebrochen","AbortError");download(zip,name);run.bundle={bytes:zip.size,entries:2};}else download(blob,filename("mp4"));$("design-warnings").textContent=run.warnings?.join(" · ")||"Keine Text- oder Auflösungswarnungen erkannt.";status(bundle?"MP4 und PNG als ZIP bereit.":"MP4 validiert und bereit.");
  }catch(e){run.status=signal.aborted?"cancelled":"failed";run.error=String(e?.message||e);throw e;}finally{$("export-report").textContent=JSON.stringify(run,null,2);}});}
- $("export-hevc").onclick=()=>video("hevc");$("export-avc").onclick=()=>video("avc");
+ $("export-hevc").onclick=()=>video("hevc");$("export-avc").onclick=()=>video("avc");$("export-zip").onclick=()=>video(current.project.output.codecPreference,true);
  $("files").onchange=()=>{const files=Array.from($("files").files);$("files").value="";void importFiles(files);};
+ $("paste-zone").onpaste=e=>{if(busy||!current)return;const files=Array.from(e.clipboardData?.files||[]);if(files.length){e.preventDefault();void importFiles(files);}};
  const zone=$("drop-zone");zone.ondragover=e=>{e.preventDefault();if(!busy&&current)zone.classList.add("drag");};zone.ondragleave=()=>zone.classList.remove("drag");zone.ondrop=e=>{e.preventDefault();zone.classList.remove("drag");void importFiles(Array.from(e.dataTransfer.files));};
  $("locked").hidden=true;$("workspace").hidden=false;render();await task(async()=>{await refresh();status("Bereit. Projekte bleiben in diesem Browser.");});attachOffline({task,status,root,packVersion});
 }

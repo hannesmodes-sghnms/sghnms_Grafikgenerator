@@ -167,6 +167,26 @@ async function main(){
   await host.locator("#export-cover").click();await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s&&!s.getElementById("export-download").hidden&&!s.getElementById("export-cover").disabled;});
   const dc=integrated.waitForEvent("download");await host.locator("#export-download").click();const cf=path.join(tmp,"offline-designed.png");await(await dc).saveAs(cf);const cb=fs.readFileSync(cf);assert.equal(cb.readUInt32BE(16),1080);assert.equal(cb.readUInt32BE(20),1920);console.log("MVP_DESIGN_OFFLINE_RESULT",JSON.stringify({brand:true,designedCover:true,dimensions:[1080,1920],originHits:hits.length-before}));
   assert.equal(hits.length,before);assert.deepEqual(external,[]);assert.deepEqual(nonRead,[]);assert.deepEqual(errors,[]);
+
+  // Actual offline ZIP import and paste in integrated editor, then real archive export.
+  await host.locator("#new-title").fill("Offline ZIP");await host.locator("#template").selectOption("documentary");await host.locator("#create-project").click();
+  await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("project-title")?.textContent==="Offline ZIP"&&!s.getElementById("files").disabled;});
+  const archive=await integrated.evaluate(async()=>{const {makeZip}=await import("./reels/media/zip.js");const c=document.createElement("canvas");c.width=64;c.height=48;const x=c.getContext("2d");x.fillStyle="#20385b";x.fillRect(0,0,64,48);const blob=await new Promise(r=>c.toBlob(r,"image/png"));return Array.from(new Uint8Array(await (await makeZip([{name:"a.png",blob},{name:"invalid.txt",blob:new Blob(["bad"])}])).arrayBuffer()));});
+  await host.locator("#files").setInputFiles({name:"photos.zip",mimeType:"application/zip",buffer:Buffer.from(archive)});
+  await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("status").textContent.includes("1 Medien aus 1 Eingabedateien")&&!s.getElementById("files").disabled;});
+  assert.equal(await host.locator("#import-errors li").count(),1);
+  await host.locator("#paste-zone").evaluate((el,bytes)=>{const dt=new DataTransfer();dt.items.add(new File([new Uint8Array(bytes)],"paste.png",{type:"image/png"}));el.dispatchEvent(new ClipboardEvent("paste",{clipboardData:dt,bubbles:true,composed:true,cancelable:true}));},Array.from(png));
+  await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.querySelectorAll("#media li").length===2&&!s.getElementById("files").disabled;});
+  await host.locator("#media li").first().getByRole("button",{name:"Szene hinzufügen"}).click();
+  await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.querySelectorAll("#scenes li").length===1&&!s.getElementById("export-zip").disabled;});
+  await host.locator("#export-codec").selectOption("avc");await host.locator("#profile-save").click();await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s&&!s.getElementById("export-zip").disabled;});
+  await host.locator("#export-zip").click();await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s&&!s.getElementById("export-zip").disabled;},{},{timeout:180000});
+  const zipReport=JSON.parse(await host.locator("#export-report").textContent());assert.equal(zipReport.bundle?.entries,2,zipReport.error);
+  const zd=integrated.waitForEvent("download");await host.locator("#export-download").click();const zf=path.join(tmp,"offline-bundle.zip");await(await zd).saveAs(zf);
+  execFileSync("unzip",["-t",zf]);const names=execFileSync("unzip",["-Z1",zf],{encoding:"utf8"}).trim().split("\n");assert.equal(names.length,2);
+  const zb=execFileSync("unzip",["-p",zf,names.find(n=>n.endsWith(".png"))]);assert.equal(zb.readUInt32BE(16),1080);assert.equal(zb.readUInt32BE(20),1920);
+  const zv=path.join(tmp,"bundle.mp4");fs.writeFileSync(zv,execFileSync("unzip",["-p",zf,names.find(n=>n.endsWith(".mp4"))],{maxBuffer:32*1024*1024}));execFileSync("ffmpeg",["-v","error","-i",zv,"-f","null","-"]);
+  assert.equal(hits.length,before);console.log("MVP_ZIP_OFFLINE_RESULT",JSON.stringify({media:2,rejected:1,clipboard:true,independentUnzip:true,fullDecode:true,originHits:0}));
   console.log("FOUNDATION_PWA_RESULT",JSON.stringify({browser:b.version(),assets:v2.assets.length,bytes:pack1.bytes,oldVersion:v1.version,newVersion:v2.version,corruptRejected:true,waitingWhileExport:true,singleSharedWorker:true,lazyGraphics:true,graphicsDataAndPocCachesPreserved:true,repair:true,offlineReopen:true,originalHashesMatch:true,offlineEdit:true,fontsLoaded:true,offlineFrames:150,fullDecode:true,offlineOriginHits:0,externalRequests:0,nonReadRequests:0,pageErrors:0}));
  }finally{await b.close();if(server.listening){server.close();server.closeAllConnections();}fs.rmSync(tmp,{recursive:true,force:true});}}
 main().catch(e=>{console.error("FOUNDATION_PWA_FAILED",e);process.exitCode=1;server.close();server.closeAllConnections();fs.rmSync(tmp,{recursive:true,force:true});});
