@@ -56,3 +56,7 @@ Offizielle Ergebnisse filtern und Datenstand einfrieren. Bei einer Datenszene �
 
 ### Coverage & Quality (Kandidat)
 Unter SG-Daten zeigt Coverage die separat veröffentlichten Gesamt- und Mannschaftszahlen mit Zeitstempel. Quality zeigt die überprüfbaren Qualitätsinformationen zu den aktuell gefilterten offiziellen Ergebnissen; unbekannte oder nicht passende Nachweise bleiben ausdrücklich unbekannt. Einzelspiel im Diagnosefeld wählen, um Status, Endstand-/Spieluhrprüfung und Warncodes zu sehen. Offline bleibt der letzte gültige Stand verfügbar. Keine Rohdaten oder personenbezogenen Inhalte werden gespeichert; eine neue animierte Torfolge verlangt weiterhin die separate Online-Validierung.
+
+
+### Manuelle Statistik und Override (Kandidat)
+Unter SG-Daten „Manuelle Statistik“: eigene Bezeichnung, Zahl, optionale Einheit, Quelle und gewünschte Dauer eingeben. Ein Datenstand ist dafür nicht nötig. Für eine redaktionelle Überschreibung zuerst offizielle Ergebnisse filtern und einfrieren, dann einen vorhandenen aggregierten Wert (Spiele, Siege, Remis, Niederlagen, Tore, Gegentore, Tordifferenz) wählen, neuen Wert und Begründung angeben und bestätigen. Nur die manuelle Szene verwendet den neuen Wert; die originale Quelle und alle anderen Szenen bleiben unverändert. Quelle und Originalwert sind im Export gekennzeichnet. Die Szene lässt sich wie andere Szenen bearbeiten und rückgängig machen. Eine Zahl pro Szene; kein automatischer Import individueller Daten.

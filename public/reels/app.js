@@ -11,7 +11,7 @@ import {isZip,readZip,makeZip} from "./media/zip.js";
 import {attachOffline} from "./offline.js";
 import {sceneNeedsDepth} from "./engine/depth-artifact.js";
 import {makePreset,applyPreset} from "./engine/presets.js";
-import {DATA_VIEWS,dataViewOptions,dataViewKeys} from "./engine/data-motion.js";
+import {DATA_VIEWS,dataViewOptions,dataViewKeys,MANUAL_METRICS,manualOriginal,createManualView} from "./engine/data-motion.js";
 import {fetchVerifiedFlow} from "./engine/flow-client.js";
 import {flowFacts} from "./engine/match-flow.js";
 import {GROUPS,periodBounds,teamGroup} from "./engine/data-periods.js";
@@ -49,7 +49,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   const item=stories.find(s=>s.id===sel.value);$("story-detail").textContent=item?item.detail:"Thema bewusst auswählen. Vorschläge erzeugen noch kein Reel.";
  }
  $("story-adopt").onclick=()=>task(async()=>{
-  if(dataBusy||current.project.scenes.some(s=>s.dataView))throw Error("Datenszenen schützen den vorhandenen Datenstand.");
+  if(dataBusy||current.project.scenes.some(protectsData))throw Error("Datenszenen schützen den vorhandenen Datenstand.");
   const filter=dataFilter(),rotation=readRotation(),catalog=catalogs[dataKind()],selected=stories.find(s=>s.id===$("story-select").value);
   const fresh=storySuggestions(catalog,filter,rotation).find(s=>s.id===selected?.id);
   if(!selected||!fresh||JSON.stringify(fresh)!==JSON.stringify(selected)){renderStories();throw Error("Datenauswahl geändert. Bitte Thema erneut auswählen.");}
@@ -68,6 +68,39 @@ export async function start({root=document,packVersion=document.querySelector('m
   if([...keys.options].some(o=>o.value===prior))keys.value=prior;
   if(view)$(prefix+"-headline").value=view.headline??"";
  }
+ const protectsData=s=>s.dataView&&(s.dataView.type!=="manual-count"||s.dataView.manual.original!==null);
+ function manualFields(prefix,view=null){
+  const snapshot=current?.project.dataSnapshot,select=$(prefix+"-metric"),prior=view?view.manual.original?.metric??"":select.value;
+  select.replaceChildren();option(select,"","Eigene Statistik");
+  if(snapshot?.kind==="results")for(const [key,label] of Object.entries(MANUAL_METRICS))option(select,key,label+" · Originalwert "+manualOriginal(snapshot,key).value);
+  if([...select.options].some(o=>o.value===prior))select.value=prior;
+  if(view){const m=view.manual;for(const k of ["label","unit","value","source","reason"])$(prefix+"-"+k).value=m[k];}
+  manualControls(prefix);
+ }
+ function manualControls(prefix){
+  const select=$(prefix+"-metric"),metric=select.value,override=!!metric,snapshot=current?.project.dataSnapshot;
+  const original=override&&snapshot?.kind==="results"?manualOriginal(snapshot,metric):null;
+  $(prefix+"-original").textContent=original?"Originalwert: "+original.value+" · "+original.source+" · "+new Date(original.generatedAt).toLocaleString("de-DE",{timeZone:"Europe/Berlin"}):"Eigene Zahl ohne Backend-Original.";
+  $(prefix+"-label").disabled=busy||override;$(prefix+"-unit").disabled=busy||override;
+  $(prefix+"-metric").disabled=busy||!current;
+  for(const k of ["value","source","reason"])$(prefix+"-"+k).disabled=busy||!current;
+ }
+ for(const prefix of ["manual","scene-manual"])$(prefix+"-metric").onchange=()=>manualControls(prefix);
+ function readManual(prefix,headline,previous=null){
+  const value=$(prefix+"-value").value.trim();
+  if(!value)throw Error("Bitte einen manuellen Wert eingeben.");
+  const params={metric:$(prefix+"-metric").value,label:$(prefix+"-label").value,unit:$(prefix+"-unit").value,value:Number(value),source:$(prefix+"-source").value,reason:$(prefix+"-reason").value,recordedAt:previous?.manual.recordedAt??new Date().toISOString(),headline};
+  const next=createManualView(current.project.dataSnapshot,params);
+  if(previous&&JSON.stringify(next.manual)!==JSON.stringify(previous.manual))return createManualView(current.project.dataSnapshot,{...params,recordedAt:new Date().toISOString()});
+  return next;
+ }
+ $("manual-add").onclick=()=>task(async()=>{
+  const view=readManual("manual",$("manual-headline").value.trim());
+  if(view.manual.original&&!confirm("Originalwert "+view.manual.original.value+" ausschließlich in dieser Datenszene durch "+view.manual.value+" ersetzen?"))return;
+  await save(appendScene(current.project,createDataScene({sceneId:uid(),dataView:view,durationFrames:Number($("manual-frames").value)})));
+  for(const k of ["label","unit","value","source","reason","headline"])$("manual-"+k).value="";
+  $("manual-metric").value="";manualControls("manual");status("Manuelle Statistik hinzugefügt.");
+ });
  const dataSceneView=prefix=>({type:$(prefix+"-view").value,key:$(prefix+"-key").value,...($(prefix+"-headline").value.trim()?{headline:$(prefix+"-headline").value.trim()}:{})});
  $("data-scene-view").onchange=()=>viewSelect("data-scene");
  $("scene-data-view").onchange=()=>{$("scene-data-headline").value="";viewSelect("scene-data");};$("scene-data-key").onchange=()=>{$("scene-data-headline").value="";};
@@ -83,7 +116,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  }
  $("flow-match").onchange=()=>dataControls();
  $("flow-add").onclick=()=>task(async()=>{
-  if(dataBusy||current.project.scenes.some(s=>s.dataView))throw Error("Datenszenen schützen den vorhandenen Datenstand.");
+  if(dataBusy||current.project.scenes.some(protectsData))throw Error("Datenszenen schützen den vorhandenen Datenstand.");
   const row=flowCandidates.find(r=>r.id===$("flow-match").value);if(!row)throw Error("Bitte Seniorenspiel auswählen.");
   if(current.project.dataSnapshot&&!confirm("Vorhandenen Datenstand durch dieses geprüfte Spiel ersetzen?"))return;
   status("Prüfe offizielle Ereignisse und Spieluhr …");
@@ -95,9 +128,9 @@ export async function start({root=document,packVersion=document.querySelector('m
   const c=catalogs[dataKind()],standings=dataKind()==="standings";
   $("quality-matches").disabled=busy||dataBusy||$("quality-matches").options.length<=1;$("data-refresh").disabled=busy||dataBusy;$("data-scope").disabled=busy||standings;$("data-from").disabled=$("data-to").disabled=busy||standings;
   $("data-team").disabled=busy||!c;$("data-group").disabled=busy||!c;$("data-period").disabled=busy||standings;$("data-anchor").disabled=busy||standings||["free","last"].includes($("data-period").value);$("data-last").disabled=busy||standings||$("data-period").value!=="last";let valid=false;try{valid=!!c&&selectData(c,dataFilter()).length>0;}catch{}
-  const used=!!current?.project.scenes.some(s=>s.dataView),snapshot=current?.project.dataSnapshot;
+  const used=!!current?.project.scenes.some(protectsData),snapshot=current?.project.dataSnapshot;
   $("data-freeze").disabled=busy||dataBusy||!current||!valid||used;$("data-clear").disabled=busy||!snapshot||used;
-  const available=dataViewOptions(snapshot).length>0;$("data-scene-add").disabled=busy||!available;for(const id of ["data-scene-view","data-scene-key","data-scene-frames","data-scene-headline"])$(id).disabled=busy||!available;
+  manualControls("manual");$("manual-add").disabled=busy||!current;const available=dataViewOptions(snapshot).length>0;$("data-scene-add").disabled=busy||!available;for(const id of ["data-scene-view","data-scene-key","data-scene-frames","data-scene-headline"])$(id).disabled=busy||!available;
   $("flow-match").disabled=busy||dataBusy||!flowCandidates.length;$("flow-add").disabled=busy||dataBusy||!current||used||!navigator.onLine||!flowCandidates.some(r=>r.id===$("flow-match").value);
   $("story-select").disabled=busy||dataBusy||!stories.length;$("story-adopt").disabled=busy||dataBusy||!current||used||!stories.some(s=>s.id===$("story-select").value);
   $("data-snapshot-lock").textContent=used?"Datenstand durch vorhandene Datenszenen geschützt. Erst diese Szenen entfernen, um die Quelle zu wechseln.":snapshot?.kind==="standings"&&!available?"Keine datierte Tabellenhistorie im Snapshot. Bitte aktualisieren und erneut einfrieren.":"";
@@ -131,7 +164,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   try{const rows=c?selectData(c,dataFilter()):[];if(standings)$("data-summary").textContent=rows.length+" Ligaphasen (ohne Turniere) · "+rows.filter(r=>r.dateHistory?.length).length+" mit datierter Historie";else{const t=resultTotals(rows);$("data-summary").textContent=t.games+" Spiele · "+t.wins+" S / "+t.draws+" U / "+t.losses+" N · "+t.goalsFor+":"+t.goalsAgainst+" Tore";}}catch(e){$("data-summary").textContent=String(e.message);}
   const snap=current?.project.dataSnapshot;$("data-frozen").textContent=snap?"Projekt eingefroren: "+snap.source+" · "+new Date(snap.generatedAt).toLocaleString("de-DE",{timeZone:"Europe/Berlin"})+" · "+snap.rows.length+" Datensätze · "+snap.filter.scope+(snap.filter.teamId?" · Team "+snap.filter.teamId:"")+(snap.filter.group?" · "+GROUPS[snap.filter.group]:"")+(snap.filter.last?" · max. "+snap.filter.last+" Spiele":"")+(snap.filter.from||snap.filter.to?" · "+(snap.filter.from||"…")+" bis "+(snap.filter.to||"…"):""):"Projekt ohne eingefrorenen Datenstand.";
   $("flow-quality").textContent=snap?.flow?"Eingefroren: "+snap.flow.source+" · "+snap.flow.goals.length+" Tore · Endstand und Spieluhr geprüft"+(snap.flow.quality==="warning"?" · weitere Datenwarnung":"")+" · "+new Date(snap.flow.generatedAt).toLocaleString("de-DE",{timeZone:"Europe/Berlin"}):"Nur nach ausdrücklicher Auswahl und aktueller Qualitätsprüfung. Offizielle Ergebnisse bleiben unabhängig nutzbar.";
-  qualityDisplay();renderStories();flowOptions();viewSelect("data-scene");dataControls();
+  qualityDisplay();renderStories();flowOptions();viewSelect("data-scene");manualFields("manual");dataControls();
  }
  async function refreshData(){
   if(dataBusy)return;dataBusy=true;dataDisplay();
@@ -141,8 +174,8 @@ export async function start({root=document,packVersion=document.querySelector('m
  $("data-refresh").onclick=()=>void refreshData();window.addEventListener("online",dataControls);window.addEventListener("offline",dataControls);
  $("data-kind").onchange=$("data-scope").onchange=()=>dataDisplay({teams:true});
  $("data-team").onchange=()=>dataDisplay();$("data-from").onchange=$("data-to").onchange=()=>{$("data-period").value="free";dataDisplay();};
- $("data-freeze").onclick=()=>task(async()=>{if(current.project.scenes.some(s=>s.dataView))throw Error("Datenszenen schützen den Datenstand.");if(current.project.dataSnapshot&&!confirm("Eingefrorenen Projekt-Datenstand ausdrücklich ersetzen?"))return;await save({...current.project,dataSnapshot:freezeData(catalogs[dataKind()],dataFilter())});status("Datenstand im Projekt eingefroren.");});
- $("data-clear").onclick=()=>task(async()=>{if(current.project.scenes.some(s=>s.dataView))throw Error("Datenszenen schützen den Datenstand.");if(!confirm("Eingefrorenen Datenstand aus dem Projekt entfernen?"))return;await save({...current.project,dataSnapshot:null});status("Projekt-Datenstand entfernt.");});
+ $("data-freeze").onclick=()=>task(async()=>{if(current.project.scenes.some(protectsData))throw Error("Datenszenen schützen den Datenstand.");if(current.project.dataSnapshot&&!confirm("Eingefrorenen Projekt-Datenstand ausdrücklich ersetzen?"))return;await save({...current.project,dataSnapshot:freezeData(catalogs[dataKind()],dataFilter())});status("Datenstand im Projekt eingefroren.");});
+ $("data-clear").onclick=()=>task(async()=>{if(current.project.scenes.some(protectsData))throw Error("Datenszenen schützen den Datenstand.");if(!confirm("Eingefrorenen Datenstand aus dem Projekt entfernen?"))return;await save({...current.project,dataSnapshot:null});status("Projekt-Datenstand entfernt.");});
  function controls(){for(const e of $("workspace").querySelectorAll("button,input,select,textarea"))e.disabled=busy;const ready=!!current&&compileTimeline(current.project).totalFrames>0;for(const id of ["preview-frame","preview-show","preview-play","cover-frame","export-cover","export-hevc","export-avc"])$(id).disabled=busy||!ready;$("render-cancel").disabled=!controller;$("export-zip").disabled=busy||!ready;$("export-diagnostic").disabled=busy||!$("export-report").textContent;$("paste-zone").disabled=busy||!current;
   $("draft-generate").disabled=busy||!current||!!current.project.scenes.length||(current.project.template.id==="data-motion"?!dataViewOptions(current.project.dataSnapshot).length:!current.project.media.length);$("draft-template").disabled=busy||!current||!!current.project.scenes.length;$("draft-template-save").disabled=$("draft-template").disabled;$("scrub-live").disabled=busy||!ready;if(scrubbing)$("preview-frame").disabled=false;
   const d=selectedDraft();$("draft-select").disabled=busy||!drafts.length;$("draft-show").disabled=$("draft-play").disabled=busy||!d;$("draft-apply").disabled=busy||!d;$("draft-cancel").disabled=!controller;
@@ -150,7 +183,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   $("photo-save").disabled=$("photo-reset").disabled=busy||!current;$("scene-save").disabled=busy||!sceneId;$("text-save").disabled=busy||!sceneId;$("brand-save").disabled=busy||!current;$("profile-save").disabled=busy||!current;$("cover-design-save").disabled=$("cover-preview").disabled=busy||!ready;$("cover-design-remove").disabled=busy||!ready||current?.project.cover.type!=="designed";
   $("timing-save").disabled=busy||!ready;$("timing-frames").disabled=busy||$("timing-mode").value!=="fixed";$("motion-regenerate").disabled=$("transition-regenerate").disabled=$("staging-regenerate").disabled=busy||!ready;
   $("scene-regenerate").disabled=$("scene-transition-regenerate").disabled=$("scene-staging-regenerate").disabled=busy||!sceneId;$("global-motion-save").disabled=busy||!current;
-  const p=current?.project,s=p?.scenes.find(s=>s.id===sceneId);if(s?.dataView){for(const id of ["scene-layout","scene-focus-x","scene-focus-y","scene-zoom","scene-background","scene-composition","scene-mask","scene-blur","scene-motion","scene-intensity","scene-curve"])$(id).disabled=true;$("scene-regenerate").disabled=$("scene-staging-regenerate").disabled=true;}$("scene-preview-play").disabled=busy||!s?.enabled;$("annotation-text-add").disabled=busy||!s||s.locked||!$("annotation-text-source").value||s.textOverlays.length>=20;
+  const p=current?.project,s=p?.scenes.find(s=>s.id===sceneId);if(s?.dataView?.type==="manual-count")manualControls("scene-manual");if(s?.dataView){for(const id of ["scene-layout","scene-focus-x","scene-focus-y","scene-zoom","scene-background","scene-composition","scene-mask","scene-blur","scene-motion","scene-intensity","scene-curve"])$(id).disabled=true;$("scene-regenerate").disabled=$("scene-staging-regenerate").disabled=true;}$("scene-preview-play").disabled=busy||!s?.enabled;$("annotation-text-add").disabled=busy||!s||s.locked||!$("annotation-text-source").value||s.textOverlays.length>=20;
   $("arrangement-regenerate").disabled=busy||!ready;$("scene-arrangement-regenerate").disabled=busy||!s||s.locked||!s.enabled;$("sound-save").disabled=busy||!s;
   $("preset-save").disabled=busy||!current;$("preset-apply").disabled=busy||!current||!!p?.scenes.length||!$("preset-select").value;$("preset-delete").disabled=busy||!$("preset-select").value;
   $("smart-crop-scene").disabled=busy||!s||!cropEligible(p,s,{explicit:true});
@@ -211,7 +244,10 @@ export async function start({root=document,packVersion=document.querySelector('m
   populateText(s.textOverlays);
   const source=$("annotation-text-source");source.replaceChildren();option(source,"","Medienbeschriftung auswählen");for(const ref of s.mediaRefs){const text=mediaAnnotationText(current.project,ref);if(text)option(source,ref,text.replace(/\s+/g," ").slice(0,70));}
 
-  const m=current.project.media.find(m=>m.id===s.mediaRefs[0])??{};$("scene-data-fields").hidden=!s.dataView;$("scene-photo-fields").hidden=!!s.dataView;if(s.dataView)viewSelect("scene-data",{view:s.dataView});$("scene-edit-title").textContent="Szene "+(current.project.scenes.indexOf(s)+1)+" bearbeiten";
+  const m=current.project.media.find(m=>m.id===s.mediaRefs[0])??{};$("scene-data-fields").hidden=!s.dataView;$("scene-photo-fields").hidden=!!s.dataView;const manual=s.dataView?.type==="manual-count";
+  $("scene-manual-fields").hidden=!manual;$("scene-data-selectors").hidden=manual;
+  if(manual){manualFields("scene-manual",s.dataView);$("scene-data-headline").value=s.dataView.headline??"";}
+  else if(s.dataView)viewSelect("scene-data",{view:s.dataView});$("scene-edit-title").textContent="Szene "+(current.project.scenes.indexOf(s)+1)+" bearbeiten";
   $("scene-frames").value=s.durationFrames;$("scene-frames").max=s.trim?Math.min(MAX_FRAMES,m.sourceFrames-s.trim.startFrame):MAX_FRAMES;
   $("scene-video-settings").hidden=!s.trim;
   $("scene-trim-start").value=s.trim?.startFrame??0;$("scene-trim-start").max=s.trim?m.sourceFrames-1:0;
@@ -345,7 +381,10 @@ export async function start({root=document,packVersion=document.querySelector('m
  }
  $("scene-trim-start").oninput=()=>syncTrim("range");$("scene-trim-end").oninput=()=>syncTrim("range");$("scene-frames").oninput=()=>syncTrim("duration");$("scene-audio-enabled").onchange=controls;
  $("scene-form").onsubmit=e=>{e.preventDefault();task(async()=>{
-  if(!sceneId)return;const selected=current.project.scenes.find(s=>s.id===sceneId);if(selected?.dataView){await mutateScene(sceneId,{type:"data-settings",durationFrames:Number($("scene-frames").value),transition:$("scene-transition").value,dataView:dataSceneView("scene-data")},"Szeneneinstellungen gespeichert.");return;}
+  if(!sceneId)return;const selected=current.project.scenes.find(s=>s.id===sceneId);if(selected?.dataView){
+   const view=selected.dataView.type==="manual-count"?readManual("scene-manual",$("scene-data-headline").value.trim(),selected.dataView):dataSceneView("scene-data");
+   if(view.manual?.original&&JSON.stringify(view.manual)!==JSON.stringify(selected.dataView.manual)&&!confirm("Manuellen Wert dieser Szene ausdrücklich ändern?"))return;
+   await mutateScene(sceneId,{type:"data-settings",durationFrames:Number($("scene-frames").value),transition:$("scene-transition").value,dataView:view},"Szeneneinstellungen gespeichert.");return;}
   const [motionType,direction]=$("scene-motion").value.split(":"),s=currentVideoScene();
   const trimStart=s?Number($("scene-trim-start").value):null,durationFrames=Number($("scene-frames").value);
   if(s&&Number($("scene-trim-end").value)-trimStart!==durationFrames)throw Error("Trim und Szenendauer stimmen nicht überein.");
