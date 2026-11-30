@@ -5,7 +5,11 @@ const sha=b=>createHash("sha256").update(b).digest("hex");
 // Explicit application closure, not the PoC models or private/local projects.
 export const APPLICATION_ASSETS=Object.freeze([
  "index.html","entry.js","mount.js","app.js","app.css","offline.js",
- "engine/project.js","engine/timeline.js","engine/templates.js","engine/drafts.js","engine/edit.js","engine/render.js","engine/export.js","storage/projects.js","media/import.js",
+ "engine/project.js","engine/timeline.js","engine/templates.js","engine/drafts.js","engine/edit.js","engine/smart-crop.js","engine/render.js","engine/export.js","storage/projects.js","media/import.js","media/person-client.js","media/person-worker.js",
+ "../reel-poc/crop/person-core.js","../reel-poc/crop/person-worker.js",
+ "../vendor/reel-depth/v1/runtime/ort.webgpu.bundle.min.mjs","../vendor/reel-depth/v1/runtime/ort-wasm-simd-threaded.jsep.mjs","../vendor/reel-depth/v1/runtime/ort-wasm-simd-threaded.jsep.wasm",
+ "../vendor/reel-depth/v1/licenses/onnxruntime-LICENSE","../vendor/reel-depth/v1/licenses/onnxruntime-ThirdPartyNotices.txt","../vendor/reel-depth/v1/NOTICE.md",
+ "../vendor/reel-person/v1/yolox_nano.onnx","../vendor/reel-person/v1/LICENSE","../vendor/reel-person/v1/NOTICE.md",
  "../reel-poc/compat/compat-core.js","../reel-poc/shared/edo.js","../reel-poc/encoding/core.js","../reel-poc/encoding/deterministic.js","../reel-poc/encoding/deterministic-core.js","../reel-poc/mixed/audio-core.js",
  "../vendor/mediabunny/1.66.5/mediabunny.min.mjs","../vendor/mediabunny/1.66.5/LICENSE",
  "../vendor/reel-fonts/v1/edo.ttf","../vendor/reel-fonts/v1/1001fonts-edo-eula.txt",

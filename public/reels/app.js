@@ -2,6 +2,7 @@ import {createProject,createScene,MAX_FRAMES} from "./engine/project.js";
 import {compileTimeline} from "./engine/timeline.js";
 import {generateDrafts} from "./engine/drafts.js";
 import {editScene,setTiming,appendScene,regenerateMotion} from "./engine/edit.js";
+import {cropEligible,applyCrop} from "./engine/smart-crop.js";
 import {saveProject,getProject,listProjects,deleteProject,storageEstimate,getOriginal} from "./storage/projects.js";
 import {inspectMedia} from "./media/import.js";
 import {attachOffline} from "./offline.js";
@@ -17,6 +18,10 @@ export async function start({root=document,packVersion=document.querySelector('m
   $("scene-save").disabled=busy||!sceneId;
   $("timing-save").disabled=busy||!ready;$("timing-frames").disabled=busy||$("timing-mode").value!=="fixed";$("motion-regenerate").disabled=busy||!ready;
   $("scene-regenerate").disabled=busy||!sceneId;
+  const p=current?.project,s=p?.scenes.find(s=>s.id===sceneId);
+  $("smart-crop-scene").disabled=busy||!s||!cropEligible(p,s,{explicit:true});
+  $("smart-crop-all").disabled=busy||!p?.scenes.some(s=>cropEligible(p,s));
+  $("smart-crop-cancel").disabled=!controller;
  }
  function button(label,fn,cls=""){const e=document.createElement("button");e.type="button";e.textContent=label;e.className=cls;e.onclick=fn;return e;}
  function item(list,label,detail,actions){const li=document.createElement("li"),title=document.createElement("strong"),small=document.createElement("small"),row=document.createElement("div");title.textContent=label;small.textContent=detail;row.className="actions";row.append(...actions);li.append(title,small,row);list.append(li);return li;}
@@ -76,6 +81,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   $("scene-motion").replaceChildren();const options=[["none:none","Keine"],["zoom:in","Zoom In"],["zoom:out","Zoom Out"],["pan:left-to-right","Pan nach rechts"],["pan:right-to-left","Pan nach links"],["pan:up","Pan nach oben"],["pan:down","Pan nach unten"]];
   if(m.kind==="image"&&s.mediaRefs.length===1)options.push(["parallax:slide","3D Slide (noch nicht renderbar)"],["parallax:crane","3D Crane (noch nicht renderbar)"],["parallax:dolly","3D Dolly (noch nicht renderbar)"]);
   for(const [v,label] of options)option($("scene-motion"),v,label);$("scene-motion").value=s.motion.type+":"+s.motion.direction;$("scene-intensity").value=Math.round(s.motion.intensity*100);
+  $("scene-focus-x").value=String(s.layout.focusX);$("scene-focus-y").value=String(s.layout.focusY);
   const replacements=$("scene-replacements");replacements.replaceChildren();
   s.mediaRefs.forEach((ref,slot)=>{
    const old=current.project.media.find(m=>m.id===ref),label=document.createElement("label"),select=document.createElement("select"),apply=button("Medium "+(slot+1)+" austauschen",()=>task(()=>mutateScene(s.id,{type:"replace",slot,mediaId:select.value},"Medium ausgetauscht. Original bleibt erhalten.")));
@@ -94,13 +100,36 @@ export async function start({root=document,packVersion=document.querySelector('m
   await save(result.project);status(result.changed+" Szenenbewegungen neu erzeugt.");
  });}
  $("motion-regenerate").onclick=()=>regenerate(null);$("scene-regenerate").onclick=()=>regenerate(sceneId);
+ async function smartCrop(id){await rendering(async signal=>{
+  const e=current,explicit=id!==null,eligible=e.project.scenes.filter(s=>(!explicit||s.id===id)&&cropEligible(e.project,s,{explicit}));
+  if(!eligible.length)throw Error("Keine geeigneten Fotoszenen.");
+  const {analyzePhoto}=await import("./media/person-client.js"),results=new Map();let project=e.project,covered=0,contained=0,persons=0;
+  for(let i=0;i<eligible.length;i++){
+   if(signal.aborted)throw new DOMException("Abgebrochen","AbortError");
+   const s=eligible[i],m=e.project.media.find(m=>m.id===s.mediaRefs[0]);
+   status("Lokale Motivanalyse "+(i+1)+" / "+eligible.length+" …");
+   if(!results.has(m.id)){
+    const blob=await getOriginal(e.project.projectId,m.id,e.revision);
+    results.set(m.id,await analyzePhoto(blob,m,{signal}));
+   }
+   const r=applyCrop(project,s.id,results.get(m.id).boxes,{explicit});project=r.project;
+   persons+=r.personCount;if(r.layout==="cover")covered++;else contained++;
+  }
+  if(signal.aborted)throw new DOMException("Abgebrochen","AbortError");
+  await save(project);
+  $("crop-report").textContent=eligible.length+" Szenen · "+persons+" erkannte Personenregionen · "+covered+" Vollbild · "+contained+" vollständiges Motiv. Bewegung deaktiviert; manuell änderbar.";
+  status("Smart Crop gespeichert.");
+ });}
+ $("smart-crop-all").onclick=()=>smartCrop(null);
+ $("smart-crop-scene").onclick=()=>smartCrop(sceneId);
+ $("smart-crop-cancel").onclick=()=>controller?.abort();
  async function mutateScene(id,action,message){await save(editScene(current.project,id,action));status(message);}
  $("scene-form").onsubmit=e=>{e.preventDefault();task(async()=>{
   if(!sceneId)return;const [motionType,direction]=$("scene-motion").value.split(":");
-  await mutateScene(sceneId,{type:"settings",durationFrames:Number($("scene-frames").value),layout:$("scene-layout").value,motionType,direction,intensity:Number($("scene-intensity").value)/100},"Szeneneinstellungen gespeichert.");
+  await mutateScene(sceneId,{type:"settings",durationFrames:Number($("scene-frames").value),layout:$("scene-layout").value,motionType,direction,intensity:Number($("scene-intensity").value)/100,focusX:Number($("scene-focus-x").value),focusY:Number($("scene-focus-y").value)},"Szeneneinstellungen gespeichert.");
  });};
  function render(){
-  clearDrafts();$("draft-seconds").value="";
+  clearDrafts();$("draft-seconds").value="";$("crop-report").textContent="";
   $("editor").hidden=!current;if(!current){clearOutput();sceneId=null;$("scene-form").hidden=true;return;}const p=current.project,t=compileTimeline(p);resetPreview(t);
   $("project-title").textContent=p.title;$("rename").value=p.title;$("project-summary").textContent=p.template.id+" · "+p.media.length+" Medien · "+size(p.media.reduce((n,m)=>n+m.bytes,0));
   $("duration").textContent="· "+(t.totalFrames/30).toLocaleString("de-DE")+" s";
