@@ -97,8 +97,8 @@ async function main(){
     assert.deepEqual(await fingerprint(),before);
    }
    const delta=compare(...decoded);assert.ok(delta.mean<=2,JSON.stringify(delta));assert.equal(outputs[0].coverSha256,outputs[1].coverSha256);assert.equal(modelRequests.length,modelsBefore);
-   const report={template,kind,frames:450,seconds:15,sourceCount:6,sceneCount:prepared.project.scenes.length,importMs,depthMs,depthCount,outputs,repeatMeanRGBDelta:delta.mean,repeatMaxRGBDelta:delta.max,originalHashesMatch:true,reopen:true,noReinference:true,coverRepeat:true};
-   console.log("MVP_BENCHMARK_TEMPLATE",JSON.stringify(report));results.push(report);checkpoint();
+   const templateReport={template,kind,frames:450,seconds:15,sourceCount:6,sceneCount:prepared.project.scenes.length,importMs,depthMs,depthCount,outputs,repeatMeanRGBDelta:delta.mean,repeatMaxRGBDelta:delta.max,originalHashesMatch:true,reopen:true,noReinference:true,coverRepeat:true};
+   console.log("MVP_BENCHMARK_TEMPLATE",JSON.stringify(templateReport));results.push(templateReport);checkpoint();
   }
   assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.deepEqual(nonRead,[]);
   Object.assign(report,{complete:true,allWithin120s:results.every(x=>x.outputs.every(o=>o.within120s)),externalRequests:0,nonReadRequests:0,pageErrors:0});checkpoint();console.log("MVP_BENCHMARK_RESULT",JSON.stringify(report));
