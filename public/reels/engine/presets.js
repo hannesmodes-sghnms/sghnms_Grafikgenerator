@@ -8,7 +8,7 @@ export function normalizePreset(raw){
  const p=normalizeProject({...createProject({projectId:"preset"}),...config});
  return {version:1,id:raw.id,name:raw.name.trim(),updatedAt:raw.updatedAt,config:settings(p)};
 }
-function settings(p){return {template:p.template,output:p.output,globalMotionIntensity:p.globalMotionIntensity,...(p.branding?{branding:p.branding}:{}),...(p.bookends?{bookends:p.bookends}:{}),...(p.photoDefaults?{photoDefaults:p.photoDefaults}:{})};}
+function settings(p){const {opponentLogo,sponsorLogo,...branding}=p.branding??{};return {template:p.template,output:p.output,globalMotionIntensity:p.globalMotionIntensity,...(p.branding?{branding}:{}),...(p.bookends?{bookends:p.bookends}:{}),...(p.photoDefaults?{photoDefaults:p.photoDefaults}:{})};}
 export function makePreset(raw,{id,name,updatedAt}){return normalizePreset({version:1,id,name,updatedAt,config:settings(normalizeProject(raw))});}
 export function applyPreset(raw,preset){
  const p=normalizeProject(raw),q=normalizePreset(preset);
