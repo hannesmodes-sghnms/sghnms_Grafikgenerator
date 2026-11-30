@@ -1,4 +1,4 @@
-const {chromium}=require("playwright");
+const {chromium}=require(process.env.PLAYWRIGHT_PATH||"playwright");
 const sharp=require("sharp");
 const fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict"),crypto=require("node:crypto"),{execFileSync}=require("node:child_process");
 const live="https://hannesmodes-sghnms.github.io/sghnms_Grafikgenerator/";
@@ -121,7 +121,7 @@ async function uiCase(browser,viewport,contracts,qaImage){
 }
 async function main(){
  await waitForDeployment();
- const contracts=await liveContracts(),qaImage=await makeQaImage(),browser=await chromium.launch({headless:true,args:["--no-sandbox","--disable-dev-shm-usage","--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
+ const contracts=await liveContracts(),qaImage=await makeQaImage(),browser=await chromium.launch({channel:"chrome",headless:true,args:["--no-sandbox","--disable-dev-shm-usage","--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
  try{
   const desktop=await uiCase(browser,{width:1280,height:900},contracts,qaImage),mobile=await uiCase(browser,{width:390,height:844},contracts,qaImage);
   const report={checkedAt:new Date().toISOString(),live,analytics:{matchesGeneratedAt:contracts.matches.generatedAt,flowGeneratedAt:contracts.flows.generatedAt,upcomingGeneratedAt:contracts.upcoming.generatedAt,senior:contracts.flows.totals,upcoming:contracts.upcoming.matches.length,usableUpcoming:contracts.usableUpcoming},desktop,mobile};
