@@ -1,9 +1,15 @@
 const {chromium}=require(process.env.PLAYWRIGHT_PATH),fs=require("node:fs"),fsp=require("node:fs/promises"),path=require("node:path"),http=require("node:http"),os=require("node:os"),assert=require("node:assert/strict"),{execFileSync}=require("node:child_process"),{createHash}=require("node:crypto"),{pathToFileURL}=require("node:url");
 const root=path.resolve("dist"),tmp=fs.mkdtempSync(path.join(os.tmpdir(),"reel-pwa-")),second=path.join(tmp,"v2"),prefix="/sghnms_Grafikgenerator",app=prefix+"/reels/",hits=[];
 const mime={".js":"text/javascript",".mjs":"text/javascript",".html":"text/html",".css":"text/css",".json":"application/json",".png":"image/png",".ttf":"font/ttf",".txt":"text/plain",".wasm":"application/wasm"};
+const testMatch={id:1,date:"2026-11-29",ownTeamId:"86805",ownTeam:{label:"HERREN 1",ageGroup:"senior"},home:{id:99,name:"Gegner"},away:{id:86805,name:"SG"},result:{home:1,away:2},status:{finished:true,live:false},competitionScope:"league",statsRelevant:true};
+const testPoint={round:3,position:2,played:2,points:4};
+const testStandings={generatedAt:"2026-11-29T12:00:00Z",teams:[{teamId:"86805",team:{label:"HERREN 1"},phases:[{phaseId:"1",phaseName:"Liga",competition:"Liga",competitionScope:"league",statsRelevant:true,teamCount:12,currentRound:3,current:testPoint,history:[{round:1,position:3,played:1,points:2},testPoint]}]}]};
+const testResults={generatedAt:"2026-11-29T12:00:00Z",matches:[testMatch,{...testMatch,id:2,competitionScope:"nonLeague",statsRelevant:false,result:{home:2,away:1}}]};
+let dataResponse=testResults;
+function serveDataFixture(u,res){if(u.pathname==="/sghnms_analytics/data/matches.json"||u.pathname==="/sghnms_analytics/data/standings.json"){res.setHeader("Content-Type","application/json");res.setHeader("Cache-Control","no-store");res.end(JSON.stringify(u.pathname.endsWith("/matches.json")?dataResponse:testStandings));return true;}return false;}
 let variant="v1";
 const server=http.createServer((req,res)=>{
- const u=new URL(req.url,"http://localhost");hits.push(u.pathname);
+ const u=new URL(req.url,"http://localhost");hits.push(u.pathname);if(serveDataFixture(u,res))return;
  if(u.pathname===prefix+"/test-root"||u.pathname==="/test-observer"){res.setHeader("Content-Type","text/html");return res.end("<!doctype html><meta charset=utf-8><title>Parent worker CI</title>");}
  if(!u.pathname.startsWith(prefix+"/"))return res.writeHead(404).end();
  const rel=u.pathname.slice(prefix.length)+(u.pathname.endsWith("/")?"index.html":"");
@@ -70,6 +76,8 @@ async function main(){
   // Targeted missing optional license asset: fail closed and repair against the active manifest.
   const repairUrl=origin+prefix+"/vendor/reel-fonts/v1/1001fonts-edo-eula.txt";assert.equal(await p.evaluate(async ({key,url})=>(await caches.open(key)).delete(url),{key:"sghnms-reels-app-"+v2.version,url:repairUrl}),true);assert.equal((await readPack(p)).complete,false);assert.equal(await p.evaluate(async u=>(await fetch(u)).status,repairUrl),503);
   await p.locator("#offline-action").click();await p.waitForFunction(()=>document.getElementById("offline-state").textContent.startsWith("Offline-Paket vollständig")&&!document.getElementById("offline-action").disabled,{},{timeout:120000});assert.equal((await readPack(p)).complete,true);console.log("FOUNDATION_PACK_REPAIRED",true);
+  await p.waitForFunction(()=>{const s=localStorage.getItem("sghnms-reel-catalog-v1:results"),t=localStorage.getItem("sghnms-reel-catalog-v1:standings");return !!s&&!!t;});
+  const rawCached=await p.evaluate(async()=>{const keys=await caches.keys();for(const key of keys){const c=await caches.open(key);if((await c.keys()).some(r=>r.url.includes("/sghnms_analytics/data/")))return true;}return false;});assert.equal(rawCached,false,"Raw analytics responses must not enter graphics or reel caches");
   await p.close();await c.setOffline(true);await new Promise(r=>{server.close(r);server.closeAllConnections();});await assert.rejects(fetch(origin+app,{signal:AbortSignal.timeout(2000)}));const before=hits.length;
   p=await page();await p.goto(origin+app);assert.equal(await p.locator("#workspace").isVisible(),false);assert.equal(await p.locator("link[rel=manifest]").count(),0);
   await p.goto(url);await p.locator("#projects li").getByRole("button",{name:"Öffnen"}).click();await p.waitForFunction(()=>document.querySelectorAll("#scenes li").length===2&&!document.getElementById("export-avc").disabled);assert.equal((await readPack(p)).version,v2.version);
@@ -242,6 +250,11 @@ async function main(){
   await host.locator("#files").setInputFiles([{name:"annotation.png",mimeType:"image/png",buffer:png}]);await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.querySelectorAll("#media li").length===1&&!s.getElementById("files").disabled;});
   await host.locator("#annotation-team").fill("WJE");await host.locator("#annotation-caption").fill("Offline");await host.locator("#annotation-save").click();await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("status").textContent==="Medienbeschriftung gespeichert."&&!s.getElementById("files").disabled;});assert.match(await host.locator("#media li").textContent(),/WJE · Offline/);assert.equal(hits.length,before);
   console.log("MEDIA_ANNOTATION_OFFLINE_RESULT",JSON.stringify({saved:true,originHits:0}));
+  await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("data-source").textContent.startsWith("Letzter gültiger Stand")&&!s.getElementById("data-freeze").disabled;});
+  await host.locator("#data-scope").selectOption("tournament");assert.match(await host.locator("#data-summary").textContent(),/^1 Spiele · 0 S/);
+  await host.locator("#data-freeze").click();await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("status").textContent==="Datenstand im Projekt eingefroren."&&!s.getElementById("files").disabled;});assert.match(await host.locator("#data-frozen").textContent(),/matches\.json.*tournament/);
+  await host.locator("#data-refresh").click();await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("data-source").textContent.startsWith("Letzter gültiger Stand")&&!s.getElementById("data-refresh").disabled;});assert.match(await host.locator("#data-frozen").textContent(),/matches\.json.*tournament/);assert.equal(hits.length,before);
+  console.log("DATA_FOUNDATION_OFFLINE_RESULT",JSON.stringify({cached:true,frozen:true,rawCacheExcluded:true,originHits:0}));
   console.log("FOUNDATION_PWA_RESULT",JSON.stringify({browser:b.version(),assets:v2.assets.length,bytes:pack1.bytes,oldVersion:v1.version,newVersion:v2.version,corruptRejected:true,waitingWhileExport:true,singleSharedWorker:true,lazyGraphics:true,graphicsDataAndPocCachesPreserved:true,repair:true,offlineReopen:true,originalHashesMatch:true,offlineEdit:true,fontsLoaded:true,offlineFrames:150,fullDecode:true,offlineOriginHits:0,externalRequests:0,nonReadRequests:0,pageErrors:0}));
  }finally{await b.close();if(server.listening){server.close();server.closeAllConnections();}fs.rmSync(tmp,{recursive:true,force:true});}}
 main().catch(e=>{console.error("FOUNDATION_PWA_FAILED",e);process.exitCode=1;server.close();server.closeAllConnections();fs.rmSync(tmp,{recursive:true,force:true});});

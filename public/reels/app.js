@@ -27,7 +27,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   const c=catalogs[dataKind()],standings=dataKind()==="standings";
   $("data-refresh").disabled=busy||dataBusy;$("data-scope").disabled=busy||standings;$("data-from").disabled=$("data-to").disabled=busy||standings;
   $("data-team").disabled=busy||!c;let valid=false;try{valid=!!c&&selectData(c,dataFilter()).length>0;}catch{}
-  $("data-freeze").disabled=busy||!current||!valid;$("data-clear").disabled=busy||!current?.project.dataSnapshot;
+  $("data-freeze").disabled=busy||dataBusy||!current||!valid;$("data-clear").disabled=busy||!current?.project.dataSnapshot;
  }
  function dataDisplay({teams=false}={}){
   const c=catalogs[dataKind()],sel=$("data-team"),previous=sel.value,standings=dataKind()==="standings";
