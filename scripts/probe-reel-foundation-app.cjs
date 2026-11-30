@@ -246,6 +246,17 @@ async function main(){
  const ciDownload=p.waitForEvent("download");await p.locator("#export-download").click();const ciMp4=path.join(tmp,"cinematic.mp4");await(await ciDownload).saveAs(ciMp4);const ciStream=JSON.parse(execFileSync("ffprobe",["-v","error","-count_frames","-show_streams","-of","json",ciMp4],{encoding:"utf8"})).streams[0];assert.equal(ciStream.nb_read_frames,"60");execFileSync("ffmpeg",["-v","error","-xerror","-i",ciMp4,"-map","0:v:0","-f","null","-"],{timeout:120000});
  assert.deepEqual(await depthState(),frozen);assert.equal(requests.filter(u=>u.includes("/models/depth-anything-v2-small/")).length,modelRequests);
  console.log("MVP_CINEMATIC_RESULT",JSON.stringify({actualModel:true,frozen,unadoptedNoWrites:true,draftReuse:true,differential,reopenReuse:true,noReinference:true,frames:60,parallaxFrames:cinematicRun.parallaxFrames,videoFrames:cinematicRun.videoFrames,fullDecode:true}));
+ // Real foreground mask on the already frozen public-domain depth map.
+ await p.locator("#scenes li").first().getByRole("button",{name:"Bearbeiten",exact:true}).click();
+ await p.locator("#scene-motion").selectOption("none:none");await p.locator("#scene-layout").selectOption("contain");await p.locator("#scene-mask").selectOption("foreground-reveal");await p.locator("#scene-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Szeneneinstellungen gespeichert."&&!document.getElementById("scene-save").disabled);
+ await p.locator("#preview-frame").fill(String(cinematic.project.scenes[0].durationFrames-1));await p.locator("#preview-show").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Vorschau bereit."&&!document.getElementById("preview-show").disabled);
+ assert.match(await p.locator("#depth-report").textContent(),/0 berechnet · 1 wiederverwendet/);assert.deepEqual(await depthState(),frozen);
+ const foreground=await p.evaluate(async()=>{
+  const api=await import("/reels/storage/projects.js"),{foregroundMatte}=await import("/reels/engine/depth-artifact.js"),e=await api.getProject((await api.listProjects()).find(x=>x.title==="Cinematic CI").projectId),m=e.project.media[0],d=await api.getDepth(e.project.projectId,m.id,e.revision),matte=foregroundMatte(new Uint8Array(await d.blob.arrayBuffer()),d.width,d.height);
+  const c=document.getElementById("preview"),data=c.getContext("2d").getImageData(0,420,1080,1080).data;let background=0,subject=0,transparent=0;for(let i=0;i<data.length;i+=4){if(data[i+3]!==255)transparent++;if(data[i]===32&&data[i+1]===56&&data[i+2]===91)background++;else subject++;}return {ratio:matte.ratio,background,subject,transparent};
+ });
+ assert.ok(foreground.background>1000&&foreground.subject>1000&&foreground.transparent===0,JSON.stringify(foreground));assert.equal(requests.filter(u=>u.includes("/models/depth-anything-v2-small/")).length,modelRequests);
+ console.log("FOREGROUND_REAL_DEPTH_RESULT",JSON.stringify({...foreground,frozen:true,noReinference:true}));
  // Actual text/font/branding pixels, guide isolation and cover/export profile persistence.
  await p.locator("#new-title").fill("Design CI");await p.locator("#template").selectOption("documentary");await p.locator("#create-project").click();await p.waitForFunction(()=>document.getElementById("project-title").textContent==="Design CI"&&!document.getElementById("files").disabled);
  await p.locator("#files").setInputFiles({name:"design.png",mimeType:"image/png",buffer:Buffer.from(motionPhotos[0],"base64")});await p.waitForFunction(()=>document.getElementById("status").textContent.includes("1 von 1 Dateien lokal importiert.")&&!document.getElementById("files").disabled);
@@ -403,6 +414,18 @@ async function main(){
   await p.locator("#preview-frame").fill("15");await p.locator("#preview-show").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Vorschau bereit."&&!document.getElementById("preview-show").disabled);
   const brandPixel=await p.locator("#preview").evaluate(c=>[...c.getContext("2d").getImageData(130,400,1,1).data]);assert.deepEqual(brandPixel,[17,34,51,255]);
   console.log("PRODUCTION_COMFORT_RESULT",JSON.stringify({presetAfterReload:true,mediaIndependent:true,protectedRegeneration:true,syntheticEffect:true,brandingPixel:brandPixel}));
+  // Synthetic approved logo fixtures; local import, both actual pixels, persistence and history.
+  const logoFiles=await p.evaluate(()=>["#00c850","#c80050"].map(color=>{const c=document.createElement("canvas");c.width=64;c.height=64;const x=c.getContext("2d");x.fillStyle=color;x.fillRect(0,0,64,64);return c.toDataURL("image/png").split(",")[1];}));
+  for(const [i,kind] of ["opponent","sponsor"].entries())await p.locator("#brand-"+kind+"-file").setInputFiles({name:kind+".png",mimeType:"image/png",buffer:Buffer.from(logoFiles[i],"base64")});
+  await p.locator("#brand-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Branding gespeichert."&&!document.getElementById("files").disabled);
+  const logoProject=await readCurrent();assert.ok(logoProject.project.branding.opponentLogo&&logoProject.project.branding.sponsorLogo);assert.deepEqual(logoProject.project.media,changed.project.media);
+  await p.reload();await p.locator("#projects li").filter({hasText:"Preset Target CI"}).getByRole("button",{name:"Öffnen"}).click();await p.waitForFunction(()=>document.getElementById("project-title").textContent==="Preset Target CI"&&!document.getElementById("files").disabled);assert.deepEqual(await readCurrent(),logoProject);
+  await p.locator("#preview-frame").fill("15");await p.locator("#preview-show").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Vorschau bereit."&&!document.getElementById("preview-show").disabled);
+  const logoPixels=await p.locator("#preview").evaluate(c=>{const x=c.getContext("2d");return [[636,429],[716,429]].map(([a,b])=>[...x.getImageData(a,b,1,1).data]);});
+  assert.deepEqual(logoPixels,[[0,200,80,255],[200,0,80,255]]);
+  await p.locator("#brand-opponent-remove").check();await p.locator("#brand-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Branding gespeichert."&&!document.getElementById("files").disabled);assert.equal((await readCurrent()).project.branding.opponentLogo,undefined);
+  await p.locator("#history-undo").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Änderung rückgängig gemacht."&&!document.getElementById("history-redo").disabled);assert.deepEqual((await readCurrent()).project,logoProject.project);
+  console.log("LOCAL_BRAND_LOGO_RESULT",JSON.stringify({logoPixels,reopen:true,undo:true,mediaUnchanged:true}));
  }
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.deepEqual(nonRead,[]);
  console.log("FOUNDATION_APP_RESULT",JSON.stringify({browser:b.version(),flagIsolation:true,validImports:2,invalidRejected:1,originalHashesMatch:true,source25fpsSampledAt30:true,sceneFrames:[90,60],reopen:true,rename:true,scopedDelete:true,mobileWidth:390,externalRequests:0,nonReadRequests:0,pageErrors:0}));
