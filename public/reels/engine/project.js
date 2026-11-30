@@ -81,7 +81,7 @@ export function normalizeBrandLogo(value){
 }
 export function normalizeProject(raw){
  if(raw?.schemaVersion!==SCHEMA_VERSION)fail("Unsupported project schema version");
- const p=object(raw,["schemaVersion","projectId","title","template","seed","output","timingMode","fixedFrames","globalMotionIntensity","media","dataSnapshot","scenes","cover","branding","photoDefaults","photoOverrides","bookends"],"project");
+ const p=object(raw,["schemaVersion","projectId","title","template","seed","output","timingMode","fixedFrames","globalMotionIntensity","media","dataSnapshot","scenes","cover","branding","photoDefaults","photoOverrides","bookends","mediaAnnotations"],"project");
  const projectId=id(p.projectId,"project ID"),template=object(p.template,["id","version"],"template"),output=object(p.output,["width","height","fps","codecPreference","quality"],"output");
  if(output.width!==1080||output.height!==1920||output.fps!==FPS)fail("Foundation supports 1080x1920 at 30 fps only");
  if(![1,2].includes(template.version))fail("Unsupported template version");
@@ -103,9 +103,11 @@ export function normalizeProject(raw){
  let bookends=null;if(p.bookends!==undefined){const b=object(p.bookends,["intro","outro"],"bookends");const read=v=>{if(v===undefined)return null;const t=object(v,["text","frames"],"title card");return {text:text(t.text,120,"title card text"),frames:integer(t.frames,6,90,"title card frames")};};const intro=read(b.intro),outro=read(b.outro);if(intro||outro)bookends={...(intro?{intro}:{}),...(outro?{outro}:{})};}
  if(total===0&&cover.frame!==null||total>0&&cover.frame===null)fail("Cover frame requires non-empty timeline");
  if(total>0)integer(cover.frame,0,total-1,"cover frame");
+ const mediaAnnotations=p.mediaAnnotations===undefined?[]:array(p.mediaAnnotations,1000,"media annotations").map(raw=>{const a=object(raw,["mediaId","team","caption"],"media annotation");if(!byId.has(a.mediaId))fail("Annotation requires existing medium");return {mediaId:a.mediaId,team:text(a.team,60,"media team",true).trim(),caption:text(a.caption,300,"media caption",true).trim()};});unique(mediaAnnotations.map(a=>a.mediaId),"media annotation");
+ const annotations=mediaAnnotations.filter(a=>a.team||a.caption).sort((a,b)=>a.mediaId.localeCompare(b.mediaId));
  const photoDefaults=p.photoDefaults===undefined?null:normalizePhoto(p.photoDefaults);
  const photoOverrides=p.photoOverrides===undefined?[]:array(p.photoOverrides,1000,"photo overrides").map(raw=>{const o=object(raw,["mediaId","settings"],"photo override");if(byId.get(o.mediaId)?.kind!=="image")fail("Photo override requires image");return {mediaId:o.mediaId,settings:normalizePhoto(o.settings)};});unique(photoOverrides.map(x=>x.mediaId),"photo override");
- return {schemaVersion:SCHEMA_VERSION,projectId,title:text(p.title,80,"project title"),template:{id:choice(template.id,TEMPLATE_IDS,"template ID"),version:template.version},seed:integer(p.seed,0,0xffffffff,"seed"),output:{width:1080,height:1920,fps:FPS,codecPreference:choice(output.codecPreference,["hevc","avc"],"codec preference"),quality:choice(output.quality,["compact","standard","high"],"quality")},timingMode,fixedFrames,globalMotionIntensity:number(p.globalMotionIntensity,0,1,"global motion intensity"),media,dataSnapshot:null,scenes,cover:{type:cover.type,frame:cover.frame,...(cover.type==="designed"?{overlays:coverOverlays}:{})},...(branding?{branding}:{}),...(bookends?{bookends}:{}),...(photoDefaults?{photoDefaults}:{}),...(photoOverrides.length?{photoOverrides}:{})};
+ return {schemaVersion:SCHEMA_VERSION,projectId,title:text(p.title,80,"project title"),template:{id:choice(template.id,TEMPLATE_IDS,"template ID"),version:template.version},seed:integer(p.seed,0,0xffffffff,"seed"),output:{width:1080,height:1920,fps:FPS,codecPreference:choice(output.codecPreference,["hevc","avc"],"codec preference"),quality:choice(output.quality,["compact","standard","high"],"quality")},timingMode,fixedFrames,globalMotionIntensity:number(p.globalMotionIntensity,0,1,"global motion intensity"),media,...(annotations.length?{mediaAnnotations:annotations}:{}),dataSnapshot:null,scenes,cover:{type:cover.type,frame:cover.frame,...(cover.type==="designed"?{overlays:coverOverlays}:{})},...(branding?{branding}:{}),...(bookends?{bookends}:{}),...(photoDefaults?{photoDefaults}:{}),...(photoOverrides.length?{photoOverrides}:{})};
 }
 export function createProject({projectId,title="Neues Reel",templateId="dynamic-sports",seed=0}){
  return normalizeProject({schemaVersion:1,projectId,title,template:{id:templateId,version:2},seed,output:{width:1080,height:1920,fps:30,codecPreference:"hevc",quality:"standard"},timingMode:"flexible",fixedFrames:null,globalMotionIntensity:.65,media:[],dataSnapshot:null,scenes:[],cover:{type:"frame",frame:null}});
@@ -116,3 +118,16 @@ export function createScene({sceneId,mediaId,durationFrames=90,trim=null}){
 // Unknown versions fail closed. No migration from experimental PoC databases.
 export const decodeProject=json=>normalizeProject(JSON.parse(json));
 export const encodeProject=project=>JSON.stringify(normalizeProject(project));
+
+
+// Keep user-editable metadata separate from immutable original media.
+export function setMediaAnnotation(raw,mediaId,value=null){
+ const p=normalizeProject(raw);if(!p.media.some(m=>m.id===mediaId))fail("Annotation requires existing medium");
+ const mediaAnnotations=(p.mediaAnnotations??[]).filter(a=>a.mediaId!==mediaId);
+ if(value!==null){const a=object(value,["team","caption"],"media annotation");mediaAnnotations.push({mediaId,team:a.team,caption:a.caption});}
+ return normalizeProject({...p,mediaAnnotations});
+}
+export function mediaAnnotationText(raw,mediaId){
+ const p=normalizeProject(raw),a=p.mediaAnnotations?.find(x=>x.mediaId===mediaId);
+ return a?[a.team,a.caption].filter(Boolean).join("\n"):"";
+}
