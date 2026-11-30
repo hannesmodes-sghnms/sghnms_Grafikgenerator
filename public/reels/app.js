@@ -14,7 +14,7 @@ import {makePreset,applyPreset} from "./engine/presets.js";
 import {DATA_VIEWS,dataViewOptions,dataViewKeys,MANUAL_METRICS,manualOriginal,createManualView,dataViewUsesSnapshot,dataViewSnapshot,detachDataViews} from "./engine/data-motion.js";
 import {flowFacts} from "./engine/match-flow.js";
 import {flowSnapshotsForSelection} from "./engine/flow-catalog.js";
-import {GROUPS,periodBounds,teamGroup} from "./engine/data-periods.js";
+import {GROUPS,periodBounds} from "./engine/data-periods.js";
 import {storySuggestions,adoptStory,readRotation,recordRotation} from "./engine/story.js";
 import {berlinDataDay,freezeData,selectData,resultTotals} from "./engine/data-catalog.js";
 import {loadDataCatalog,refreshDataCatalog} from "./engine/data-client.js";
