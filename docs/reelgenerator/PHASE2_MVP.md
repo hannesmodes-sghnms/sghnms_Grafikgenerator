@@ -15,3 +15,6 @@ Phase 1 checkpoint: main 98f168ad5bb477a96c3e7b74ead121ab1c148ea0, PR #69 eviden
 8. Integrated MVP CI with all four real templates, mixed media, preview/export and reopen/offline, actual HEVC on supporting CI, representative benchmarks; conditional phase gate and separate Phase 3 decision.
 
 Order is implementation sequencing, not exclusion of other spec requirements. ZIP/paste, fixed length, history/regeneration and other editor requirements must be mapped before MVP acceptance; advanced scope according to Phase 3. No Data to Reel here. Ranking Race #27 deferred Phase 4.
+
+
+#70 merged (807dc8cb48028bebd92503f045078d16ae66d6fa), verified four green runs 46313617391 / 46313617401 / 46313618016 / 46313617395. Root offline tab export 150 frames independently decoded; one manifest, project and tab state preserved, zero origin hits. Owner reiterated 2026-11-30: exact reel=true until explicit final public release, Phase 2 works behind flag. #71 candidate: pure template registry/planner, three 2D profiles and explicit depth-required cinematic plan; CI pending.

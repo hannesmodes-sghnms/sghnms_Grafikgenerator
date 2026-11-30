@@ -16,6 +16,30 @@ async function main(){
  const before=await p.evaluate(async()=>{const api=await import("/reels/storage/projects.js"),list=await api.listProjects(),e=await api.getProject(list[0].projectId),hashes=[];for(const m of e.project.media){const b=await api.getOriginal(e.project.projectId,m.id,e.revision);hashes.push(Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",await b.arrayBuffer())),v=>v.toString(16).padStart(2,"0")).join(""));}return {project:e.project,hashes};});
  assert.deepEqual(before.hashes,[createHash("sha256").update(png).digest("hex"),createHash("sha256").update(fs.readFileSync(clip)).digest("hex")]);assert.deepEqual(before.project.scenes.map(s=>s.durationFrames),[90,60]);assert.equal(before.project.media[1].sourceFrames,60);assert.equal(before.project.scenes[1].originalAudioEnabled,false);
  if(process.env.FOUNDATION_RENDER==="1"){
+  // Actual shared renderer on generated plans, with temporary in-memory second image reference.
+  const templateReport=await p.evaluate(async()=>{
+   const api=await import("/reels/storage/projects.js"),{planTemplate}=await import("/reels/engine/templates.js"),{createRenderer}=await import("/reels/engine/render.js");
+   const e=await api.getProject((await api.listProjects())[0].projectId),[photo,video]=e.project.media,second={...photo,id:"ci-second-photo",storageKey:e.project.projectId+"/ci-second-photo"};
+   const base={...e.project,media:[photo,second,video],scenes:[],cover:{type:"frame",frame:null}};
+   const original=id=>api.getOriginal(e.project.projectId,id===second.id?photo.id:id,e.revision);
+   const report=[];
+   for(const id of ["dynamic-sports","documentary","photo-collage","cinematic-parallax"]){
+    const plan=planTemplate({...base,template:{id,version:1}}),canvas=document.createElement("canvas");canvas.width=1080;canvas.height=1920;
+    if(id==="cinematic-parallax"){
+     let rejected=false;try{const r=await createRenderer({project:plan.project,canvas,loadOriginal:original});await r.dispose();}catch(e){if(!String(e.message).includes("Parallax"))throw e;rejected=true;}
+     if(!rejected)throw Error("Depth must not silently become 2D.");report.push({id,requiresDepth:plan.requiresDepth,rejected});continue;
+    }
+    const r=await createRenderer({project:plan.project,canvas,loadOriginal:original});try{
+     const first=await r.draw(0),last=await r.draw(r.timeline.totalFrames-1),pixel=[...canvas.getContext("2d").getImageData(540,960,1,1).data];
+     if(first.localFrame!==0||last.sourceFrame!==59||pixel[0]<180||pixel[1]>40||pixel[2]>40)throw Error("Generated plan renderer mismatch "+id);
+     report.push({id,frames:r.timeline.totalFrames,scenes:plan.project.scenes.length,collage:plan.project.scenes[0].layout.type==="collage",rendered:r.metrics().drawnFrames});
+    }finally{await r.dispose();}
+   }
+   const after=await api.getProject(e.project.projectId);if(after.revision!==e.revision)throw Error("Planning changed stored project");
+   return report;
+  });
+  assert.equal(templateReport.length,4);assert.equal(templateReport[2].collage,true);assert.equal(templateReport[3].rejected,true);assert.ok(templateReport.slice(0,3).every(x=>x.rendered===2));console.log("MVP_TEMPLATE_RESULT",JSON.stringify(templateReport));
+
   // Compare the same frame through the preview canvas and separate cover export.
   await p.locator("#preview-frame").fill("90");await p.locator("#preview-show").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Vorschau bereit."&&!document.getElementById("preview-show").disabled);
   const preview=await p.locator("#preview").evaluate(c=>Array.from(c.getContext("2d").getImageData(540,960,1,1).data));assert.ok(preview[0]>180&&preview[1]<40&&preview[2]<40);
