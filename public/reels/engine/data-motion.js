@@ -2,9 +2,10 @@
 // project projection, never a live catalog. No individual player data.
 import {resultTotals} from "./data-catalog.js";
 import {flowAt,flowFacts} from "./match-flow.js";
+import {normalizeUpcomingView} from "./upcoming.js";
 
 export const DATA_VIEWS=Object.freeze({
- "count-up":"Tore · Count-up","tiles":"Bilanz · Statistik-Kacheln","bars":"Tore · Mannschaftsvergleich","race":"Tor-Rangliste im Zeitverlauf","ring":"Sieg / Remis / Niederlage","form":"Tordifferenz · letzte Spiele","result":"Einzelergebnis","match-flow":"Verifizierter Torverlauf","opponent-check":"Direkte Gegnerbilanz","manual-count":"Manuelle Statistik","standings-line":"Tabellenentwicklung","standings-table":"Tabellenhistorie"
+ "count-up":"Tore · Count-up","tiles":"Bilanz · Statistik-Kacheln","bars":"Tore · Mannschaftsvergleich","race":"Tor-Rangliste im Zeitverlauf","ring":"Sieg / Remis / Niederlage","form":"Tordifferenz · letzte Spiele","result":"Einzelergebnis","match-flow":"Verifizierter Torverlauf","opponent-check":"Direkte Gegnerbilanz","manual-count":"Manuelle Statistik","upcoming-opponent":"Gegnercheck · kommendes Spiel","standings-line":"Tabellenentwicklung","standings-table":"Tabellenhistorie"
 });
 const resultTypes=["count-up","tiles","bars","race","ring","form","result"],standingTypes=["standings-line","standings-table"];
 function opponentPairs(rows){
@@ -51,7 +52,9 @@ function normalizeManualView(raw,snapshot){
  const headline=raw.headline===undefined?"":manualText(raw.headline,100);
  return {type:"manual-count",key:"",...(headline?{headline}:{}),manual:{schema:1,label,unit,value,source,reason,recordedAt:new Date(m.recordedAt).toISOString(),original}};
 }
+export const dataViewUsesSnapshot=view=>!!view&&view.type!=="upcoming-opponent"&&(view.type!=="manual-count"||view.manual.original!==null);
 export function normalizeDataView(raw,snapshot){
+ if(raw?.type==="upcoming-opponent")return normalizeUpcomingView(raw);
  if(raw?.type==="manual-count")return normalizeManualView(raw,snapshot);
  if(!snapshot||!raw||Object.getPrototypeOf(raw)!==Object.prototype||Object.keys(raw).some(k=>!["type","key","headline"].includes(k))||!dataViewOptions(snapshot).some(o=>o.type===raw.type)||typeof raw.key!=="string")throw Error("Ungültige Datenszene oder fehlender Projekt-Datenstand.");
  if(raw.type==="opponent-check"?!opponentPairs(snapshot.rows).some(p=>p.key===raw.key):raw.type==="match-flow"?snapshot.flow?.matchId!==raw.key:raw.type==="result"?!snapshot.rows.some(r=>r.id===raw.key):standingTypes.includes(raw.type)?!snapshot.rows.some(r=>r.key===raw.key&&r.dateHistory?.length):raw.key!=="")throw Error("Datenszene verweist nicht auf eingefrorene Daten.");
@@ -68,6 +71,7 @@ const order=(a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id);
 const rank=map=>[...map.values()].sort((a,b)=>b.value-a.value||a.label.localeCompare(b.label,"de")||a.id.localeCompare(b.id)).slice(0,6);
 export function prepareDataView(snapshot,raw){
  const view=normalizeDataView(raw,snapshot);
+ if(view.type==="upcoming-opponent"){const u=view.upcoming;return {view,title:view.headline??DATA_VIEWS[view.type],scope:"league",source:u.source,generatedAt:u.generatedAt,filter:{},upcoming:u.match};}
  if(view.type==="manual-count"){
   const m=view.manual,o=m.original;
   return {view,title:view.headline??DATA_VIEWS[view.type],scope:o?.filter.scope??"manual",source:m.source,generatedAt:m.recordedAt,filter:o?.filter??{},manual:m};
@@ -106,6 +110,7 @@ export function datedStandingAt(standing,phase){
 }
 export function dataViewAt(model,phase){
  const t=Math.max(0,Math.min(1,phase)),progress=Math.min(1,t/.75),ease=1-(1-progress)**3,rounded=n=>Math.round(n*ease),type=model.view.type;
+ if(type==="upcoming-opponent"){const s=model.upcoming.profile.season;return {wins:rounded(s.wins),draws:rounded(s.draws),losses:rounded(s.losses),goalsFor:rounded(s.goalsFor),goalsAgainst:rounded(s.goalsAgainst),progress:ease};}
  if(type==="manual-count")return {value:Math.round(model.manual.value*1000*ease)/1000||0,progress:ease};
  if(type==="standings-line"||type==="standings-table")return datedStandingAt(model.standing,t);
  if(type==="race"){const i=Math.min(model.steps.length-1,Math.floor(progress*model.steps.length));return {...model.steps[i],progress:1};}
