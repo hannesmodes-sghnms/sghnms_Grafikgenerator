@@ -4,7 +4,7 @@ import {SAFE_ZONES} from "./engine/design.js";
 import {playAdaptive} from "./engine/preview.js";
 import {NEUTRAL_PHOTO,photoSettings,setPhotoSettings} from "./engine/photo.js";
 import {generateDrafts} from "./engine/drafts.js";
-import {editScene,setTiming,appendScene,regenerateMotion,regenerateTransitions,regenerateStaging,cropEligible,setGlobalMotion} from "./engine/edit.js";
+import {editScene,setTiming,appendScene,regenerateMotion,regenerateTransitions,regenerateStaging,cropEligible,setGlobalMotion,reorderDraftMedia,selectDraftTemplate} from "./engine/edit.js";
 import {saveProject,getProject,listProjects,deleteProject,storageEstimate,getOriginal,getDepth,storeDepth} from "./storage/projects.js";
 import {inspectMedia} from "./media/import.js";
 import {isZip,readZip,makeZip} from "./media/zip.js";
@@ -12,16 +12,16 @@ import {attachOffline} from "./offline.js";
 const uid=()=>crypto.randomUUID(),size=n=>new Intl.NumberFormat("de-DE",{maximumFractionDigits:2}).format(n/1048576)+" MiB";
 export async function start({root=document,packVersion=document.querySelector('meta[name="reel-app-pack"]')?.content}={}){
  const $=id=>root.getElementById(id);
- let current=null,busy=false,controller=null,downloadUrl=null,drafts=[],draftRevision=null,sceneId=null,dragged=null,draftDepth=new Map();
+ let current=null,busy=false,controller=null,downloadUrl=null,drafts=[],draftRevision=null,sceneId=null,dragged=null,draftDepth=new Map(),scrubTimer=null,scrubbing=false,scrubWanted=0;
  const status=s=>$("status").textContent=s;
  const error=e=>e?.name==="QuotaExceededError"?"Nicht genug lokaler Speicher. Projekt unverändert.":e?.name==="InvalidStateError"?"Projekt wurde in einem anderen Tab geändert. Bitte neu öffnen.":(e instanceof DOMException?e.name+": ":"")+String(e?.message||e).slice(0,300);
  function controls(){for(const e of $("workspace").querySelectorAll("button,input,select,textarea"))e.disabled=busy;const ready=!!current&&compileTimeline(current.project).totalFrames>0;for(const id of ["preview-frame","preview-show","preview-play","cover-frame","export-cover","export-hevc","export-avc"])$(id).disabled=busy||!ready;$("render-cancel").disabled=!controller;$("export-zip").disabled=busy||!ready;$("paste-zone").disabled=busy||!current;
-  $("draft-generate").disabled=busy||!current?.project.media.length||!!current?.project.scenes.length;
+  $("draft-generate").disabled=busy||!current?.project.media.length||!!current?.project.scenes.length;$("draft-template").disabled=busy||!current||!!current.project.scenes.length;$("draft-template-save").disabled=$("draft-template").disabled;$("scrub-live").disabled=busy||!ready;if(scrubbing)$("preview-frame").disabled=false;
   const d=selectedDraft();$("draft-select").disabled=busy||!drafts.length;$("draft-show").disabled=$("draft-play").disabled=busy||!d;$("draft-apply").disabled=busy||!d;$("draft-cancel").disabled=!controller;
   $("photo-save").disabled=$("photo-reset").disabled=busy||!current;$("scene-save").disabled=busy||!sceneId;$("text-save").disabled=busy||!sceneId;$("brand-save").disabled=busy||!current;$("profile-save").disabled=busy||!current;$("cover-design-save").disabled=$("cover-preview").disabled=busy||!ready;$("cover-design-remove").disabled=busy||!ready||current?.project.cover.type!=="designed";
   $("timing-save").disabled=busy||!ready;$("timing-frames").disabled=busy||$("timing-mode").value!=="fixed";$("motion-regenerate").disabled=$("transition-regenerate").disabled=$("staging-regenerate").disabled=busy||!ready;
   $("scene-regenerate").disabled=$("scene-transition-regenerate").disabled=$("scene-staging-regenerate").disabled=busy||!sceneId;$("global-motion-save").disabled=busy||!current;
-  const p=current?.project,s=p?.scenes.find(s=>s.id===sceneId);
+  const p=current?.project,s=p?.scenes.find(s=>s.id===sceneId);$("scene-preview-play").disabled=busy||!s?.enabled;
   $("smart-crop-scene").disabled=busy||!s||!cropEligible(p,s,{explicit:true});
   $("smart-crop-all").disabled=busy||!p?.scenes.some(s=>cropEligible(p,s));
   $("smart-crop-cancel").disabled=!controller;
@@ -35,14 +35,14 @@ export async function start({root=document,packVersion=document.querySelector('m
  }
  function button(label,fn,cls=""){const e=document.createElement("button");e.type="button";e.textContent=label;e.className=cls;e.onclick=fn;return e;}
  function item(list,label,detail,actions){const li=document.createElement("li"),title=document.createElement("strong"),small=document.createElement("small"),row=document.createElement("div");title.textContent=label;small.textContent=detail;row.className="actions";row.append(...actions);li.append(title,small,row);list.append(li);return li;}
- async function task(fn){if(busy)return;busy=true;controls();try{await fn();}catch(e){status(error(e));}finally{busy=false;controls();}}
+ async function task(fn){if(busy)return;clearTimeout(scrubTimer);busy=true;controls();try{await fn();}catch(e){status(error(e));}finally{busy=false;controls();}}
  async function refresh(){
   const rows=await listProjects();$("projects").replaceChildren();
   for(const p of rows)item($("projects"),p.title,p.mediaCount+" Medien · "+size(p.mediaBytes)+" · "+p.sceneCount+" Szenen",[button("Öffnen",()=>task(async()=>{current=await getProject(p.projectId);sceneId=null;$("import-errors").replaceChildren();render();status(current?"Projekt geöffnet.":"Projekt nicht mehr vorhanden.");}))]);
   try{const s=await storageEstimate();$("storage").textContent=s?.quota!=null?"Browser-Speicher (gesamte Website): "+size(s.usage??0)+" / "+size(s.quota):"Speicherquote nicht verfügbar.";}catch{$("storage").textContent="Speicherquote nicht verfügbar.";}
  }
  function clearOutput(){if(downloadUrl)URL.revokeObjectURL(downloadUrl);downloadUrl=null;$("export-download").hidden=true;$("export-download").removeAttribute("href");$("export-report").textContent="";}
- function resetPreview(t){clearOutput();const c=$("preview");c.getContext("2d",{alpha:false}).fillStyle="#20385b";c.getContext("2d").fillRect(0,0,c.width,c.height);$("preview-frame").max=Math.max(0,t.totalFrames-1);$("preview-frame").value=0;$("frame-label").textContent=t.totalFrames?"Frame 1 / "+t.totalFrames:"Keine Szenen";$("cover-label").textContent="Cover: "+(current.project.cover.frame===null?"–":current.project.cover.frame+1)+(current.project.cover.type==="designed"?" · gestaltet":"");$("design-warnings").textContent="";$("preview-quality").textContent="Einzelbild und Export: Full HD.";}
+ function resetPreview(t){clearTimeout(scrubTimer);clearOutput();const c=$("preview");c.getContext("2d",{alpha:false}).fillStyle="#20385b";c.getContext("2d").fillRect(0,0,c.width,c.height);$("preview-frame").max=Math.max(0,t.totalFrames-1);$("preview-frame").value=0;$("frame-label").textContent=t.totalFrames?"Frame 1 / "+t.totalFrames:"Keine Szenen";$("cover-label").textContent="Cover: "+(current.project.cover.frame===null?"–":current.project.cover.frame+1)+(current.project.cover.type==="designed"?" · gestaltet":"");$("design-warnings").textContent="";$("preview-quality").textContent="Einzelbild und Export: Full HD.";}
  function selectedDraft(){return drafts.find(d=>d.id===$("draft-select").value)||null;}
  function wipeDraftCanvas(){const c=$("draft-preview"),ctx=c.getContext("2d",{alpha:false});ctx.fillStyle="#20385b";ctx.fillRect(0,0,c.width,c.height);}
  function clearDrafts(){drafts=[];draftRevision=null;draftDepth=new Map();$("draft-select").replaceChildren();$("draft-result").hidden=true;$("draft-info").textContent="";$("draft-quality").textContent="";wipeDraftCanvas();}
@@ -208,7 +208,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   $("export-hevc").textContent=p.output.codecPreference==="hevc"?"MP4 H.265 (bevorzugt)":"MP4 H.265 (Alternative)";$("export-avc").textContent=p.output.codecPreference==="avc"?"MP4 H.264 (bevorzugt)":"MP4 H.264 (Alternative)";
   const co=p.cover.overlays?.[0];$("cover-text").value=co?.text??"";$("cover-font").value=co?.font??"Edo";$("cover-y").value=co?.y??.55;$("cover-size").value=(co?.size??.12)*100;guides();
   $("global-motion").value=String(p.globalMotionIntensity*100);$("timing-mode").value=p.timingMode;$("timing-frames").value=p.fixedFrames??Math.max(1,t.totalFrames);dragged=null;
-  $("draft-hint").textContent=p.scenes.length?"Bestehende Szenen bleiben geschützt. Neue Entwürfe nur ohne Szenen.":p.media.length?"Automatische Empfehlung oder eigene Zieldauer. Alle Medien bleiben in Importreihenfolge.":"Zuerst Medien importieren.";
+  $("draft-template").value=p.template.id;$("draft-hint").textContent=p.scenes.length?"Bestehende Szenen bleiben geschützt. Neue Entwürfe nur ohne Szenen.":p.media.length?"Automatische Empfehlung oder eigene Zieldauer. Alle Medien bleiben in der gewählten Bibliotheksreihenfolge.":"Zuerst Medien importieren.";
   $("media").replaceChildren();$("scenes").replaceChildren();const previousPhoto=$("photo-target").value;$("photo-target").replaceChildren();option($("photo-target"),"all","Projektstandard");p.media.forEach((m,i)=>{if(m.kind==="image")option($("photo-target"),m.id,"Foto "+(i+1));});$("photo-target").value=p.media.some(m=>m.id===previousPhoto&&m.kind==="image")?previousPhoto:"all";fillPhoto();
   p.media.forEach((m,i)=>{
    const refs=p.scenes.filter(s=>s.mediaRefs.includes(m.id)).length,actions=[button("Szene hinzufügen",()=>task(async()=>{
@@ -216,6 +216,7 @@ export async function start({root=document,packVersion=document.querySelector('m
     const s=createScene({sceneId:uid(),mediaId:m.id,durationFrames:d,trim:m.kind==="video"?{startFrame:0,endFrameExclusive:d}:null});
     await save(appendScene(current.project,s));status("Szene hinzugefügt.");
    }))];
+   if(!p.scenes.length){if(i>0)actions.push(button("Medium nach oben",()=>task(async()=>{await save(reorderDraftMedia(current.project,m.id,p.media[i-1].id));status("Medienreihenfolge gespeichert.");})));if(i<p.media.length-1)actions.push(button("Medium nach unten",()=>task(async()=>{await save(reorderDraftMedia(current.project,m.id,p.media[i+1].id));status("Medienreihenfolge gespeichert.");})));}
    if(!refs)actions.push(button("Medium entfernen",()=>task(async()=>{if(!confirm("Dieses lokale Medium entfernen?"))return;const next=m.kind==="image"?setPhotoSettings(current.project,m.id,null):current.project;await save({...next,media:next.media.filter(x=>x.id!==m.id)});status("Medium entfernt.");}),"danger"));
    item($("media"),(m.kind==="image"?"Foto ":"Video ")+(i+1),m.width+" × "+m.height+" · "+size(m.bytes)+" · "+refs+" Szenen",actions);
   });
@@ -240,7 +241,10 @@ export async function start({root=document,packVersion=document.querySelector('m
   sceneSettings(sceneId);
  }
  async function save(p,newMedia=new Map(),newDepth=new Map()){current=await saveProject(p,{expectedRevision:current.revision,newMedia,newDepth});render();await refresh();}
- $("create-form").onsubmit=e=>{e.preventDefault();task(async()=>{const p=createProject({projectId:uid(),title:$("new-title").value.trim(),templateId:$("template").value,seed:crypto.getRandomValues(new Uint32Array(1))[0]});current=await saveProject(p);sceneId=null;$("import-errors").replaceChildren();render();await refresh();status("Projekt lokal angelegt.");});};
+ async function createLocal(templateId){const p=createProject({projectId:uid(),title:$("new-title").value.trim(),templateId,seed:crypto.getRandomValues(new Uint32Array(1))[0]});current=await saveProject(p);sceneId=null;$("import-errors").replaceChildren();render();await refresh();status("Projekt lokal angelegt.");}
+ $("create-form").onsubmit=e=>{e.preventDefault();task(()=>createLocal($("template").value));};
+ $("start-files").onchange=async()=>{const files=Array.from($("start-files").files);$("start-files").value="";if(!files.length||busy||!$("new-title").reportValidity())return;let created=false;await task(async()=>{await createLocal("dynamic-sports");created=true;});if(created)await importFiles(files);};
+ $("draft-template-save").onclick=()=>task(async()=>{await save(selectDraftTemplate(current.project,$("draft-template").value));status("Template für neue Entwürfe gespeichert.");});
  $("rename-form").onsubmit=e=>{e.preventDefault();task(async()=>{await save({...current.project,title:$("rename").value.trim()});status("Titel gespeichert.");});};
  $("refresh-projects").onclick=()=>task(refresh);
  $("delete-project").onclick=()=>task(async()=>{if(!current||!confirm("Dieses Projekt, seine Originalmedien und Tiefenkarten dauerhaft lokal löschen?"))return;await deleteProject(current.project.projectId,current.revision);current=null;render();await refresh();status("Projekt gelöscht.");});
@@ -305,7 +309,16 @@ export async function start({root=document,packVersion=document.querySelector('m
   const {createRenderer}=await import("./engine/render.js"),r=await createRenderer({...await snapshot(signal),signal});
   try{const i=Number($("preview-frame").value);await r.draw(i);frameLabel(i,r.timeline.totalFrames);showWarnings(r);$("preview-quality").textContent="Einzelbild und Export: Full HD.";status("Vorschau bereit.");}finally{await r.dispose();}
  });
- $("preview-frame").oninput=()=>{$("frame-label").textContent="Gewählt: Frame "+(Number($("preview-frame").value)+1)+" (Vorschau aktualisieren)";};
+ async function scrub(){if(busy||!current||!$("scrub-live").checked)return;scrubbing=true;try{await rendering(async signal=>{
+  try{const {createRenderer}=await import("./engine/render.js"),r=await createRenderer({...await snapshot(signal),signal});try{let i;do{i=scrubWanted;await r.draw(i);if(signal.aborted)throw new DOMException("Abgebrochen","AbortError");if(i===scrubWanted){frameLabel(i,r.timeline.totalFrames);showWarnings(r);$("preview-quality").textContent="Einzelbild und Export: Full HD.";}}while(i!==scrubWanted);status("Direktvorschau bereit.");}finally{await r.dispose();}}finally{scrubbing=false;}
+ });}finally{scrubbing=false;controls();}}
+ $("preview-frame").oninput=()=>{scrubWanted=Number($("preview-frame").value);$("frame-label").textContent="Gewählt: Frame "+(scrubWanted+1);if(!$("scrub-live").checked||scrubbing||busy)return;clearTimeout(scrubTimer);scrubTimer=setTimeout(()=>void scrub(),120);};
+ $("scrub-live").onchange=()=>{clearTimeout(scrubTimer);if($("scrub-live").checked){scrubWanted=Number($("preview-frame").value);scrubTimer=setTimeout(()=>void scrub(),120);}};
+ $("scene-preview-play").onclick=()=>rendering(async signal=>{
+  const t=compileTimeline(current.project),entry=t.entries.find(e=>e.sceneId===sceneId);if(!entry)throw Error("Nur aktive Szenen abspielen.");
+  const {createRenderer}=await import("./engine/render.js"),options=await snapshot(signal);
+  await playAdaptive({canvas:options.canvas,create:async c=>{const r=await createRenderer({...options,canvas:c,signal,playback:true});return {draw:i=>r.draw(entry.startFrame+i),dispose:()=>r.dispose()};},totalFrames:entry.durationFrames,signal,onFrame:i=>frameLabel(entry.startFrame+i,t.totalFrames),onQuality:(w,h)=>$("preview-quality").textContent="Szenenvorschau: "+w+" × "+h+" (automatisch). Export: Full HD."});status("Stumme Szenenvorschau beendet.");
+ });
  $("preview-play").onclick=()=>rendering(async signal=>{
   const {createRenderer}=await import("./engine/render.js"),options=await snapshot(signal);
   await playAdaptive({canvas:options.canvas,create:c=>createRenderer({...options,canvas:c,signal,playback:true}),totalFrames:compileTimeline(options.project).totalFrames,signal,onFrame:frameLabel,onQuality:(w,h)=>$("preview-quality").textContent="Wiedergabe: "+w+" × "+h+" (automatisch). Export: Full HD."});status("Stumme Vorschau beendet.");

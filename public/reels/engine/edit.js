@@ -154,3 +154,17 @@ export function regenerateStaging(raw,id=null){
  const motion=regenerateMotion(raw,id),transition=regenerateTransitions(motion.project,id);
  return {project:transition.project,motions:motion.changed,transitions:transition.changed};
 }
+
+
+// The library order is the source order for future drafts, never a scene edit.
+export function reorderDraftMedia(raw,id,targetId){
+ const p=normalizeProject(raw);if(p.scenes.length)throw Error("Medienreihenfolge nur vor der Szenenerstellung ändern.");
+ const from=p.media.findIndex(m=>m.id===id),to=p.media.findIndex(m=>m.id===targetId);
+ if(from<0||to<0)throw Error("Medium nicht gefunden.");
+ const media=p.media.slice();media.splice(to,0,media.splice(from,1)[0]);return normalizeProject({...p,media});
+}
+export function selectDraftTemplate(raw,id){
+ const p=normalizeProject(raw);if(p.scenes.length)throw Error("Template nur vor der Szenenerstellung wechseln.");
+ if(id===p.template.id)return p;
+ templateProfile(id,2);return normalizeProject({...p,template:{id,version:2}});
+}
