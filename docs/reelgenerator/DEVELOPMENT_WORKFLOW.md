@@ -42,3 +42,7 @@ Owner explicitly: “Phase 2 bedingt abgenommen. Phase 3 vollständig freigegebe
 
 ## Phase 4 authorization (owner, 2026-11-30)
 Owner replied “ok, weiter” to the conditional Phase 3 acceptance recommendation and explicit Phase 4 release request. Interpreted as conditional Phase 3 acceptance and authorization for Phase 4 Data to Reel, including the documented functional design limits. #94 merged 1ecd715a4f269a9bc3c29d4d33c3d3d11eb96e87; #93 Pages 46441107328 successful. Continue autonomous grouped PRs and selective QA, no Phase 5/public release. Existing data publication pipeline read-only; do not fetch non-public player data or expose individual youth statistics via public exports. First package integrates official results and league standings, frozen project snapshots and independent last-valid normalized catalogs; remaining formats/players/coverage/story/visuals later within Phase 4.
+
+
+## Phase 5 authorization
+Owner explicitly authorized Phase 5 on 2026-11-30 (“Ok, Start Phase 5”). Scope is PRODUCT_SPECIFICATION Block 7 / Roadmap Phase 5 only: complete agreed 3D motions, corrections, suggestions and device-dependent optimization where not already delivered. Preserve exact ?reel=true, existing graphics default, local-only depth processing and all privacy/data gates. Physical-device/Instagram gates remain separate; this authorization does not start Phase 6 or public release.
