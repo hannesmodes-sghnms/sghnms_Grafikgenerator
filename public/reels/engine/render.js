@@ -72,13 +72,23 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
  const scale=canvas.width/1080,proxyLimit=canvas.height;
  const ctx=canvas.getContext("2d",{alpha:false});if(!ctx)throw Error("Canvas nicht verfügbar.");
  const assertCanvas=()=>{if(ctx.isContextLost?.()||canvas.width!==1080*scale||canvas.height!==1920*scale)throw Error("Canvas-Kontext verloren oder Größe verändert. Vorschau erneut öffnen; bei wiederholtem Fehler Browser neu starten.");};assertCanvas();
- const fonts=new Set([...p.scenes.filter(s=>s.enabled).flatMap(s=>s.textOverlays.map(o=>o.font)),...(p.cover.overlays??[]).map(o=>o.font)]);if(p.branding?.team||p.bookends)fonts.add("Bebas Neue");
+ const fonts=new Set([...p.scenes.filter(s=>s.enabled).flatMap(s=>s.textOverlays.map(o=>o.font)),...(p.cover.overlays??[]).map(o=>o.font)]);if(p.branding||p.bookends)fonts.add("Bebas Neue");
  if(fonts.has("Edo"))await loadEdo();if(fonts.has("Bebas Neue"))await loadBebas();
  let logo=null;if(p.branding?.logo){logo=new Image();logo.src=new URL("../../assets/club-logos/overrides/1yrb3n9.png",import.meta.url).href;await logo.decode();}active(signal);
  const layouts=new WeakMap(),layoutFor=o=>{if(!layouts.has(o))layouts.set(o,textLayout(ctx,o));return layouts.get(o);};
  const cardOverlays=new Map();for(const k of ["intro","outro"]){const card=p.bookends?.[k];if(card&&!cardOverlays.has(card.text)){const o={text:card.text,font:"Bebas Neue",size:.095,x:.5,y:.5,fill:"#FFFFFF",stroke:"#20385B",wrap:true};cardOverlays.set(card.text,o);layoutFor(o);}}
  const warnings=new Set();for(const s of p.scenes.filter(s=>s.enabled))for(const id of s.mediaRefs){const m=media.get(id);if(m.width<540||m.height<540)warnings.add("Szene "+s.id+": geringe Quellauflösung");}for(const s of p.scenes.filter(s=>s.enabled))for(const o of s.textOverlays)for(const w of layoutFor(o).warnings)warnings.add("Szene "+s.id+": "+w);for(const o of p.cover.overlays??[])for(const w of layoutFor(o).warnings)warnings.add("Cover: "+w);
- function brand(){if(!p.branding)return;ctx.save();ctx.fillStyle=SG_COLORS.navy;ctx.fillRect(72,260,828,116);ctx.fillStyle=SG_COLORS.red;ctx.fillRect(72,260,8,116);let x=96;if(logo){const z=Math.min(84/logo.naturalWidth,84/logo.naturalHeight);ctx.drawImage(logo,x,276,logo.naturalWidth*z,logo.naturalHeight*z);x+=104;}if(p.branding.team){ctx.fillStyle="#fff";ctx.font='700 58px "SGHNMS Bebas"';ctx.textAlign="left";ctx.textBaseline="middle";ctx.fillText(p.branding.team,x,318,880-x);}ctx.restore();}
+
+ function brand(){
+  const b=p.branding;if(!b)return;const extra=[b.claim,b.opponent&&"GEGNER: "+b.opponent,b.sponsor&&"PARTNER: "+b.sponsor].filter(Boolean),height=116+extra.length*40,z=b.scale??1;
+  const left=Math.max(0,Math.min(1080-828*z,(b.x??72/1080)*1080)),top=Math.max(0,Math.min(1920-height*z,(b.y??260/1920)*1920));
+  ctx.save();ctx.translate(left,top);ctx.scale(z,z);ctx.fillStyle=b.background??SG_COLORS.navy;ctx.fillRect(0,0,828,height);ctx.fillStyle=b.accent??SG_COLORS.red;ctx.fillRect(0,0,8,height);let x=24;
+  if(logo){const size=Math.min(84/logo.naturalWidth,84/logo.naturalHeight);ctx.drawImage(logo,x,16,logo.naturalWidth*size,logo.naturalHeight*size);x+=104;}
+  ctx.fillStyle="#fff";ctx.textAlign="left";ctx.textBaseline="middle";
+  if(b.team){ctx.font='700 58px "SGHNMS Bebas"';ctx.fillText(b.team,x,58,808-x);}
+  ctx.font='700 34px "SGHNMS Bebas"';extra.forEach((value,i)=>ctx.fillText(value,24,116+i*40+16,784));
+  ctx.restore();
+ }
  let creativeRaster=null,resident=null,disposed=false,drawnFrames=0,videoFrames=0,transitionImage=null,transitionBlur=null,transitionId=null,transitionFrames=0,parallaxFrames=0;
  const timings={setupMs:performance.now()-initStart,sceneOpenMs:0,sceneOpens:0,videoSampleMs:0,parallaxSubmitCompositeMs:0,paint2dMs:0,textMs:0,transitionMs:0,brandMs:0};
  const nextById=new Map(timeline.entries.slice(0,-1).map((e,i)=>[e.sceneId,scenes.get(timeline.entries[i+1].sceneId)]));

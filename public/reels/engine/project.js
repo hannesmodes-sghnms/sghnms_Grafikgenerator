@@ -36,7 +36,7 @@ function readOverlays(input){
  return overlays;
 }
 function readScene(raw,media){
- const s=object(raw,["id","durationFrames","enabled","locked","mediaRefs","layout","motion","transitionOut","trim","originalAudioEnabled","audioSettings","textOverlays","manualOverrides"],"scene");
+ const s=object(raw,["id","durationFrames","enabled","locked","mediaRefs","layout","motion","transitionOut","trim","originalAudioEnabled","audioSettings","soundEffect","textOverlays","manualOverrides"],"scene");
  const refs=unique(array(s.mediaRefs,4,"media references").map(x=>id(x,"media reference")),"scene media reference");
  if(!refs.length||refs.some(x=>!media.has(x)))fail("Missing scene media reference");
  const durationFrames=integer(s.durationFrames,1,MAX_FRAMES,"scene duration");
@@ -63,9 +63,10 @@ function readScene(raw,media){
  if(originalAudioEnabled&&(!video||!assets[0].hasAudio))fail("No original audio available");
  let audioSettings=null;
  if(s.audioSettings!==undefined){if(!video)fail("Image cannot have audio settings");const a=object(s.audioSettings,["volume","fadeInFrames","fadeOutFrames"],"audio settings");audioSettings={volume:number(a.volume,0,1,"audio volume"),fadeInFrames:integer(a.fadeInFrames,0,30,"audio fade in"),fadeOutFrames:integer(a.fadeOutFrames,0,30,"audio fade out")};if(JSON.stringify(audioSettings)===JSON.stringify(DEFAULT_AUDIO))audioSettings=null;}
+ let soundEffect=null;if(s.soundEffect!==undefined){const a=object(s.soundEffect,["type","volume","duck"],"sound effect");const type=choice(a.type,["click","swoosh"],"sound effect type");soundEffect={type,volume:number(a.volume,0,1,"effect volume"),duck:number(a.duck,0,1,"effect ducking")};}
  const overlays=readOverlays(s.textOverlays);
  const overrides=unique(array(s.manualOverrides,8,"manual overrides").map(x=>choice(x,["duration","media","layout","motion","transition","trim","audio","text"],"manual override")),"override");
- return {id:id(s.id,"scene ID"),durationFrames,enabled:bool(s.enabled,"enabled"),locked:bool(s.locked,"locked"),mediaRefs:refs,layout:{type:layoutType,focusX:number(layout.focusX,0,1,"focus x"),focusY:number(layout.focusY,0,1,"focus y"),...(zoom===1?{}:{zoom}),...(background==="sg"?{}:{background}),...(composition==="full"?{}:{composition}),...(mask==="none"?{}:{mask}),...(motionBlur?{motionBlur}:{})},motion:{type:motionType,direction,intensity:number(motion.intensity,0,1,"motion intensity"),...(curve==="smooth"?{}:{curve})},transitionOut:{type:transitionType},trim,originalAudioEnabled,...(audioSettings?{audioSettings}:{}),textOverlays:overlays,manualOverrides:overrides};
+ return {id:id(s.id,"scene ID"),durationFrames,enabled:bool(s.enabled,"enabled"),locked:bool(s.locked,"locked"),mediaRefs:refs,layout:{type:layoutType,focusX:number(layout.focusX,0,1,"focus x"),focusY:number(layout.focusY,0,1,"focus y"),...(zoom===1?{}:{zoom}),...(background==="sg"?{}:{background}),...(composition==="full"?{}:{composition}),...(mask==="none"?{}:{mask}),...(motionBlur?{motionBlur}:{})},motion:{type:motionType,direction,intensity:number(motion.intensity,0,1,"motion intensity"),...(curve==="smooth"?{}:{curve})},transitionOut:{type:transitionType},trim,originalAudioEnabled,...(audioSettings?{audioSettings}:{}),...(soundEffect?{soundEffect}:{}),textOverlays:overlays,manualOverrides:overrides};
 }
 export function normalizeProject(raw){
  if(raw?.schemaVersion!==SCHEMA_VERSION)fail("Unsupported project schema version");
@@ -84,7 +85,9 @@ export function normalizeProject(raw){
  const cover=object(p.cover,["type","frame","overlays"],"cover");choice(cover.type,["frame","designed"],"cover type");
  const coverOverlays=cover.type==="designed"?readOverlays(cover.overlays):[];if(cover.type==="frame"&&cover.overlays!==undefined)fail("Frame cover cannot contain independent overlays");
  if(cover.type==="designed"&&(!coverOverlays.length||!total))fail("Designed cover requires text");
- let branding=null;if(p.branding!==undefined){const b=object(p.branding,["logo","team"],"branding");const logo=bool(b.logo,"brand logo"),team=text(b.team,60,"team label",true);if(logo||team)branding={logo,team};}
+ let branding=null;if(p.branding!==undefined){const b=object(p.branding,["logo","team","claim","sponsor","opponent","x","y","scale","background","accent"],"branding");const logo=bool(b.logo,"brand logo"),team=text(b.team,60,"team label",true),claim=text(b.claim??"",80,"claim",true),sponsor=text(b.sponsor??"",80,"sponsor",true),opponent=text(b.opponent??"",80,"opponent",true);
+ const x=number(b.x??72/1080,0,1,"branding x"),y=number(b.y??260/1920,0,1,"branding y"),scale=number(b.scale??1,.5,1.2,"branding scale"),color=(v,def)=>{v=v??def;if(typeof v!=="string"||!/^#[0-9a-f]{6}$/i.test(v))fail("Invalid branding color");return v.toUpperCase();},background=color(b.background,"#20385B"),accent=color(b.accent,"#CF3D48");
+ if(logo||team||claim||sponsor||opponent)branding={logo,team,...(claim?{claim}:{}),...(sponsor?{sponsor}:{}),...(opponent?{opponent}:{}),...(x===72/1080?{}:{x}),...(y===260/1920?{}:{y}),...(scale===1?{}:{scale}),...(background==="#20385B"?{}:{background}),...(accent==="#CF3D48"?{}:{accent})};}
  let bookends=null;if(p.bookends!==undefined){const b=object(p.bookends,["intro","outro"],"bookends");const read=v=>{if(v===undefined)return null;const t=object(v,["text","frames"],"title card");return {text:text(t.text,120,"title card text"),frames:integer(t.frames,6,90,"title card frames")};};const intro=read(b.intro),outro=read(b.outro);if(intro||outro)bookends={...(intro?{intro}:{}),...(outro?{outro}:{})};}
  if(total===0&&cover.frame!==null||total>0&&cover.frame===null)fail("Cover frame requires non-empty timeline");
  if(total>0)integer(cover.frame,0,total-1,"cover frame");
