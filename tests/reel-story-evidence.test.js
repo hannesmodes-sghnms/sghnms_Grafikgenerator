@@ -8,7 +8,7 @@ const raw={generatedAt,matches:[match(1,"2026-11-01",4,3),match(2,"2026-11-08",3
 const catalog=adaptCatalog("results",raw);
 function evidence(id,sequence){
  const r=catalog.rows.find(r=>r.id===String(id)),snap=freezeData({...catalog,rows:[r]},{scope:"league",teamId:r.teamId,from:r.date,to:r.date});
- let own=0,other=0;const goals=sequence.map((side,i)=>{if(side==="o")own++;else other++;return {seconds:30*(i+1),own,other};});
+ let own=0,other=0;const goals=[...sequence].map((side,i)=>{if(side==="o")own++;else other++;return {seconds:30*(i+1),own,other};});
  return normalizeDataSnapshot({...snap,flow:{schema:1,matchId:r.id,source:"match-analytics/"+r.id+".json",generatedAt,quality:"verified",seconds:3600,goals}});
 }
 test("opponent stories group exact team pairs and preserve filter, not club names",()=>{
