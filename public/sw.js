@@ -34,8 +34,8 @@ const exactReel=u=>{const f=u.searchParams.getAll("reel");return f.length===1&&f
 const isReelPage=u=>u.origin===rootScope.origin&&(u.pathname===reelRoot.pathname||u.pathname===reelRoot.pathname+"index.html");
 const isFlaggedRoot=u=>u.origin===rootScope.origin&&(u.pathname===rootScope.pathname||u.pathname===rootScope.pathname+"index.html")&&exactReel(u);
 const isReelClient=u=>(isReelPage(u)&&exactReel(u))||isFlaggedRoot(u);
-const isReelInferenceWorker=u=>u.origin===rootScope.origin&&u.pathname===new URL("media/person-worker.js",reelRoot).pathname;
-const isInferenceResource=u=>u.pathname.startsWith(new URL("../vendor/reel-depth/v1/runtime/",reelRoot).pathname)||u.pathname.startsWith(new URL("../vendor/reel-person/v1/",reelRoot).pathname)||u.pathname===new URL("../reel-poc/crop/person-core.js",reelRoot).pathname||u.pathname===new URL("../reel-poc/crop/person-worker.js",reelRoot).pathname;
+const isReelInferenceWorker=u=>u.origin===rootScope.origin&&["media/person-worker.js","media/depth-worker.js"].some(p=>u.pathname===new URL(p,reelRoot).pathname);
+const isInferenceResource=u=>u.pathname.startsWith(new URL("../vendor/reel-depth/v1/",reelRoot).pathname)||u.pathname.startsWith(new URL("../reel-poc/depth/",reelRoot).pathname)||u.pathname.startsWith(new URL("../vendor/reel-person/v1/",reelRoot).pathname)||u.pathname===new URL("../reel-poc/crop/person-core.js",reelRoot).pathname||u.pathname===new URL("../reel-poc/crop/person-worker.js",reelRoot).pathname;
 const digest=async b=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",b)),v=>v.toString(16).padStart(2,"0")).join("");
 async function verifiedReel(url,a){
  const response=await fetch(url,{cache:"no-store",credentials:"omit"});
