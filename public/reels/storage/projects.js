@@ -78,7 +78,7 @@ export async function saveProject(raw,{expectedRevision=null,newMedia=new Map(),
   const projects=store("projects"),media=store("media"),depth=store("depth");
   request(projects.get(projectId),row=>{
    const old=envelope(row);if((old?.revision??null)!==expectedRevision)throw conflict();
-   if(!historyMove&&old?.project.scenes.some(s=>s.dataView&&(s.dataView.type!=="manual-count"||s.dataView.manual.original!==null)&&project.scenes.some(n=>n.id===s.id&&n.dataView&&(n.dataView.type!=="manual-count"||n.dataView.manual.original!==null)))&&JSON.stringify(old.project.dataSnapshot)!==JSON.stringify(project.dataSnapshot))throw Error("Vorhandene Datenszenen schützen den eingefrorenen Datenstand.");
+   if(!historyMove&&old?.project.scenes.some(s=>s.dataView&&s.dataView.type!=="upcoming-opponent"&&(s.dataView.type!=="manual-count"||s.dataView.manual.original!==null)&&project.scenes.some(n=>n.id===s.id&&n.dataView&&n.dataView.type!=="upcoming-opponent"&&(n.dataView.type!=="manual-count"||n.dataView.manual.original!==null)))&&JSON.stringify(old.project.dataSnapshot)!==JSON.stringify(project.dataSnapshot))throw Error("Vorhandene Datenszenen schützen den eingefrorenen Datenstand.");
    const prior=new Map((old?.project.media||[]).map(m=>[m.id,m]));
    for(const m of project.media){
     if(prior.has(m.id)){
