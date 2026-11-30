@@ -4,6 +4,14 @@ const MAX_RESPONSE=8*1024*1024,MAX_CACHE=3*1024*1024;
 export function loadDataCatalog(kind,storage=localStorage){
  try{const c=normalizeCatalog(JSON.parse(storage.getItem(KEY+kind)||"null"));return c.kind===kind?c:null;}catch{return null;}
 }
+// A same-timestamp upgrade may add only previously absent opponent IDs.
+function identityUpgrade(previous,next){
+ if(previous.kind!=="results"||next.kind!=="results"||previous.rows.length!==next.rows.length)return false;
+ return previous.rows.every((r,i)=>{
+  const {opponentId:old,...before}=r,{opponentId:fresh,...after}=next.rows[i];
+  return JSON.stringify(before)===JSON.stringify(after)&&(old===undefined||old===fresh);
+ })&&next.rows.some((r,i)=>r.opponentId!==undefined&&previous.rows[i].opponentId===undefined);
+}
 // Explicit same-origin public routes; no player exports, credentials, proxy,
 // redirects, backend writes or raw-payload persistence.
 export async function refreshDataCatalog(kind,{previous=null,storage=localStorage,online=navigator.onLine,fetcher=fetch}={}){
@@ -16,7 +24,7 @@ export async function refreshDataCatalog(kind,{previous=null,storage=localStorag
   const text=await response.text();if(text.length>MAX_RESPONSE)throw Error("Export zu groß");
   const next=adaptCatalog(kind,JSON.parse(text)),newest=loadDataCatalog(kind,storage);
   const baseline=[latest,newest].filter(Boolean).sort((a,b)=>Date.parse(b.generatedAt)-Date.parse(a.generatedAt))[0]??null;
-  if(baseline&&(Date.parse(next.generatedAt)<Date.parse(baseline.generatedAt)||Date.parse(next.generatedAt)===Date.parse(baseline.generatedAt)&&JSON.stringify(next)!==JSON.stringify(baseline)))return {catalog:baseline,state:"cached",reason:"Älterer oder widersprüchlicher gleicher Datenstand"};
+  if(baseline&&(Date.parse(next.generatedAt)<Date.parse(baseline.generatedAt)||Date.parse(next.generatedAt)===Date.parse(baseline.generatedAt)&&JSON.stringify(next)!==JSON.stringify(baseline)&&!identityUpgrade(baseline,next)))return {catalog:baseline,state:"cached",reason:"Älterer oder widersprüchlicher gleicher Datenstand"};
   try{const serialized=JSON.stringify(next);if(serialized.length>MAX_CACHE)throw Error("Katalog zu groß");storage.setItem(KEY+kind,serialized);}catch{return {catalog:next,state:"volatile",reason:"Lokales Speichern nicht möglich"};}
   return {catalog:next,state:"fresh",reason:""};
  }catch(e){const newest=loadDataCatalog(kind,storage),fallback=[latest,newest].filter(Boolean).sort((a,b)=>Date.parse(b.generatedAt)-Date.parse(a.generatedAt))[0]??null;return {catalog:fallback,state:fallback?"cached":"unavailable",reason:String(e.message||e).slice(0,160)};}
