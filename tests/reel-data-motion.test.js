@@ -18,7 +18,7 @@ const img={id:"a",storageKey:"p/a",kind:"image",mime:"image/png",bytes:100,width
 const vid={id:"b",storageKey:"p/b",kind:"video",mime:"video/mp4",bytes:100,width:1600,height:900,sourceFrames:12,hasAudio:false};
 const base=(media=[],snap=result)=>normalizeProject({...createProject({projectId:"p",templateId:"data-motion",seed:0}),dataSnapshot:snap,media});
 test("registry validates source and individual selected record; exact final counts and coherent intermediate totals",()=>{
- assert.equal(Object.keys(DATA_VIEWS).length,10);assert.equal(dataViewOptions(result).length,7);assert.equal(dataViewOptions(standings).length,2);assert.equal(dataViewKeys(result,"result").length,3);
+ assert.equal(Object.keys(DATA_VIEWS).length,11);assert.equal(dataViewOptions(result).length,8);assert.equal(dataViewOptions(standings).length,2);assert.equal(dataViewKeys(result,"result").length,3);
  for(const type of ["tiles","count-up","bars","ring"]){const m=model(type),first=dataViewAt(m,0),last=dataViewAt(m,1);assert.equal(first.totals.games,0);assert.deepEqual(last.totals,resultTotals(result.rows));for(const t of [.1,.2,.3,.5]){const v=dataViewAt(m,t).totals;assert.equal(v.games,v.wins+v.draws+v.losses);assert.equal(v.goalDifference,v.goalsFor-v.goalsAgainst);}}
  assert.deepEqual(dataViewAt(model("result","2"),1),{own:9,other:10,progress:1});assert.throws(()=>normalizeDataView(view("result","99"),result));assert.throws(()=>normalizeDataView(view("standings-line","1:1"),result));assert.throws(()=>normalizeDataView(view("tiles"),null));
 });
@@ -56,4 +56,21 @@ test("legacy round-only snapshots remain readable but cannot generate a falsely 
  const p=standings.rows[0],invalid={...standings,rows:[{...p,dateHistory:[...p.dateHistory,{...p.dateHistory.at(-1)}]}]};
  assert.throws(()=>normalizeProject({...base(),dataSnapshot:invalid}));
  const future={...standings,rows:[{...p,dateHistory:p.dateHistory.map((x,i)=>i===0?{...x,observedAt:"2026-11-02T10:00:00Z"}:x)}]};assert.throws(()=>normalizeProject({...base(),dataSnapshot:future}));
+});
+
+test("opponent check uses both verified team identities, never club-name matching",()=>{
+ const a=match(10,"2026-11-01",1,5,3),b=match(11,"2026-11-02",1,4,4),c=match(12,"2026-11-03",1,9,10),d=match(13,"2026-11-04",2,3,7);
+ const snapshot=freezeData(adaptCatalog("results",{generatedAt,matches:[a,{...b,away:{id:99,name:"Gegner umbenannt"}},{...c,away:{id:98,name:"Gegner"}},d]}));
+ assert.equal(dataViewKeys(snapshot,"opponent-check").length,3);
+ const m=model("opponent-check","1:99",snapshot);
+ assert.deepEqual(m.pair.rows.map(r=>r.id),["10","11"]);
+ assert.equal(m.pair.opponent,"Gegner umbenannt");
+ assert.deepEqual(dataViewAt(m,1).totals,{games:2,wins:1,draws:1,losses:0,goalsFor:9,goalsAgainst:7,goalDifference:2});
+ assert.equal(dataViewAt(m,0).totals.games,0);
+ assert.throws(()=>normalizeDataView(view("opponent-check","1:77"),snapshot));
+ const legacy={...snapshot,rows:snapshot.rows.map(({opponentId,...r})=>r)};
+ assert.ok(!dataViewOptions(legacy).some(o=>o.type==="opponent-check"));
+ assert.doesNotThrow(()=>normalizeProject({...base(),dataSnapshot:legacy}));
+ const p=normalizeProject({...base([],snapshot),scenes:[createDataScene({sceneId:"op",durationFrames:30,dataView:view("opponent-check","1:99")})]});
+ assert.deepEqual(decodeProject(encodeProject(p)),p);
 });
