@@ -47,7 +47,7 @@ function readScene(raw,media){
  const zoom=number(layout.zoom??1,1,3,"layout zoom"),background=choice(layout.background??"sg",["sg","blur"],"layout background");
  if(layoutType!=="contain"&&background!=="sg")fail("Blur background requires contain layout");
  if(video&&background==="blur")fail("Blur background currently requires a photo");
- const composition=choice(layout.composition??"full",["full","editorial","product"],"composition"),mask=choice(layout.mask??"none",["none","rounded","ellipse","reveal"],"mask"),motionBlur=bool(layout.motionBlur??false,"motion blur");
+ const composition=choice(layout.composition??"full",["full","editorial","product"],"composition"),mask=choice(layout.mask??"none",["none","rounded","ellipse","reveal","foreground","foreground-reveal"],"mask"),motionBlur=bool(layout.motionBlur??false,"motion blur");
  if((composition!=="full"||mask!=="none"||motionBlur)&&(video||refs.length!==1))fail("Creative composition requires a single photo");
  const motion=object(s.motion,["type","direction","intensity","curve"],"motion"),motionType=choice(motion.type,["none","pan","zoom","rotate","split","parallax"],"motion type");
  const direction=choice(motion.direction,["none","left-to-right","right-to-left","up","down","in","out","clockwise","counterclockwise","open","close","slide","crane","dolly"],"motion direction");
@@ -68,6 +68,17 @@ function readScene(raw,media){
  const overrides=unique(array(s.manualOverrides,8,"manual overrides").map(x=>choice(x,["duration","media","layout","motion","transition","trim","audio","text"],"manual override")),"override");
  return {id:id(s.id,"scene ID"),durationFrames,enabled:bool(s.enabled,"enabled"),locked:bool(s.locked,"locked"),mediaRefs:refs,layout:{type:layoutType,focusX:number(layout.focusX,0,1,"focus x"),focusY:number(layout.focusY,0,1,"focus y"),...(zoom===1?{}:{zoom}),...(background==="sg"?{}:{background}),...(composition==="full"?{}:{composition}),...(mask==="none"?{}:{mask}),...(motionBlur?{motionBlur}:{})},motion:{type:motionType,direction,intensity:number(motion.intensity,0,1,"motion intensity"),...(curve==="smooth"?{}:{curve})},transitionOut:{type:transitionType},trim,originalAudioEnabled,...(audioSettings?{audioSettings}:{}),...(soundEffect?{soundEffect}:{}),textOverlays:overlays,manualOverrides:overrides};
 }
+// Only small, locally generated PNG logo derivatives. No SVG, remote URL,
+// project media reference or original file is embedded here.
+export function normalizeBrandLogo(value){
+ if(value===undefined||value===null||value==="")return null;
+ if(typeof value!=="string"||value.length>100000||!/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(value))fail("Invalid local brand logo");
+ let bytes;try{bytes=atob(value.slice(22));}catch{fail("Invalid local brand logo encoding");}
+ if(bytes.length<33||bytes.slice(0,8)!=="\x89PNG\r\n\x1a\n"||bytes.slice(12,16)!=="IHDR")fail("Invalid local PNG header");
+ const u32=i=>((bytes.charCodeAt(i)*256+bytes.charCodeAt(i+1))*256+bytes.charCodeAt(i+2))*256+bytes.charCodeAt(i+3);
+ if(u32(8)!==13||u32(16)<1||u32(16)>128||u32(20)<1||u32(20)>128)fail("Invalid local logo dimensions");
+ return value;
+}
 export function normalizeProject(raw){
  if(raw?.schemaVersion!==SCHEMA_VERSION)fail("Unsupported project schema version");
  const p=object(raw,["schemaVersion","projectId","title","template","seed","output","timingMode","fixedFrames","globalMotionIntensity","media","dataSnapshot","scenes","cover","branding","photoDefaults","photoOverrides","bookends"],"project");
@@ -85,9 +96,10 @@ export function normalizeProject(raw){
  const cover=object(p.cover,["type","frame","overlays"],"cover");choice(cover.type,["frame","designed"],"cover type");
  const coverOverlays=cover.type==="designed"?readOverlays(cover.overlays):[];if(cover.type==="frame"&&cover.overlays!==undefined)fail("Frame cover cannot contain independent overlays");
  if(cover.type==="designed"&&(!coverOverlays.length||!total))fail("Designed cover requires text");
- let branding=null;if(p.branding!==undefined){const b=object(p.branding,["logo","team","claim","sponsor","opponent","x","y","scale","background","accent"],"branding");const logo=bool(b.logo,"brand logo"),team=text(b.team,60,"team label",true),claim=text(b.claim??"",80,"claim",true),sponsor=text(b.sponsor??"",80,"sponsor",true),opponent=text(b.opponent??"",80,"opponent",true);
+ let branding=null;if(p.branding!==undefined){const b=object(p.branding,["logo","team","claim","sponsor",opponent","x","y","scale","background","accent","opponentLogo","sponsorLogo"],"branding");const logo=bool(b.logo,"brand logo"),team=text(b.team,60,"team label",true),claim=text(b.claim??"",80,"claim",true),sponsor=text(b.sponsor??"",80,"sponsor",true),opponent=text(b.opponent??"",80,"opponent",true);
  const x=number(b.x??72/1080,0,1,"branding x"),y=number(b.y??260/1920,0,1,"branding y"),scale=number(b.scale??1,.5,1.2,"branding scale"),color=(v,def)=>{v=v??def;if(typeof v!=="string"||!/^#[0-9a-f]{6}$/i.test(v))fail("Invalid branding color");return v.toUpperCase();},background=color(b.background,"#20385B"),accent=color(b.accent,"#CF3D48");
- if(logo||team||claim||sponsor||opponent)branding={logo,team,...(claim?{claim}:{}),...(sponsor?{sponsor}:{}),...(opponent?{opponent}:{}),...(x===72/1080?{}:{x}),...(y===260/1920?{}:{y}),...(scale===1?{}:{scale}),...(background==="#20385B"?{}:{background}),...(accent==="#CF3D48"?{}:{accent})};}
+ const opponentLogo=normalizeBrandLogo(b.opponentLogo),sponsorLogo=normalizeBrandLogo(b.sponsorLogo);
+ if(logo||team||claim||sponsor||opponent||opponentLogo||sponsorLogo)branding={logo,team,...(opponentLogo?{opponentLogo}:{}),...(sponsorLogo?{sponsorLogo}:{}),...(claim?{claim}:{}),...(sponsor?{sponsor}:{}),...(opponent?{opponent}:{}),...(x===72/1080?{}:{x}),...(y===260/1920?{}:{y}),...(scale===1?{}:{scale}),...(background==="#20385B"?{}:{background}),...(accent==="#CF3D48"?{}:{accent})};}
  let bookends=null;if(p.bookends!==undefined){const b=object(p.bookends,["intro","outro"],"bookends");const read=v=>{if(v===undefined)return null;const t=object(v,["text","frames"],"title card");return {text:text(t.text,120,"title card text"),frames:integer(t.frames,6,90,"title card frames")};};const intro=read(b.intro),outro=read(b.outro);if(intro||outro)bookends={...(intro?{intro}:{}),...(outro?{outro}:{})};}
  if(total===0&&cover.frame!==null||total>0&&cover.frame===null)fail("Cover frame requires non-empty timeline");
  if(total>0)integer(cover.frame,0,total-1,"cover frame");

@@ -9,6 +9,7 @@ import {saveProject,getProject,listProjects,deleteProject,storageEstimate,getOri
 import {inspectMedia} from "./media/import.js";
 import {isZip,readZip,makeZip} from "./media/zip.js";
 import {attachOffline} from "./offline.js";
+import {sceneNeedsDepth} from "./engine/depth-artifact.js";
 import {makePreset,applyPreset} from "./engine/presets.js";
 import {exportDiagnostic} from "./engine/diagnostics.js";
 const uid=()=>crypto.randomUUID(),size=n=>new Intl.NumberFormat("de-DE",{maximumFractionDigits:2}).format(n/1048576)+" MiB";
@@ -29,8 +30,8 @@ export async function start({root=document,packVersion=document.querySelector('m
   $("smart-crop-scene").disabled=busy||!s||!cropEligible(p,s,{explicit:true});
   $("smart-crop-all").disabled=busy||!p?.scenes.some(s=>cropEligible(p,s));
   $("smart-crop-cancel").disabled=!controller;
-  $("depth-prepare").disabled=busy||!p?.scenes.some(s=>s.enabled&&s.motion.type==="parallax");
-  $("depth-view").disabled=busy||!s||!s.enabled||s.motion.type!=="parallax";$("depth-cancel").disabled=!controller;
+  $("depth-prepare").disabled=busy||!p?.scenes.some(s=>s.enabled&&sceneNeedsDepth(s));
+  $("depth-view").disabled=busy||!s||!s.enabled||!sceneNeedsDepth(s);$("depth-cancel").disabled=!controller;
   $("text-delete").disabled=busy||!sceneId||$("text-select").value==="new";enforceEdo();
   $("history-undo").disabled=busy||!current?.history?.past.length;$("history-redo").disabled=busy||!current?.history?.future.length;$("history-jump").disabled=busy||!current?.history||!$("history-target").value;$("batch-apply").disabled=busy||!selection.size;$("batch-count").textContent=selection.size+" Szenen ausgewählt";for(const box of $("scenes").querySelectorAll(".batch-select"))box.disabled=busy||box.dataset.locked==="true";$("text-position").disabled=busy||!s?.enabled;
   for(const id of ["scene-composition","scene-mask","scene-blur"])$(id).disabled=busy||!s||!!s.trim||s.mediaRefs.length!==1;
@@ -130,7 +131,15 @@ export async function start({root=document,packVersion=document.querySelector('m
  });};
  $("text-delete").onclick=()=>task(async()=>{const s=current.project.scenes.find(s=>s.id===sceneId),id=$("text-select").value;if(!s||id==="new")return;await mutateScene(s.id,{type:"text",overlays:s.textOverlays.filter(o=>o.id!==id)},"Text entfernt.");});
  $("bookends-form").onsubmit=e=>{e.preventDefault();task(async()=>{const bookends={};for(const k of ["intro","outro"]){if($(k+"-enabled").checked){const text=$(k+"-text").value.trim();if(!text)throw Error("Bitte Titel für "+k+" eingeben.");bookends[k]={text,frames:Number($(k+"-frames").value)};}}await save({...current.project,bookends});status("Intro und Outro gespeichert.");});};
- $("brand-form").onsubmit=e=>{e.preventDefault();task(async()=>{await save({...current.project,branding:{logo:$("brand-logo").checked,team:$("brand-team").value.trim(),claim:$("brand-claim").value.trim(),sponsor:$("brand-sponsor").value.trim(),opponent:$("brand-opponent").value.trim(),x:Number($("brand-x").value),y:Number($("brand-y").value),scale:Number($("brand-scale").value),background:$("brand-background").value,accent:$("brand-accent").value}});status("Branding gespeichert.");});};
+ async function localBrandLogo(kind){
+  const file=$("brand-"+kind+"-file").files[0];
+  if(!file)return $("brand-"+kind+"-remove").checked?null:current.project.branding?.[kind+"Logo"]??null;
+  if(!["image/png","image/jpeg","image/webp"].includes(file.type)||file.size>8*1024*1024)throw Error("Logo benötigt PNG, JPEG oder WebP bis 8 MiB.");
+  const url=URL.createObjectURL(file),im=new Image();try{im.src=url;await im.decode();const w=im.naturalWidth,h=im.naturalHeight;if(!w||!h||w*h>16000000)throw Error("Logo zu groß.");
+   const c=document.createElement("canvas"),scale=Math.min(1,128/Math.max(w,h));c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale));c.getContext("2d").drawImage(im,0,0,c.width,c.height);const data=c.toDataURL("image/png");c.width=1;c.height=1;return data;
+  }finally{im.removeAttribute("src");URL.revokeObjectURL(url);}
+ }
+ $("brand-form").onsubmit=e=>{e.preventDefault();task(async()=>{const opponentLogo=await localBrandLogo("opponent"),sponsorLogo=await localBrandLogo("sponsor");await save({...current.project,branding:{logo:$("brand-logo").checked,...(opponentLogo?{opponentLogo}:{}),...(sponsorLogo?{sponsorLogo}:{}),team:$("brand-team").value.trim(),claim:$("brand-claim").value.trim(),sponsor:$("brand-sponsor").value.trim(),opponent:$("brand-opponent").value.trim(),x:Number($("brand-x").value),y:Number($("brand-y").value),scale:Number($("brand-scale").value),background:$("brand-background").value,accent:$("brand-accent").value}});status("Branding gespeichert.");});};
  $("profile-form").onsubmit=e=>{e.preventDefault();task(async()=>{await save({...current.project,output:{...current.project.output,quality:$("export-quality").value,codecPreference:$("export-codec").value}});status("Exportprofil gespeichert.");});};
  function guides(){const mode=$("safe-zone").value,z=SAFE_ZONES[mode],el=$("safe-guide");el.hidden=!z;el.dataset.zone=mode;}
  $("safe-zone").onchange=guides;
@@ -235,7 +244,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   $("project-title").textContent=p.title;$("rename").value=p.title;$("project-summary").textContent=p.template.id+" v"+p.template.version+" · "+p.media.length+" Medien · "+size(p.media.reduce((n,m)=>n+m.bytes,0));
   $("duration").textContent="· "+(t.totalFrames/30).toLocaleString("de-DE")+" s";
   for(const k of ["intro","outro"]){$(k+"-enabled").checked=!!p.bookends?.[k];$(k+"-text").value=p.bookends?.[k]?.text??"";$(k+"-frames").value=p.bookends?.[k]?.frames??30;}
-  $("brand-logo").checked=p.branding?.logo??false;$("brand-team").value=p.branding?.team??"";for(const k of ["claim","sponsor","opponent"])$("brand-"+k).value=p.branding?.[k]??"";$("brand-x").value=p.branding?.x??72/1080;$("brand-y").value=p.branding?.y??260/1920;$("brand-scale").value=p.branding?.scale??1;$("brand-background").value=p.branding?.background??"#20385b";$("brand-accent").value=p.branding?.accent??"#cf3d48";$("export-quality").value=p.output.quality;$("export-codec").value=p.output.codecPreference;
+  $("brand-logo").checked=p.branding?.logo??false;$("brand-team").value=p.branding?.team??"";for(const k of ["opponent","sponsor"]){$("brand-"+k+"-file").value="";$("brand-"+k+"-remove").checked=false;$("brand-"+k+"-state").textContent=p.branding?.[k+"Logo"]?"Lokales Logo gespeichert.":"Kein Logo gespeichert.";}for(const k of ["claim","sponsor","opponent"])$("brand-"+k).value=p.branding?.[k]??"";$("brand-x").value=p.branding?.x??72/1080;$("brand-y").value=p.branding?.y??260/1920;$("brand-scale").value=p.branding?.scale??1;$("brand-background").value=p.branding?.background??"#20385b";$("brand-accent").value=p.branding?.accent??"#cf3d48";$("export-quality").value=p.output.quality;$("export-codec").value=p.output.codecPreference;
   $("export-hevc").textContent=p.output.codecPreference==="hevc"?"MP4 H.265 (bevorzugt)":"MP4 H.265 (Alternative)";$("export-avc").textContent=p.output.codecPreference==="avc"?"MP4 H.264 (bevorzugt)":"MP4 H.264 (Alternative)";
   const co=p.cover.overlays?.[0];$("cover-text").value=co?.text??"";$("cover-font").value=co?.font??"Edo";$("cover-x").value=co?.x??.5;$("cover-y").value=co?.y??.55;$("cover-size").value=(co?.size??.12)*100;guides();
   $("global-motion").value=String(p.globalMotionIntensity*100);$("timing-mode").value=p.timingMode;$("timing-frames").value=p.fixedFrames??Math.max(1,t.totalFrames);dragged=null;
@@ -299,9 +308,9 @@ export async function start({root=document,packVersion=document.querySelector('m
  // Precompute all selected 3D scenes before wall-clock playback; never infer during playback.
  // Saved projects keep frozen artifacts per immutable original; unadopted drafts stay in memory.
  async function prepareDepths(e,project,signal,{draft=false,only=null}={}){
-  const scenes=project.scenes.filter(s=>s.enabled&&s.motion.type==="parallax"&&(only===null||s.id===only));
+  const scenes=project.scenes.filter(s=>s.enabled&&sceneNeedsDepth(s)&&(only===null||s.id===only));
   if(!scenes.length)return null;
-  if(scenes.some(s=>s.layout.type!=="cover"))throw Error("Parallax benötigt Vollbild-Layout. Bitte Vollbild oder manuell eine 2D-Bewegung wählen.");
+  if(scenes.some(s=>s.motion.type==="parallax"&&s.layout.type!=="cover"))throw Error("Parallax benötigt Vollbild-Layout. Bitte Vollbild oder manuell eine 2D-Bewegung wählen.");
   const ids=[...new Set(scenes.map(s=>s.mediaRefs[0]))],loaded=new Map(project.media.map(m=>[m.id,m]));
   let calculated=0,reused=0;
   for(let i=0;i<ids.length;i++){

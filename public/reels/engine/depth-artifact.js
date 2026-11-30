@@ -25,3 +25,22 @@ export async function depthCanvas(artifact,media){
  for(let i=0;i<data.length;i++){rgba[i*4]=rgba[i*4+1]=rgba[i*4+2]=data[i];rgba[i*4+3]=255;}
  const c=document.createElement("canvas");c.width=a.width;c.height=a.height;c.getContext("2d").putImageData(new ImageData(rgba,a.width,a.height),0,0);return c;
 }
+
+
+export const foregroundMaskSelected=s=>["foreground","foreground-reveal"].includes(s.layout.mask);
+export const sceneNeedsDepth=s=>s.motion.type==="parallax"||foregroundMaskSelected(s);
+// Depth Anything V2 estimates relative inverse depth (larger = nearer).
+// Otsu threshold separates near/far classes without semantic identity.
+// Reject ambiguous or tiny/near-full foreground instead of silently falling back.
+export function foregroundMatte(data,width,height){
+ if(!(data instanceof Uint8Array)||!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||data.length!==width*height)throw Error("Ungültige Tiefenmaske.");
+ const hist=new Uint32Array(256),n=data.length;let sum=0;for(const v of data){hist[v]++;sum+=v;}
+ let count=0,total=0,best=-1,threshold=0,nearCount=0,gap=0;
+ for(let t=0;t<255;t++){count+=hist[t];total+=hist[t]*t;if(count===0||count===n)continue;const farMean=total/count,nearMean=(sum-total)/(n-count),delta=nearMean-farMean,score=count*(n-count)*delta*delta;if(score>best){best=score;threshold=t;nearCount=n-count;gap=delta;}}
+ const ratio=nearCount/n;if(best<=0||ratio<.05||ratio>.9||gap<24)throw Error("Keine ausreichend getrennte Vordergrundtiefe. Bitte andere Maske wählen.");
+ // Midpoint of class means, rather than a histogram-bin boundary in a gap.
+ let farN=0,farSum=0,nearSum=0;for(let i=0;i<256;i++){if(i<=threshold){farN+=hist[i];farSum+=i*hist[i];}else nearSum+=i*hist[i];}
+ const cut=(farSum/farN+nearSum/(n-farN))/2,soft=Math.max(6,Math.min(24,gap*.18)),matte=new Uint8ClampedArray(n);
+ for(let i=0;i<n;i++){const t=Math.max(0,Math.min(1,(data[i]-cut+soft)/(2*soft)));matte[i]=255*t*t*(3-2*t);}
+ return {width,height,data:matte,ratio,cut};
+}

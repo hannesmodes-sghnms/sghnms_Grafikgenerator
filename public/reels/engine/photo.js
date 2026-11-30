@@ -66,7 +66,7 @@ export function creativeBackground(width,height,composition,blur=null){
 }
 // Blend bilinear samples over a cached opaque background; a one-device-pixel
 // mask edge softens the boundary. All logical geometry is shared with fit().
-export function compositeCreative(out,background,width,height,source,box,f,{mask="none",reveal=1,angle=0}={}){
+export function compositeCreative(out,background,width,height,source,box,f,{mask="none",reveal=1,angle=0,matte=null}={}){
  if(out.length!==width*height*4||background.length!==out.length||source.data.length!==source.width*source.height*4)throw Error("Invalid creative raster");
  out.set(background);
  const scale=width/1080,syScale=height/1920,left=box.x*scale,top=box.y*syScale,w=box.w*scale,h=box.h*syScale,cx=left+w/2,cy=top+h/2;
@@ -77,14 +77,14 @@ export function compositeCreative(out,background,width,height,source,box,f,{mask
   const dy=y+.5-cy,uy=y+.5-top;
   for(let x=x0;x<x1;x++){
    const dx=x+.5-cx,ux=x+.5-left;let distance=Math.min(ux,w-ux,uy,h-uy);
-   if(mask==="reveal")distance=Math.min(distance,w*reveal-ux);
+   if(mask==="reveal"||mask==="foreground-reveal")distance=Math.min(distance,w*reveal-ux);
    else if(mask==="ellipse")distance=Math.min(distance,(1-Math.sqrt((dx/(w/2))**2+(dy/(h/2))**2))*Math.min(w,h)/2);
    else if(mask==="rounded"){const qx=Math.abs(dx)-w/2+rad,qy=Math.abs(dy)-h/2+rad;distance=Math.min(distance,rad-Math.hypot(Math.max(qx,0),Math.max(qy,0))-Math.min(Math.max(qx,qy),0));}
    if(distance<=-.5)continue;
    const px=cx+cos*dx+sin*dy,py=cy-sin*dx+cos*dy;
    const u=(px-fx)/fw,v=(py-fy)/fh;if(u<0||u>=1||v<0||v>=1)continue;
    const ax=Math.max(0,Math.min(sw-1,u*sw-.5)),ay=Math.max(0,Math.min(sh-1,v*sh-.5)),ix=Math.floor(ax),iy=Math.floor(ay),nx=Math.min(sw-1,ix+1),ny=Math.min(sh-1,iy+1),tx=ax-ix,ty=ay-iy;
-   const a=(iy*sw+ix)*4,b=(iy*sw+nx)*4,c=(ny*sw+ix)*4,d=(ny*sw+nx)*4,i=(y*width+x)*4,alpha=Math.min(1,distance+.5);
+   const a=(iy*sw+ix)*4,b=(iy*sw+nx)*4,c=(ny*sw+ix)*4,d=(ny*sw+nx)*4,i=(y*width+x)*4,alpha=Math.min(1,distance+.5)*(matte?matte.data[Math.min(matte.height-1,Math.floor(v*matte.height))*matte.width+Math.min(matte.width-1,Math.floor(u*matte.width))]/255:1);
    for(let k=0;k<3;k++){const value=(src[a+k]*(1-tx)+src[b+k]*tx)*(1-ty)+(src[c+k]*(1-tx)+src[d+k]*tx)*ty;out[i+k]=value*alpha+out[i+k]*(1-alpha);}
    out[i+3]=255;
   }
