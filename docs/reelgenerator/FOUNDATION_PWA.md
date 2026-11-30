@@ -8,3 +8,5 @@ Important tradeoff: shared worker no longer calls skipWaiting. A new version wai
 
 
 Phase 1 checkpoint verified #69; Phase 2 consolidates the editor into the root tab via Shadow DOM, same worker and manifest. The existing direct route remains for compatibility and test probes, not a second application.
+
+Phase 2 candidate #76 includes pinned Depth Anything V2 Small weights and shader in the existing explicit Reel resource pack, not a second application. Local depth artifacts reside only in project IndexedDB, never resource cache. CI verifies actual offline inference/encode after server shutdown. Model is lazy at runtime except explicit offline provisioning.
