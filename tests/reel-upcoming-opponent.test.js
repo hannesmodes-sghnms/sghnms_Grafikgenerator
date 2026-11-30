@@ -27,7 +27,10 @@ test("scene evidence is independent from shared snapshot, supports historical re
 test("explicit catalog reads cache only the projection, stale/bad responses retain last good and offline does not fetch",async()=>{
  const map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)},calls=[];
  const refresh=(payload,online=true)=>refreshDataCatalog("upcoming",{storage,online,fetcher:async(url,options)=>{calls.push({url,options});return {ok:true,text:async()=>JSON.stringify(payload)};}});
- const x=await refresh(raw);assert.equal(x.state,"fresh");assert.equal(calls[0].url,"/sghnms_analytics/data/upcoming-matches.json");assert.equal(calls[0].options.cache,"no-store");assert.equal(calls[0].options.credentials,"omit");assert.ok(![...map.values()].join("").includes("discard private"));
- assert.equal((await refresh({...raw,matches:[match,match]})).state,"cached");assert.equal((await refresh({...raw,generatedAt:"2026-11-29T12:00:00Z"})).state,"cached");assert.deepEqual(loadDataCatalog("upcoming",storage),x.catalog);
+ const teamMatch={...match,opponentProfile:{...match.opponentProfile}};delete teamMatch.opponentProfile.topScorers;const teamRaw={generatedAt,matches:[teamMatch,{...teamMatch,id:11,opponentProfile:null}]};
+ const legacy=adaptUpcoming("upcoming",raw);storage.setItem("sghnms-reel-catalog-v1:upcoming",JSON.stringify(legacy));
+ const x=await refresh(teamRaw);assert.equal(x.state,"fresh");assert.equal(calls[0].url,"/sghnms_analytics/data/upcoming-team-matches.json");assert.equal(calls[0].options.cache,"no-store");assert.equal(calls[0].options.credentials,"omit");assert.ok(![...map.values()].join("").includes("discard private"));
+ assert.equal(x.catalog.source,"upcoming-team-matches.json");assert.equal(createUpcomingView(x.catalog,"10","",today).upcoming.source,"upcoming-team-matches.json");assert.equal(createUpcomingView(legacy,"10","",today).upcoming.source,"upcoming-matches.json");
+ assert.equal((await refresh(raw)).state,"cached");assert.equal((await refresh({...teamRaw,matches:[teamMatch,teamMatch]})).state,"cached");assert.equal((await refresh({...teamRaw,generatedAt:"2026-11-29T12:00:00Z"})).state,"cached");assert.deepEqual(loadDataCatalog("upcoming",storage),x.catalog);
  const n=calls.length;assert.equal((await refresh(raw,false)).state,"cached");assert.equal(calls.length,n);
 });
