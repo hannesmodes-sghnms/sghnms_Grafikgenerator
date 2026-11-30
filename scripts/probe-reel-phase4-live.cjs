@@ -61,7 +61,7 @@ async function uiCase(browser,viewport,contracts,qaImage){
  page.on("request",r=>requests.push(r.url()));
  page.on("response",r=>{if(r.status()>=400&&r.url().startsWith(live))badResponses.push({status:r.status(),url:r.url()});});
  try{
-  await page.goto(live+"?reel=true&phase4qa="+Date.now(),{waitUntil:"domcontentloaded",timeout:60000});
+  await page.goto(live+"?reel=true",{waitUntil:"domcontentloaded",timeout:60000});
   await page.locator("#generator-form button").first().waitFor({timeout:30000});
   assert.equal(await page.locator("#reel-entry").count(),1);
   assert.equal(requests.filter(u=>new URL(u).pathname.startsWith("/sghnms_analytics/data/")).length,0,"Analytics must remain lazy before Reel tab entry");
