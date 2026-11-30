@@ -31,3 +31,9 @@ test("title cards optional and clipped to timeline without changing duration or 
  assert.equal(normalizeProject({...p,bookends:{}}).bookends,undefined);assert.throws(()=>normalizeProject({...p,bookends:{intro:{text:"",frames:12}}}));assert.throws(()=>normalizeProject({...p,bookends:{outro:{text:"SG",frames:100}}}));
  assert.ok(textPhase("scale",0,30).alpha<1);
 });
+
+import {directionalBlurPixels} from "../public/reels/engine/photo.js";
+test("opaque directional motion trail preserves uniform colors and mixes only horizontal neighboring pixels",()=>{
+ const source=new Uint8ClampedArray([224,32,32,255,224,32,32,255,32,32,224,255,32,32,224,255,10,20,30,255,10,20,30,255,10,20,30,255,10,20,30,255]),copy=source.slice();
+ const result=directionalBlurPixels(source,4,2,1);assert.deepEqual(source,copy);assert.deepEqual([...result.slice(0,4)],[224,32,32,255]);assert.ok(result[4]<224&&result[6]>32);assert.ok(result[8]>32&&result[10]<224);assert.deepEqual([...result.slice(16)],[...source.slice(16)]);assert.ok(result.every((v,i)=>i%4!==3||v===255));assert.deepEqual(directionalBlurPixels(source,4,2,0),source);
+});

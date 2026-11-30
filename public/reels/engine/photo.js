@@ -35,3 +35,17 @@ export function blurPixels(data,width,height,radius=4){
   for(let y=0;y<height;y++)for(let x=0;x<width;x++){const i=(y*width+x)*4;for(let c=0;c<3;c++){let sum=0;for(let k=-radius;k<=radius;k++){const xx=vertical?x:Math.max(0,Math.min(width-1,x+k)),yy=vertical?Math.max(0,Math.min(height-1,y+k)):y;sum+=src[(yy*width+xx)*4+c];}data[i+c]=sum/(2*radius+1);}}
  }return data;
 }
+
+// Opaque, edge-clamped horizontal motion trail. Five weighted taps, no
+// partially transparent draw within a clipped destination canvas.
+export function directionalBlurPixels(source,width,height,radius){
+ if(!Number.isSafeInteger(width)||width<1||!Number.isSafeInteger(height)||height<1||source.length!==width*height*4||!Number.isSafeInteger(radius)||radius<0||radius>64)throw Error("Invalid directional blur");
+ const out=new Uint8ClampedArray(source.length),half=Math.round(radius/2);
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const row=y*width,i=(row+x)*4;
+  const a=(row+Math.max(0,x-radius))*4,b=(row+Math.max(0,x-half))*4,c=(row+Math.min(width-1,x+half))*4,d=(row+Math.min(width-1,x+radius))*4;
+  for(let k=0;k<3;k++)out[i+k]=(source[a+k]+2*source[b+k]+4*source[i+k]+2*source[c+k]+source[d+k])/10;
+  out[i+3]=255;
+ }
+ return out;
+}
