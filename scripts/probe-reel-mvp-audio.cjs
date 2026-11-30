@@ -1,0 +1,58 @@
+const {webkit}=require(process.env.PROBE_ROOT+"/playwright"),fs=require("node:fs"),path=require("node:path"),http=require("node:http"),os=require("node:os"),assert=require("node:assert/strict"),{execFileSync}=require("node:child_process"),{createHash}=require("node:crypto");
+const ffmpeg=process.env.FFMPEG_PATH,ffprobe=process.env.FFPROBE_PATH;assert.ok(ffmpeg&&ffprobe);
+const root=path.resolve("dist"),tmp=fs.mkdtempSync(path.join(os.tmpdir(),"reel-mvp-audio-")),mime={".js":"text/javascript",".mjs":"text/javascript",".html":"text/html",".css":"text/css",".json":"application/json"};
+const server=http.createServer((req,res)=>{const u=new URL(req.url,"http://127.0.0.1"),f=path.resolve(root,"."+u.pathname+(u.pathname.endsWith("/")?"index.html":""));if(!f.startsWith(root+path.sep)||!fs.existsSync(f))return res.writeHead(404).end();res.setHeader("Content-Type",mime[path.extname(f)]||"application/octet-stream");fs.createReadStream(f).pipe(res);});
+const run=(bin,args)=>execFileSync(bin,args,{timeout:180000,maxBuffer:32*1024*1024}),ff=args=>run(ffmpeg,["-v","error","-nostdin",...args]);
+const sha=b=>createHash("sha256").update(b).digest("hex");
+function rms(pcm,start,end){let sum=0,n=0;for(let i=Math.round(start*48000);i<Math.round(end*48000);i++){const v=pcm.readInt16LE(i*2)/32768;sum+=v*v;n++;}return Math.sqrt(sum/n);}
+async function main(){
+ const files=[44100,48000].map((rate,i)=>{const f=path.join(tmp,"source-"+rate+".mp4");ff(["-f","lavfi","-i","color=c=black:s=320x240:r=25:d=4","-f","lavfi","-i","aevalsrc=if(between(t\\,2\\,2.6)\\,0.5*sin(2*PI*440*t)\\,0):s="+rate+":d=4","-vf","drawbox=x=0:y=0:w=iw:h=ih:color=white:t=fill:enable='gte(t,2)'","-c:v","libx264","-pix_fmt","yuv420p","-c:a","aac","-ac",String(i+1),"-b:a","128k","-movflags","+faststart","-t","4",f]);return f;});
+ await new Promise(r=>server.listen(0,"127.0.0.1",r));const origin="http://127.0.0.1:"+server.address().port,b=await webkit.launch({headless:true});
+ try{
+  const c=await b.newContext({acceptDownloads:true}),p=await c.newPage(),errors=[],external=[],nonRead=[];p.on("pageerror",e=>errors.push(e.message));c.on("request",r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(origin+"/"))external.push(r.url());if(r.method()!=="GET")nonRead.push(r.method());});
+  await p.goto(origin+"/reels/?reel=true");await p.locator("#create-project").waitFor();await p.locator("#new-title").fill("Audio CI");await p.locator("#create-project").click();await p.waitForFunction(()=>document.getElementById("project-title").textContent==="Audio CI"&&!document.getElementById("files").disabled);
+  const png=Buffer.from(await p.evaluate(()=>{const c=document.createElement("canvas");c.width=320;c.height=240;const x=c.getContext("2d");x.fillStyle="#dd2020";x.fillRect(0,0,320,240);return c.toDataURL("image/png").split(",")[1];}),"base64");
+  await p.locator("#files").setInputFiles([{name:"photo.png",mimeType:"image/png",buffer:png},...files]);await p.waitForFunction(()=>document.getElementById("status").textContent.includes("3 von 3 Dateien lokal importiert.")&&!document.getElementById("files").disabled,{},{timeout:90000});
+  for(const [i,n] of [0,1,0,2].map((v,i)=>[v,i+1])){await p.locator("#media li").nth(i).getByRole("button",{name:"Szene hinzufügen"}).click();await p.waitForFunction(n=>document.querySelectorAll("#scenes li").length===n&&!document.getElementById("files").disabled,n);}
+  const read=()=>p.evaluate(async()=>{const api=await import("/reels/storage/projects.js");return api.getProject((await api.listProjects())[0].projectId);});
+  async function settings(i,enable=false,volume=100){
+   await p.locator("#scenes li").nth(i).getByRole("button",{name:"Bearbeiten",exact:true}).click();
+   if(i%2===0)await p.locator("#scene-frames").fill("30");
+   else{
+    await p.locator("#scene-trim-start").fill("30");await p.locator("#scene-trim-end").fill("90");assert.equal(await p.locator("#scene-frames").inputValue(),"60");
+    if(enable){await p.locator("#scene-audio-enabled").check();await p.locator("#scene-audio-volume").fill(String(volume));await p.locator("#scene-audio-fade-in").fill("3");await p.locator("#scene-audio-fade-out").fill("3");}
+   }
+   await p.locator("#scene-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Szeneneinstellungen gespeichert."&&!document.getElementById("scene-save").disabled);
+  }
+  for(let i=0;i<4;i++)await settings(i);
+  const muted=await read();assert.equal(muted.project.scenes.reduce((n,s)=>n+s.durationFrames,0),180);assert.ok(muted.project.scenes.every(s=>!s.originalAudioEnabled));
+  async function exportFile(kind,name){
+   await p.locator("#export-"+kind).click();await p.waitForFunction(()=>!document.getElementById("export-avc").disabled,{},{timeout:240000});
+   const r=JSON.parse(await p.locator("#export-report").textContent());console.log("MVP_AUDIO_EXPORT",JSON.stringify(r));assert.equal(r.status,"deterministic-output",r.error);assert.equal(r.track.packetCount,180);
+   const d=p.waitForEvent("download");await p.locator("#export-download").click();const f=path.join(tmp,name+".mp4");await(await d).saveAs(f);return {r,f};
+  }
+  const silent=await exportFile("avc","muted"),silentStreams=JSON.parse(run(ffprobe,["-v","error","-show_streams","-of","json",silent.f])).streams;assert.equal(silentStreams.length,1);assert.equal(silentStreams[0].codec_type,"video");
+  await settings(1,true,100);await settings(3,true,50);
+  const saved=await read();assert.deepEqual(saved.project.scenes.filter(s=>s.trim).map(s=>s.trim),[{startFrame:30,endFrameExclusive:90},{startFrame:30,endFrameExclusive:90}]);assert.equal(saved.project.scenes[3].audioSettings.volume,.5);
+  await p.reload();await p.locator("#projects li").getByRole("button",{name:"Öffnen"}).click();await p.waitForFunction(()=>document.querySelectorAll("#scenes li").length===4&&!document.getElementById("files").disabled);assert.deepEqual(await read(),saved);
+  const outcomes=[];
+  for(const kind of ["avc","hevc"]){
+   const {r,f}=await exportFile(kind,kind);assert.equal(r.audioValidated,true);assert.equal(r.videoFrames,120);assert.equal(r.audioPreparation.samples,288000);assert.deepEqual(r.audioPreparation.scenes.map(s=>s.offset),[48000,192000]);assert.deepEqual(r.audioPreparation.scenes.map(s=>s.rate),[44100,48000]);
+   const streams=JSON.parse(run(ffprobe,["-v","error","-count_frames","-show_streams","-of","json",f])).streams,v=streams.find(s=>s.codec_type==="video"),a=streams.find(s=>s.codec_type==="audio");assert.equal(streams.length,2);assert.equal(v.nb_read_frames,"180");assert.equal(v.codec_name,kind==="hevc"?"hevc":"h264");assert.equal(v.width,1080);assert.equal(v.height,1920);assert.equal(a.codec_name,"aac");assert.equal(a.channels,2);assert.equal(a.sample_rate,"48000");assert.ok(Math.abs(Number(a.start_time))<=.002);assert.ok(Math.abs(Number(a.duration)-6)<.06);
+   const rgb=ff(["-xerror","-i",f,"-map","0:v:0","-an","-vf","crop=32:32:(iw-32)/2:(ih-32)/2,scale=1:1","-fps_mode","passthrough","-pix_fmt","rgb24","-f","rawvideo","-"]);assert.equal(rgb.length,180*3);
+   const luma=i=>(rgb[i*3]+rgb[i*3+1]+rgb[i*3+2])/3;
+   const markers=[30,120].map(start=>Array.from({length:60},(_,i)=>start+i).find(i=>luma(i)>220));assert.ok(markers.every(Number.isInteger));assert.ok(Math.abs(markers[0]-60)<=1&&Math.abs(markers[1]-150)<=1,JSON.stringify(markers));
+   const pcm=ff(["-xerror","-copyts","-i",f,"-map","0:a:0","-vn","-af","aresample=48000:async=1:first_pts=0","-ac","1","-ar","48000","-f","s16le","-"]);
+   const events=[2,5].map(t=>{const hits=[];for(let i=Math.round((t-.2)*100);i<Math.round((t+.8)*100);i++){if(rms(pcm,i/100,(i+1)/100)>.025)hits.push(i);}return {onset:hits[0]/100,end:(hits.at(-1)+1)/100};});
+   for(let i=0;i<2;i++){assert.ok(Math.abs(events[i].onset-markers[i]/30)<=.04,JSON.stringify({events,markers}));assert.ok(Math.abs(events[i].end-([2.6,5.6][i]))<=.04);}
+   const levels={photo:rms(pcm,.2,.8),before:rms(pcm,1.3,1.7),middle:rms(pcm,3.2,3.8),last:rms(pcm,5.8,5.95),firstTone:rms(pcm,2.15,2.45),secondTone:rms(pcm,5.15,5.45)};
+   for(const k of ["photo","before","middle","last"])assert.ok(levels[k]<.02,k+" not silent");assert.ok(levels.firstTone>.1);assert.ok(Math.abs(levels.secondTone/levels.firstTone-.5)<.12,JSON.stringify(levels));
+   ff(["-xerror","-i",f,"-map","0:v:0","-map","0:a:0","-max_muxing_queue_size","4096","-f","null","-"]);
+   outcomes.push({kind,frames:180,markers,events,levels,fullDecode:true,audioValidated:true});
+  }
+  const hashes=await p.evaluate(async()=>{const api=await import("/reels/storage/projects.js"),e=await api.getProject((await api.listProjects())[0].projectId);return Promise.all(e.project.media.map(async m=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",await(await api.getOriginal(e.project.projectId,m.id,e.revision)).arrayBuffer())),v=>v.toString(16).padStart(2,"0")).join("")));});assert.deepEqual(hashes,[sha(png),...files.map(f=>sha(fs.readFileSync(f)))]);
+  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.deepEqual(nonRead,[]);
+  console.log("MVP_AV_SYNC_RESULT",JSON.stringify({browser:b.version(),platform:os.platform(),defaultMuted:true,reopen:true,originalHashesMatch:true,outcomes}));
+ }finally{await b.close();server.close();server.closeAllConnections?.();fs.rmSync(tmp,{recursive:true,force:true});}
+}
+main().catch(e=>{console.error("MVP_AV_SYNC_FAILED",e);process.exitCode=1;server.close();server.closeAllConnections?.();fs.rmSync(tmp,{recursive:true,force:true});});

@@ -1,0 +1,35 @@
+name: Reel MVP original audio and trim
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  av-sync:
+    if: startsWith(github.head_ref, 'feat/reel-mvp-') || github.event_name == 'workflow_dispatch'
+    runs-on: macos-15-intel
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          npm ci --no-audit --no-fund
+          npm run prepare:static
+          npm run prepare:pages
+          test -f dist/reels/pack.json
+          test ! -e dist/vendor/reel-heic
+          git diff --exit-code HEAD -- public/data
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/mvp-av" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          node "$RUNNER_TEMP/mvp-av/node_modules/playwright/cli.js" install webkit
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then brew install ffmpeg; fi
+          ffmpeg -version
+          ffprobe -version
+      - run: |
+          export PROBE_ROOT="$RUNNER_TEMP/mvp-av/node_modules"
+          export FFMPEG_PATH="$(command -v ffmpeg)" FFPROBE_PATH="$(command -v ffprobe)"
+          node --check scripts/probe-reel-mvp-audio.cjs
+          node scripts/probe-reel-mvp-audio.cjs
