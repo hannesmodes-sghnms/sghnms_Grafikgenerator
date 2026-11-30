@@ -5,7 +5,10 @@ const testPoint={round:3,position:2,played:2,points:4};
 const testStandings={generatedAt:"2026-11-29T12:00:00Z",teams:[{teamId:"86805",team:{label:"HERREN 1"},phases:[{phaseId:"1",phaseName:"Liga",competition:"Liga",competitionScope:"league",statsRelevant:true,teamCount:12,currentRound:3,current:testPoint,history:[{round:1,position:3,played:1,points:2},testPoint],dateHistory:[{date:"2026-11-15",observedAt:"2026-11-15T12:00:00Z",position:3,played:1,points:2,teamCount:12},{date:"2026-11-29",observedAt:"2026-11-29T12:00:00Z",position:2,played:2,points:4,teamCount:12}]}]}]};
 const testResults={generatedAt:"2026-11-29T12:00:00Z",matches:[testMatch,{...testMatch,id:2,competitionScope:"nonLeague",statsRelevant:false,result:{home:2,away:1}}]};
 let dataResponse=testResults;
-function serveDataFixture(u,res){if(u.pathname==="/sghnms_analytics/data/matches.json"||u.pathname==="/sghnms_analytics/data/standings.json"){res.setHeader("Content-Type","application/json");res.setHeader("Cache-Control","no-store");res.end(JSON.stringify(u.pathname.endsWith("/matches.json")?dataResponse:testStandings));return true;}return false;}
+const flowQuality={status:"verified",analyticsEligible:true,eventScoreMatchesOfficial:true,durationMatchesExpected:true,expectedDurationSeconds:3600,eventDurationSeconds:3600};
+const flowMatch={...testMatch,quality:flowQuality,analyticsAvailable:true,analyticsPath:"match-analytics/1.json"};
+const flowDetail=()=>({generatedAt:new Date(Date.parse(dataResponse.generatedAt)+1000).toISOString(),match:flowMatch,quality:flowQuality,analytics:{duration:{analysisSeconds:3600},score:{final:{own:2,opponent:1}},matchFlow:[{seconds:60,score:{own:0,opponent:1},player:"not stored"},{seconds:120,score:{own:1,opponent:1}},{seconds:3500,score:{own:2,opponent:1}}],players:[{name:"not stored"}]}});
+function serveDataFixture(u,res){if(u.pathname==="/sghnms_analytics/data/match-analytics/1.json"){res.setHeader("Content-Type","application/json");res.setHeader("Cache-Control","no-store");res.end(JSON.stringify(flowDetail()));return true;}if(u.pathname==="/sghnms_analytics/data/matches.json"||u.pathname==="/sghnms_analytics/data/standings.json"){res.setHeader("Content-Type","application/json");res.setHeader("Cache-Control","no-store");res.end(JSON.stringify(u.pathname.endsWith("/matches.json")?dataResponse:testStandings));return true;}return false;}
 const server=http.createServer((req,res)=>{const u=new URL(req.url,"http://localhost");if(serveDataFixture(u,res))return;const f=path.resolve(root,"."+u.pathname+(u.pathname.endsWith("/")?"index.html":""));if(!f.startsWith(root+path.sep)||!fs.existsSync(f))return res.writeHead(404).end();res.setHeader("Content-Type",mime[path.extname(f)]||"application/octet-stream");fs.createReadStream(f).pipe(res);});
 
 async function cropFixture(){
@@ -521,6 +524,19 @@ async function main(){
   await p.locator("#scenes li").first().getByRole("button",{name:"Bearbeiten",exact:true}).click();assert.equal(await p.locator("#scene-data-headline").inputValue(),"WJE 2 · Niederlagenserie beendet");
   await p.locator("#scene-data-headline").fill("WJE 2 · Spieltagsmomente");await p.locator("#scene-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Szeneneinstellungen gespeichert."&&!document.getElementById("scene-save").disabled);assert.equal((await readStory()).project.scenes[0].dataView.headline,"WJE 2 · Spieltagsmomente");
   console.log("STORY_EXPLORER_RESULT",JSON.stringify({group:true,calendarPeriod:true,manualSelection:true,sourceFrozen:true,rotationPersisted:true,editableHeadline:true,reopen:true}));
+  dataResponse={generatedAt:"2026-12-03T12:00:00Z",matches:[flowMatch]};
+  await p.locator("#new-title").fill("Verified Flow CI");await p.locator("#create-project").click();await p.waitForFunction(()=>document.getElementById("project-title").textContent==="Verified Flow CI"&&!document.getElementById("files").disabled);
+  await p.locator("#data-refresh").click();await p.waitForFunction(()=>document.getElementById("data-source").textContent.startsWith("Aktuell geladen")&&!document.getElementById("data-refresh").disabled);
+  await p.locator("#data-group").selectOption("");await p.locator("#data-period").selectOption("free");await p.locator("#data-from").fill("");await p.locator("#data-to").fill("");
+  await p.locator("#flow-match").selectOption("1");assert.equal(await p.locator("#scenes li").count(),0);
+  await p.locator("#flow-add").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Verifizierten Torverlauf übernommen."&&!document.getElementById("files").disabled);
+  const readFlowProject=()=>p.evaluate(async()=>{const api=await import("/reels/storage/projects.js");const row=(await api.listProjects()).find(x=>x.title==="Verified Flow CI");return api.getProject(row.projectId);});
+  const flowSaved=await readFlowProject();assert.equal(flowSaved.project.scenes[0].dataView.type,"match-flow");assert.equal(flowSaved.project.dataSnapshot.flow.goals.length,3);assert.ok(!JSON.stringify(flowSaved).includes("not stored"));
+  assert.match(await p.locator("#flow-quality").textContent(),/Endstand und Spieluhr geprüft/);assert.equal(await p.locator("#flow-add").isDisabled(),true);
+  await p.locator("#scenes li").first().getByRole("button",{name:"Bearbeiten",exact:true}).click();await p.locator("#scene-frames").fill("30");await p.locator("#scene-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Szeneneinstellungen gespeichert."&&!document.getElementById("scene-save").disabled);
+  await dataExport("verified-flow",30,0);
+  assert.equal(requests.filter(u=>u.includes("/match-analytics/")).length,1);console.log("VERIFIED_FLOW_RESULT",JSON.stringify({explicit:true,events:3,quality:true,aggregateOnly:true,fullDecode:true,frames:30}));
+
 
 
  }
