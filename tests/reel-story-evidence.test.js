@@ -24,7 +24,7 @@ test("comebacks and draw recoveries require matching canonical event evidence",(
  const win=evidence(1,"xxxoooo"),draw=evidence(2,"xxxooo");
  assert.ok(!storySuggestions(catalog).some(s=>["comeback","draw-recovery","lead-changes"].includes(s.rule)));
  const stories=storySuggestions(catalog,{},[],[win,draw,win]);const w=stories.find(s=>s.rule==="comeback"),d=stories.find(s=>s.rule==="draw-recovery");
- assert.match(w.headline,/Sieg nach 3 Toren Rückstand/);assert.match(d.headline,/Remis nach 3 Toren Rückstand/);
+ assert.match(w.headline,/Aufholjagd nach 3 Toren Rückstand/);assert.match(d.headline,/Aufholjagd zum Remis nach 3 Toren Rückstand/);
  assert.deepEqual(adoptStory(catalog,{},[],w.id,[win]).snapshot,win);
  assert.throws(()=>adoptStory(catalog,{},[],w.id,[]));
  assert.ok(!storySuggestions(catalog,{from:"2026-11-02"},[],[win]).some(s=>s.rule==="comeback"));
