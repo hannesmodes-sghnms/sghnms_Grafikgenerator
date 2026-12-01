@@ -25,12 +25,12 @@ const noticeSources={
  "vendor/reel-person/v1/LICENSE":"third-party/yolox/LICENSE",
  "vendor/reel-person/v1/NOTICE.md":"third-party/yolox/NOTICE.md",
  "vendor/reel-fonts/v1/1001fonts-edo-eula.txt":"public/assets/fonts/1001fonts-edo-eula.txt",
- "vendor/reel-fonts/v1/edo.ttf":"public/assets/fonts/edo.ttf",
  "assets/fonts/OFL.txt":"public/assets/fonts/OFL.txt",
  "assets/fonts/About.txt":"public/assets/fonts/About.txt",
  "vendor/html2canvas/LICENSE":"node_modules/html2canvas/LICENSE"
 };
 for(const [target,source] of Object.entries(noticeSources))assert.equal(sha(read(target)),sha(fs.readFileSync(source)),"Distribution source mismatch: "+target);
+const edoSource=fs.readFileSync("public/assets/fonts/edo.ttf"),edoDist=read("vendor/reel-fonts/v1/edo.ttf");assert.notEqual(sha(edoDist),sha(edoSource),"Edo distribution must contain the deterministic umlaut patch");assert.ok(edoDist.length>=edoSource.length,"Patched Edo distribution unexpectedly shrank");assert.match(fs.readFileSync("scripts/patch-edo-umlauts.js","utf8"),/TARGETS=new Map\(\[\[98,36\],\[103,50\],\[104,56\],\[108,68\],\[124,82\],\[129,88\]\]\)/,"Edo umlaut patch definition missing");
 assert.match(read("vendor/mediabunny/1.66.5/NOTICE.md").toString("utf8"),/github\.com\/Vanilagy\/mediabunny\/tree\/v1\.66\.5/);
 const pinned={
  "vendor/mediabunny/1.66.5/mediabunny.min.mjs":"42d6f069c9a96836f97be3a93a5c4fdceb3695217e04a07bf345ae597c0dc9c4",
