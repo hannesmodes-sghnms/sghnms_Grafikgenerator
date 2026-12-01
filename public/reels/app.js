@@ -341,7 +341,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  $("draft-select").onchange=draftDetails;
  $("draft-apply").onclick=()=>task(async()=>{
   const d=selectedDraft();if(!d||current.revision!==draftRevision||current.project.scenes.length)throw Error("Entwürfe veraltet. Bitte neu erstellen.");
-  await save(d.project,new Map(),new Map(draftDepth));status("Entwurf übernommen. Szenen können jetzt bearbeitet werden.");
+  await save(d.project,new Map(),new Map(draftDepth));const firstVideo=current.project.scenes.find(s=>s.trim);if(firstVideo)openSceneEditor(firstVideo.id,"trim");else jump("scenes");status("Entwurf übernommen.");
  });
  async function showDraft(play){await rendering(async signal=>{
   const d=selectedDraft();if(!d||current.revision!==draftRevision)throw Error("Entwurf veraltet.");
@@ -383,14 +383,17 @@ export async function start({root=document,packVersion=document.querySelector('m
   $("scene-manual-fields").hidden=!manual;$("scene-data-selectors").hidden=manual||upcomingView;$("scene-upcoming-info").hidden=!upcomingView;
   if(upcomingView){const u=s.dataView.upcoming;$("scene-upcoming-info").textContent="Eingefroren: "+u.match.team+" – "+u.match.opponent+" · "+u.match.date+" · Quelle "+u.source+" · "+new Date(u.generatedAt).toLocaleString("de-DE",{timeZone:"Europe/Berlin"});$("scene-data-headline").value=s.dataView.headline??"";}
   if(manual){manualFields("scene-manual",s.dataView);$("scene-data-headline").value=s.dataView.headline??"";}
-  else if(s.dataView&&!upcomingView)viewSelect("scene-data",{view:s.dataView});$("scene-edit-title").textContent="Szene "+(current.project.scenes.indexOf(s)+1)+" bearbeiten";
+  else if(s.dataView&&!upcomingView)viewSelect("scene-data",{view:s.dataView});
+  const number=current.project.scenes.indexOf(s)+1;
+  $("scene-edit-title").textContent=s.trim?"Video "+number+" · Ausschnitt wählen":s.dataView?"Datenszene "+number+" bearbeiten":"Szene "+number+" gestalten";
+  $("scene-save").textContent=s.trim?"Ausschnitt speichern":s.dataView?"Datenszene speichern":"Szene speichern";
   $("scene-frames").value=s.durationFrames;$("scene-frames").max=s.trim?Math.min(MAX_FRAMES,m.sourceFrames-s.trim.startFrame):MAX_FRAMES;
   $("scene-video-settings").hidden=!s.trim;
   $("scene-trim-start").value=s.trim?.startFrame??0;$("scene-trim-start").max=s.trim?m.sourceFrames-1:0;
   $("scene-trim-end").value=s.trim?.endFrameExclusive??1;$("scene-trim-end").max=s.trim?m.sourceFrames:1;$("scene-trim-end").min=(s.trim?.startFrame??0)+1;
   $("scene-trim-start-range").min=0;$("scene-trim-start-range").max=s.trim?m.sourceFrames-1:0;$("scene-trim-start-range").value=s.trim?.startFrame??0;
   $("scene-trim-end-range").min=1;$("scene-trim-end-range").max=s.trim?m.sourceFrames:1;$("scene-trim-end-range").value=s.trim?.endFrameExclusive??1;
-  $("scene-source-duration").textContent=s.trim?"Quelle: "+m.sourceFrames+" Frames · "+(m.sourceFrames/30).toLocaleString("de-DE",{maximumFractionDigits:2})+" s":"";
+  $("scene-source-duration").textContent=s.trim?"Videolänge: "+(m.sourceFrames/30).toLocaleString("de-DE",{maximumFractionDigits:1})+" s":"";
   if(s.trim)updateTrimUi(s.trim.startFrame,s.trim.endFrameExclusive,m.sourceFrames);
   $("sound-type").value=s.soundEffect?.type??"none";$("sound-volume").value=(s.soundEffect?.volume??.5)*100;$("sound-duck").value=(s.soundEffect?.duck??.5)*100;
   const audio=s.audioSettings??DEFAULT_AUDIO;
@@ -560,14 +563,14 @@ export async function start({root=document,packVersion=document.querySelector('m
  function render(){
   positioning=false;positionMarker();if(selectionProject!==current?.project.projectId){selection.clear();selectionProject=current?.project.projectId;}selection=new Set([...selection].filter(id=>current?.project.scenes.some(s=>s.id===id&&!s.locked)));renderHistory();
   clearDrafts();$("draft-seconds").value="";$("crop-report").textContent="";$("depth-report").textContent="";hideDepth();
-  $("editor").hidden=!current;if(!current){clearOutput();sceneId=null;$("scene-form").hidden=true;$("text-form").hidden=true;return;}const p=current.project,t=compileTimeline(p);resetPreview(t);dataDisplay({teams:true});
+  $("editor").hidden=!current;if(!current){clearOutput();sceneId=null;$("scene-form").hidden=true;$("text-form").hidden=true;return;}const p=current.project,t=compileTimeline(p);if(previewProject!==p.projectId){previewProject=p.projectId;previewSeen=false;}setAdvanced(advancedMode);resetPreview(t);dataDisplay({teams:true});
   $("editor").dataset.content=p.template.id==="data-motion"?"data":"media";
   const dataSection=$("production-data"),mediaSection=$("production-media"),draftPanel=$("draft-title").closest(".draft-panel");
   if(dataSection.dataset.projectId!==p.projectId){dataSection.open=p.template.id==="data-motion";dataSection.dataset.projectId=p.projectId;}
   if(p.template.id==="data-motion"){if(dataSection.nextElementSibling!==mediaSection)mediaSection.before(dataSection);}
   else if(draftPanel.nextElementSibling!==dataSection)draftPanel.after(dataSection);
-  $("production-next").textContent=t.totalFrames?"Dein Reel steht. Prüfe die Vorschau, passe Szenen bei Bedarf an und exportiere Video und Cover.":p.template.id==="data-motion"?"Wähle SG-Daten oder einen Themenvorschlag. Erstelle daraus eine Szene oder drei Entwürfe.":p.media.length?"Deine Medien sind bereit. Erstelle jetzt drei Entwürfe und wähle deinen Favoriten.":"Füge Fotos oder Videos hinzu. Anschließend erstellen wir drei Entwürfe.";
-  for(const button of $("editor").querySelectorAll("[data-jump]")){button.onclick=()=>{const id=button.dataset.jump;if(id==="data-kind")dataSection.open=true;const target=$(id==="drop-zone"&&p.template.id==="data-motion"?"data-kind":id);if(target.closest("#production-data"))dataSection.open=true;target.scrollIntoView({block:"start"});if(target.matches("input,select,button"))target.focus({preventScroll:true});};}
+  workflowState(p,t);
+  for(const button of $("editor").querySelectorAll("[data-jump]")){button.onclick=()=>{const id=button.dataset.jump;if(id==="data-kind")dataSection.open=true;const target=$(id==="drop-zone"&&p.template.id==="data-motion"?"data-kind":id);if(target?.closest("#production-data"))dataSection.open=true;jump(target);};}
   $("project-title").textContent=p.title;$("rename").value=p.title;$("project-summary").textContent=p.media.length+" Medien · "+p.scenes.length+" Szenen · "+(t.totalFrames/30).toLocaleString("de-DE",{maximumFractionDigits:2})+" s";
   $("duration").textContent="· "+(t.totalFrames/30).toLocaleString("de-DE")+" s";
   for(const k of ["intro","outro"]){$(k+"-enabled").checked=!!p.bookends?.[k];$(k+"-text").value=p.bookends?.[k]?.text??"";$(k+"-frames").value=p.bookends?.[k]?.frames??30;}
@@ -582,7 +585,7 @@ export async function start({root=document,packVersion=document.querySelector('m
    const annotation=p.mediaAnnotations?.find(x=>x.mediaId===m.id),refs=p.scenes.filter(s=>s.mediaRefs.includes(m.id)).length,actions=[button("Szene hinzufügen",()=>task(async()=>{
     const available=current.project.timingMode==="fixed"?current.project.fixedFrames:MAX_FRAMES-compileTimeline(current.project).totalFrames,d=Math.min(90,available,m.kind==="video"?m.sourceFrames:90);if(d<1)throw Error("Maximale Reel-Länge erreicht.");
     const s=createScene({sceneId:uid(),mediaId:m.id,durationFrames:d,trim:m.kind==="video"?{startFrame:0,endFrameExclusive:d}:null});
-    await save(appendScene(current.project,s));status("Szene hinzugefügt.");
+    await save(appendScene(current.project,s));if(m.kind==="video")openSceneEditor(s.id,"trim");status("Szene hinzugefügt.");
    }))];
    if(!p.scenes.length){if(i>0)actions.push(button("Medium nach oben",()=>task(async()=>{await save(reorderDraftMedia(current.project,m.id,p.media[i-1].id));status("Medienreihenfolge gespeichert.");})));if(i<p.media.length-1)actions.push(button("Medium nach unten",()=>task(async()=>{await save(reorderDraftMedia(current.project,m.id,p.media[i+1].id));status("Medienreihenfolge gespeichert.");})));}
    if(!refs)actions.push(button("Medium entfernen",()=>task(async()=>{if(!confirm("Dieses lokale Medium endgültig entfernen? Die Änderungshistorie wird zurückgesetzt."))return;const next=m.kind==="image"?setPhotoSettings(current.project,m.id,null):current.project;const cleaned=setMediaAnnotation(next,m.id,null);await save({...cleaned,media:cleaned.media.filter(x=>x.id!==m.id)});status("Medium entfernt.");}),"danger"));
@@ -590,7 +593,8 @@ export async function start({root=document,packVersion=document.querySelector('m
   });
   p.scenes.forEach((s,i)=>{
    const action=(label,a,message,cls="")=>button(label,()=>task(()=>mutateScene(s.id,a,message)),cls);
-   const actions=[button("Bearbeiten",()=>{if(!busy){sceneSettings(s.id);controls();}}),button("Text hinzufügen",()=>{if(!busy){sceneSettings(s.id);$("text-select").value="new";fillText();$("text-form").scrollIntoView({block:"start"});$("text-value").focus({preventScroll:true});}})];
+   const primaryLabel=s.trim?"Ausschnitt wählen":s.dataView?"Visualisierung bearbeiten":"Bild & Bewegung";
+   const actions=[button(primaryLabel,()=>openSceneEditor(s.id,s.trim?"trim":"scene"),"scene-primary"),button("Text",()=>{if(!busy){sceneSettings(s.id);$("text-select").value="new";fillText();jump("text-form");$("text-value").focus({preventScroll:true});}},"scene-text")];
    if(i>0)actions.push(action("Nach oben",{type:"move",delta:-1},"Szene verschoben."));
    if(i<p.scenes.length-1)actions.push(action("Nach unten",{type:"move",delta:1},"Szene verschoben."));
    actions.push(button("Duplizieren",()=>task(()=>mutateScene(s.id,{type:"duplicate",newId:uid()},"Szene dupliziert."))),
@@ -598,8 +602,9 @@ export async function start({root=document,packVersion=document.querySelector('m
     action(s.locked?"Entsperren":"Sperren",{type:"lock"},"Szenensperre gespeichert."),
     action("Szene entfernen",{type:"remove"},"Szene entfernt. Originalmedium bleibt erhalten.","danger"));
    const names=s.dataView?DATA_VIEWS[s.dataView.type]:s.mediaRefs.map(id=>{const n=p.media.findIndex(m=>m.id===id);return (p.media[n].kind==="image"?"Foto ":"Video ")+(n+1);}).join(", ");
-   const li=item($("scenes"),"Szene "+(i+1)+(s.enabled?"":" · deaktiviert")+(s.locked?" · gesperrt":""),names+" · "+s.durationFrames+" Frames · "+(s.durationFrames/30).toLocaleString("de-DE")+" s"+(s.trim?" · Trim "+s.trim.startFrame+"–"+s.trim.endFrameExclusive+" · "+(s.originalAudioEnabled?"Originalton an":"stumm"):""),actions);
-   const pick=document.createElement("label"),check=document.createElement("input");pick.className="audio-toggle";check.type="checkbox";check.className="batch-select";check.checked=selection.has(s.id);check.disabled=busy||s.locked;check.dataset.locked=String(s.locked);check.onchange=()=>{if(check.checked)selection.add(s.id);else selection.delete(s.id);controls();};pick.append(check,document.createTextNode("Szene "+(i+1)+" auswählen"));li.prepend(pick);
+   const seconds=(s.durationFrames/30).toLocaleString("de-DE",{maximumFractionDigits:1}),clip=s.trim?" · Ausschnitt "+clipClock(s.trim.startFrame)+"–"+clipClock(s.trim.endFrameExclusive)+" · "+(s.originalAudioEnabled?"mit Ton":"ohne Ton"):"";
+   const li=item($("scenes"),"Szene "+(i+1)+(s.enabled?"":" · deaktiviert")+(s.locked?" · gesperrt":""),names+" · "+seconds+" s"+clip,actions);
+   const pick=document.createElement("label"),check=document.createElement("input");pick.className="audio-toggle batch-picker";check.type="checkbox";check.className="batch-select";check.checked=selection.has(s.id);check.disabled=busy||s.locked;check.dataset.locked=String(s.locked);check.onchange=()=>{if(check.checked)selection.add(s.id);else selection.delete(s.id);controls();};pick.append(check,document.createTextNode("Szene "+(i+1)+" auswählen"));li.prepend(pick);
    const grip=document.createElement("span");grip.className="scene-grip";grip.textContent="↕ Ziehen zum Sortieren";grip.draggable=true;grip.title="Alternativ Nach oben / Nach unten verwenden";li.prepend(grip);
    grip.ondragstart=e=>{if(busy){e.preventDefault();return;}dragged={id:s.id,revision:current.revision};e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",s.id);$("scenes").classList.add("scene-drag-active");};
    grip.ondragend=()=>{dragged=null;$("scenes").classList.remove("scene-drag-active");for(const x of $("scenes").children)x.classList.remove("scene-drop");};
@@ -609,7 +614,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   });
   sceneSettings(sceneId);
  }
- async function save(p,newMedia=new Map(),newDepth=new Map()){current=await saveProject(p,{expectedRevision:current.revision,newMedia,newDepth});render();await refresh();}
+ async function save(p,newMedia=new Map(),newDepth=new Map()){current=await saveProject(p,{expectedRevision:current.revision,newMedia,newDepth});previewSeen=false;render();await refresh();}
  async function createLocal(templateId){const p=createProject({projectId:uid(),title:$("new-title").value.trim(),templateId,seed:crypto.getRandomValues(new Uint32Array(1))[0]});current=await saveProject(p);sceneId=null;$("import-errors").replaceChildren();render();await refresh();status("Projekt lokal angelegt.");}
  $("create-form").onsubmit=e=>{e.preventDefault();task(()=>createLocal($("template").value));};
  $("start-data-reel").onclick=()=>{if(busy||!$("new-title").reportValidity())return;task(async()=>{await createLocal("data-motion");$("production-data").open=true;$("data-kind").focus({preventScroll:true});$("production-data").scrollIntoView({block:"start"});status("Daten-Reel angelegt. Medien sind optional – wähle jetzt SG-Daten oder einen Themenvorschlag.");});};
