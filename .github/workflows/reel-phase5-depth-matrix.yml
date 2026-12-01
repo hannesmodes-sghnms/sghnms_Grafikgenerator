@@ -1,0 +1,42 @@
+name: Reel Phase 5 depth quality matrix
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/probe-reel-phase5-depth-matrix.cjs'
+      - '.github/workflows/reel-phase5-depth-matrix.yml'
+      - 'public/reels/engine/depth-quality.js'
+      - 'public/reels/engine/depth-artifact.js'
+      - 'public/reels/media/depth-client.js'
+      - 'public/reels/media/depth-worker.js'
+      - 'public/reel-poc/depth/depth-core.js'
+      - 'public/reel-poc/depth/depth-worker.js'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: reel-phase5-depth-matrix-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  matrix:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build exact local Pages artifact
+        run: |
+          npm ci --no-audit --no-fund
+          npm run prepare:static
+          npm run prepare:pages
+          test -s dist/reels/engine/depth-quality.js
+          test -s dist/vendor/reel-depth/v1/models/depth-anything-v2-small/onnx/model_quantized.onnx
+          git diff --exit-code HEAD -- public/data
+      - name: Install browser API
+        run: npm install --prefix "$RUNNER_TEMP/phase5-depth-matrix" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+      - name: Run real local depth model at all quality tiers
+        env:
+          PLAYWRIGHT_PATH: ${{ runner.temp }}/phase5-depth-matrix/node_modules/playwright
+        run: node scripts/probe-reel-phase5-depth-matrix.cjs
