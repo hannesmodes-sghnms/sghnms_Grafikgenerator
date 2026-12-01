@@ -41,12 +41,12 @@ async function main(){
    const load=async src=>{const im=new Image();im.src=src;await im.decode();return im;},backgrounds=await Promise.all(["/assets/canva/slide-bg.png","/assets/sghnms_images/sghnms_bg.png"].map(load));
    const make=id=>{const el=document.createElement("canvas");el.id=id;el.width=1080;el.height=1920;el.style.width="270px";el.style.height="480px";document.body.append(el);return el;};
    const goals=[{seconds:220,own:1,other:0},{seconds:410,own:1,other:1},{seconds:610,own:1,other:2},{seconds:920,own:2,other:2},{seconds:1210,own:3,other:2},{seconds:1440,own:4,other:2},{seconds:1800,own:5,other:3},{seconds:2110,own:5,other:4},{seconds:2440,own:6,other:4},{seconds:2780,own:6,other:5},{seconds:3010,own:6,other:6},{seconds:3310,own:7,other:6},{seconds:3590,own:8,other:6}],flow={seconds:3600,goals,quality:"verified"};
-   let flowPhase=.5;for(let i=0;i<=1000;i++){const q=i/1000,s=editorialFlowAt(flow,q);if(s.active?.label==="HALBZEIT · 30. MINUTE"){flowPhase=q;break;}}
+   let flowPhase=.5;for(let i=0;i<=1000;i++){const q=i/1000,s=editorialFlowAt(flow,q);if(s.active?.kinds?.includes("halftime")){flowPhase=q;break;}}
    const flowModel={view:{type:"match-flow"},title:"Spielverlauf",scope:"league",source:"SG Analytics",generatedAt:"2026-12-01T10:00:00Z",filter:{},match:{team:"HERREN 1",opponent:"BEISPIEL-GEGNER"},flow};
    drawDataScene(make("ux-flow-visual").getContext("2d",{alpha:false}),flowModel,flowPhase,{backgrounds});
    const raw=[["2026-09-01",8,0],["2026-09-15",6,4],["2026-10-01",7,6],["2026-10-18",4,10],["2026-11-02",5,12],["2026-11-20",3,16],["2026-12-01",2,18]];
    const points=raw.map(([date,position,points])=>({date,day:calendarDay(date),position,points,teamCount:10}));
-   const standing={team:"WJE 1",phaseName:"OBERLIGA · TABELLENENTWICKLUNG",teamCount:10,points,firstDay:points[0].day,lastDay:points.at(-1).day};
+   const standing={team:"WJE 1",phaseName:"OBERLIGA",teamCount:10,points,firstDay:points[0].day,lastDay:points.at(-1).day};
    const tableModel={view:{type:"standings-line"},title:"Tabellenentwicklung",scope:"league",source:"SG Analytics",generatedAt:"2026-12-01T10:00:00Z",filter:{},standing};
    drawDataScene(make("ux-standings-visual").getContext("2d",{alpha:false}),tableModel,.72,{backgrounds});
    return {flowPhase};
