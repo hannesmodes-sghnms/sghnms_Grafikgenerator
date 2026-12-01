@@ -27,3 +27,21 @@ export function flowFacts(flow){
  const final=flow.goals.at(-1)??{own:0,other:0};
  return {maxDeficit:deficit,leadChanges,comeback:deficit>=3&&final.own>final.other};
 }
+
+// Editorial clock: pause on real ten-minute score snapshots, never interpolate goals.
+export function flowCheckpoints(flow){
+ const times=[];for(let s=600;s<flow.seconds;s+=600)times.push(s);times.push(flow.seconds);
+ return times.map(seconds=>{const last=flow.goals.filter(g=>g.seconds<=seconds).at(-1);return {seconds,own:last?.own??0,other:last?.other??0,label:seconds===flow.seconds?"ENDSTAND":seconds===1800&&flow.seconds===3600?"HALBZEIT":Math.floor(seconds/60)+". MINUTE"};});
+}
+export function editorialFlowAt(flow,phase){
+ const checkpoints=flowCheckpoints(flow),t=Math.max(0,Math.min(1,phase));
+ // Allocate 36% of the animation to readable stationary checkpoints; final score gets 16%.
+ const hold=.36/Math.max(1,checkpoints.length-1),travel=.48;let cursor=0,previous=0,active=null,seconds=0;
+ for(const c of checkpoints){const move=travel*(c.seconds-previous)/flow.seconds,end=cursor+move,stop=end+(c.seconds===flow.seconds?.16:hold);
+  if(t<end){seconds=Math.floor(previous+(c.seconds-previous)*(t-cursor)/Math.max(move,1e-9));break;}
+  if(t<=stop||c.seconds===flow.seconds){seconds=c.seconds;active=c;break;}
+  cursor=stop;previous=c.seconds;
+ }
+ const goals=flow.goals.filter(g=>g.seconds<=seconds),last=goals.at(-1);
+ return {seconds,own:last?.own??0,other:last?.other??0,goals,progress:seconds/flow.seconds,checkpoints,active};
+}
