@@ -19,6 +19,41 @@ export function flowAt(flow,phase){
  const goals=flow.goals.filter(g=>g.seconds<=seconds),last=goals.at(-1);
  return {seconds,own:last?.own??0,other:last?.other??0,goals,progress};
 }
+// Editorial clock: explicit 10-minute checkpoints and a longer final hold.
+// Scores are never interpolated. A checkpoint includes all goals at or before
+// that clock time; same-timestamp events are not assigned an invented order.
+export function flowMilestones(flow){
+ const out=[];
+ for(let seconds=600;seconds<flow.seconds;seconds+=600){
+  const half=seconds===1800&&flow.seconds>=3600;
+  out.push({seconds,label:half?"HALBZEITMARKE":String(seconds/60)+". MINUTE",kind:half?"half":"interval"});
+ }
+ out.push({seconds:flow.seconds,label:"ENDSTAND",kind:"final"});
+ return out.map(m=>{const g=flow.goals.findLast(g=>g.seconds<=m.seconds);return {...m,own:g?.own??0,other:g?.other??0};});
+}
+export function flowStoryAt(flow,phase){
+ const milestones=flowMilestones(flow),interim=milestones.filter(m=>m.kind!=="final"),final=milestones.at(-1);
+ const t=Math.max(0,Math.min(1,phase)),finalHold=.18;
+ if(t>=1-finalHold)return {seconds:flow.seconds,own:final.own,other:final.other,goals:flow.goals,progress:1,milestone:final,milestones};
+ // A fixed share of the film is reserved for real reading beats. Clock speed
+ // otherwise stays proportional to elapsed game time, not number of goals.
+ const totalWeight=interim.reduce((n,m)=>n+(m.kind==="half"?1.5:1),0);
+ const holdBudget=interim.length?.34:0,motionBudget=1-finalHold-holdBudget;
+ let cursor=0,last=0,seconds=0,milestone=null;
+ for(const m of milestones){
+  const span=motionBudget*(m.seconds-last)/flow.seconds;
+  if(t<cursor+span){seconds=last+Math.floor((t-cursor)/span*(m.seconds-last));break;}
+  cursor+=span;seconds=m.seconds;
+  if(m.kind!=="final"){
+   const hold=holdBudget*(m.kind==="half"?1.5:1)/totalWeight;
+   if(t<cursor+hold){milestone=m;break;}
+   cursor+=hold;
+  }
+  last=m.seconds;
+ }
+ const goals=flow.goals.filter(g=>g.seconds<=seconds),score=goals.at(-1);
+ return {seconds,own:score?.own??0,other:score?.other??0,goals,progress:seconds/flow.seconds,milestone,milestones};
+}
 export function flowFacts(flow){
  // Only use scores at the end of each distinct timestamp for claims;
  // same-time events do not prove an order within that timestamp.
