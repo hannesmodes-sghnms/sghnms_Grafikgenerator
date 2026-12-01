@@ -17,6 +17,14 @@ test("official results, league default, tournaments and inclusive local dates; n
  assert.throws(()=>freezeData(c,{teamId:"99"}));assert.throws(()=>selectData(c,{from:"2026-02-30"}));assert.throws(()=>selectData(c,{from:"2026-11-30",to:"2026-11-29"}));
  for(const p of [payload([]),payload([match,match]),payload([{...match,date:"2026-02-30"}]),payload([{...match,competitionScope:"unknown"}]),payload([{...match,result:{home:null,away:2}}])])assert.throws(()=>adaptCatalog("results",p));
 });
+test("youth team results stay available while individual youth data is discarded",()=>{
+ const youth={...match,id:46,date:"2026-12-01",ownTeamId:"87276",ownTeam:{label:"MJC 2",name:"mJC 2",ageGroup:"youth"},home:{id:87276,name:"SG Handball Neumünster II"},away:{id:82192,name:"SG DITHMARSCHEN SÜD"},result:{home:46,away:46},players:[{name:"must not survive"}],lineup:[{playerId:"secret"}],analyticsAvailable:true};
+ const c=adaptCatalog("results",payload([youth],"2026-12-01T13:00:00Z")),snap=freezeData(c,{teamId:"87276"});
+ assert.equal(c.rows.length,1);assert.equal(c.rows[0].team,"MJC 2");assert.equal(c.rows[0].own,46);assert.equal(c.rows[0].other,46);
+ assert.equal(selectData(c,{group:"youth"}).length,1);assert.equal(selectData(c,{group:"senior"}).length,0);
+ assert.deepEqual(resultTotals(snap.rows),{games:1,wins:0,draws:1,losses:0,goalsFor:46,goalsAgainst:46,goalDifference:0});
+ assert.ok(!JSON.stringify(c).includes("must not survive"));assert.ok(!JSON.stringify(snap).includes("playerId"));assert.ok(!("flowAllowed" in c.rows[0]));
+});
 test("standings preserve gaps and league-only filters, reject inconsistent history",()=>{
  const c=adaptCatalog("standings",tables);assert.equal(c.rows.length,1);assert.deepEqual(c.rows[0].points.map(x=>x.round),[1,3]);assert.deepEqual(normalizeCatalog(c),c);
  assert.throws(()=>selectData(c,{scope:"tournament"}));assert.throws(()=>selectData(c,{from:"2026-11-29"}));assert.throws(()=>adaptCatalog("standings",{...tables,teams:[{...tables.teams[0],phases:[{...phase,current:{...point,position:1}}]}]}));

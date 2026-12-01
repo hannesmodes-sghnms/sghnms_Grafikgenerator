@@ -317,10 +317,11 @@ export async function start({root=document,packVersion=document.querySelector('m
  }
  function button(label,fn,cls=""){const e=document.createElement("button");e.type="button";e.textContent=label;e.className=cls;e.onclick=fn;return e;}
  function item(list,label,detail,actions){const li=document.createElement("li"),title=document.createElement("strong"),small=document.createElement("small"),row=document.createElement("div");title.textContent=label;small.textContent=detail;row.className="actions";row.append(...actions);li.append(title,small,row);list.append(li);return li;}
+ async function removeProject(projectId,revision,title){if(!confirm("Projekt „"+title+"“ inklusive Originalmedien und Tiefenkarten dauerhaft lokal löschen?"))return;await deleteProject(projectId,revision);if(current?.project.projectId===projectId){current=null;sceneId=null;render();}await refresh();status("Projekt gelöscht.");}
  async function task(fn){if(busy)return;clearTimeout(scrubTimer);busy=true;controls();try{await fn();}catch(e){status(error(e));}finally{busy=false;controls();}}
  async function refresh(){
   const rows=await listProjects();await refreshPresets();$("projects").replaceChildren();
-  for(const p of rows)item($("projects"),p.title,p.mediaCount+" Medien · "+size(p.mediaBytes)+" · "+p.sceneCount+" Szenen",[button("Öffnen",()=>task(async()=>{current=await getProject(p.projectId);sceneId=null;$("import-errors").replaceChildren();render();status(current?"Projekt geöffnet.":"Projekt nicht mehr vorhanden.");}))]);
+  for(const p of rows)item($("projects"),p.title,p.mediaCount+" Medien · "+size(p.mediaBytes)+" · "+p.sceneCount+" Szenen",[button("Öffnen",()=>task(async()=>{current=await getProject(p.projectId);sceneId=null;$("import-errors").replaceChildren();render();status(current?"Projekt geöffnet.":"Projekt nicht mehr vorhanden.");})),button("Löschen",()=>task(()=>removeProject(p.projectId,p.revision,p.title)),"danger")]);
   try{const s=await storageEstimate();$("storage").textContent=s?.quota!=null?"Browser-Speicher (gesamte Website): "+size(s.usage??0)+" / "+size(s.quota):"Speicherquote nicht verfügbar.";}catch{$("storage").textContent="Speicherquote nicht verfügbar.";}
  }
  function clearOutput(){if(downloadUrl)URL.revokeObjectURL(downloadUrl);downloadUrl=null;$("export-download").hidden=true;$("export-download").removeAttribute("href");$("export-report").textContent="";}
@@ -631,9 +632,9 @@ export async function start({root=document,packVersion=document.querySelector('m
  $("start-data-reel").onclick=()=>{if(busy||!$("new-title").reportValidity())return;task(async()=>{await createLocal("data-motion");$("production-data").open=true;$("data-kind").focus({preventScroll:true});$("production-data").scrollIntoView({block:"start"});status("Daten-Reel angelegt. Medien sind optional – wähle jetzt SG-Daten oder einen Themenvorschlag.");});};
  $("start-files").onchange=async()=>{const files=Array.from($("start-files").files);$("start-files").value="";if(!files.length||busy||!$("new-title").reportValidity())return;let created=false;await task(async()=>{await createLocal($("template").value);created=true;});if(created)await importFiles(files);};
  $("draft-template-save").onclick=()=>task(async()=>{await save(selectDraftTemplate(current.project,$("draft-template").value));status("Template für neue Entwürfe gespeichert.");});
- $("rename-form").onsubmit=e=>{e.preventDefault();task(async()=>{await save({...current.project,title:$("rename").value.trim()});status("Titel gespeichert.");});};
+ $("rename-form").onsubmit=e=>{e.preventDefault();task(async()=>{const title=$("rename").value.trim();if(!title)throw Error("Bitte einen Projektnamen eingeben.");await save({...current.project,title});status("Projektname gespeichert.");});};
  $("refresh-projects").onclick=()=>task(refresh);
- $("delete-project").onclick=()=>task(async()=>{if(!current||!confirm("Dieses Projekt, seine Originalmedien und Tiefenkarten dauerhaft lokal löschen?"))return;await deleteProject(current.project.projectId,current.revision);current=null;render();await refresh();status("Projekt gelöscht.");});
+ $("delete-project").onclick=()=>{if(!current)return;task(()=>removeProject(current.project.projectId,current.revision,current.project.title));};
  async function importFiles(files){if(!files.length||!current||busy)return;await task(async()=>{
   $("import-errors").replaceChildren();const project=current.project,metas=[],blobs=new Map();let archives=0;
   for(let i=0;i<files.length;i++){
