@@ -25,10 +25,10 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
   const b=image.__contentBox??{x:0,y:0,w:image.naturalWidth,h:image.naturalHeight},z=Math.min(maxW/b.w,maxH/b.h),w=b.w*z,h=b.h*z;
   ctx.drawImage(image,b.x,b.y,b.w,b.h,cx-w/2,cy-h/2,w,h);return true;
  }
- function matchupLogos(y=900,size=285){
+ function matchupLogos(y=965,size=325){
   const own=transparentLogo(logos.sg,185,y,size,size),other=transparentLogo(logos.opponent,895,y,size,size);
-  if(!own)text("SG",185,y,64,WHITE,260,"center");
-  if(!other)text("GEGNER",895,y,48,WHITE,260,"center");
+  if(!own)text("SG",185,y,64,WHITE,280,"center");
+  if(!other)text("GEGNER",895,y,48,WHITE,280,"center");
  }
  function opponentContext(team,opponent,y=615){
   text(team+" gegen "+opponent,540,y,39,MUTED,900,"center");
@@ -47,12 +47,11 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
   lines.forEach((line,i)=>drawEdo(ctx,line,540,start+i*step,size,920));
  }
  function scoreOverview(own,other,clock,status,{active=false}={}){
-  rect(56,700,968,535,"rgba(0,31,68,.52)");
-  matchupLogos(910,285);
-  text(n(own)+" : "+n(other),540,910,196,WHITE,390,"center");
-  if(clock)text(clock,540,1080,68,MUTED,390,"center");
-  rect(120,1265,840,132,active?RED:"rgba(255,255,255,.14)");
-  text(status,540,1331,active?58:52,WHITE,780,"center");
+  rect(44,690,992,650,"rgba(0,31,68,.50)");
+  matchupLogos(965,325);
+  text(n(own)+" : "+n(other),540,965,212,WHITE,405,"center");
+  if(clock)text(clock,540,1170,72,MUTED,410,"center");
+  if(status){rect(100,1380,880,142,active?RED:"rgba(255,255,255,.14)");text(status,540,1451,active?62:56,WHITE,820,"center");}
  }
  const label=model.upcoming?.team??(model.manual?(model.manual.original?"REDAKTIONELLE ÜBERSCHREIBUNG":"MANUELLE ANGABE"):model.pair?.team??model.standing?.team??model.match?.team??(model.filter.teamId?(model.bars?.[0]?.label??model.points?.[0]?.label??model.steps?.at(-1)?.bars?.[0]?.label??"MANNSCHAFT"):(GROUPS[model.filter.group]??"GESAMTE SG"))),team=model.upcoming?.team??model.pair?.team??model.match?.team??model.standing?.team??label,opponent=model.upcoming?.opponent??model.pair?.opponent??model.match?.opponent??"",opponentRelated=["upcoming-opponent","match-flow","opponent-check","result"].includes(type)&&!!opponent;
  text("SG HANDBALL NEUMÜNSTER",72,220,42,MUTED,816);rect(72,266,816,10,RED);
@@ -104,7 +103,7 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
  }else if(type==="count-up"||type==="result"){
   const own=type==="result"?state.own:state.totals.goalsFor,other=type==="result"?state.other:state.totals.goalsAgainst;
   if(type==="result"){
-   scoreOverview(own,other,null,state.progress>=.999?"ENDSTAND":"ERGEBNIS",{active:state.progress>=.999});
+   scoreOverview(own,other,null,state.progress>=.999?"ENDSTAND":null,{active:state.progress>=.999});
   }else{
    text("TORE",540,690,62,WHITE,936,"center");
    text(n(own)+" : "+n(other),540,900,230,WHITE,936,"center");
