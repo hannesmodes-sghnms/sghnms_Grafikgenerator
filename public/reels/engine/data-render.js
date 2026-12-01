@@ -2,13 +2,16 @@
 import {dataViewAt,dayISO} from "./data-motion.js";
 import {editorialFlowAt} from "./match-flow.js";
 import {GROUPS} from "./data-periods.js";
-const NAVY="#20385b",RED="#cf3d48",WHITE="#ffffff",MUTED="#b6c4d6",GREEN="#52bb91",GRAY="#a6b1c1";
+const NAVY="#001f44",RED="#bf0b0f",WHITE="#ffffff",MUTED="#c3ccda",GREEN="#52bb91",GRAY="#a6b1c1";
 const shortDate=v=>v.slice(8,10)+"."+v.slice(5,7)+".";
 const n=v=>String(v).replace(/\B(?=(\d{3})+(?!\d))/g,".");
 const scopeLabel={league:"LIGA",all:"LIGA + TURNIERE",tournament:"TURNIERE"};
-export function drawDataScene(ctx,model,phase){
+export function drawDataScene(ctx,model,phase,{backgrounds=[]}={}){
  const type=model.view.type,state=type==="match-flow"?editorialFlowAt(model.flow,phase):dataViewAt(model,phase);
  ctx.save();ctx.globalAlpha=1;ctx.fillStyle=NAVY;ctx.fillRect(0,0,1080,1920);
+ const cover=image=>{if(!image?.naturalWidth||!image?.naturalHeight)return;const z=Math.max(1080/image.naturalWidth,1920/image.naturalHeight),w=image.naturalWidth*z,h=image.naturalHeight*z;ctx.drawImage(image,(1080-w)/2,(1920-h)/2,w,h);};
+ for(const image of backgrounds)cover(image);
+ if(backgrounds.length){ctx.fillStyle="rgba(0,20,50,.14)";ctx.fillRect(0,0,1080,1920);}
  function text(value,x,y,size=54,color=WHITE,width=936,align="left"){ctx.font='700 '+size+'px "SGHNMS Bebas"';ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline="middle";ctx.fillText(String(value),x,y,width);}
  function rect(x,y,w,h,color){if(w<=0||h<=0)return;ctx.fillStyle=color;ctx.fillRect(x,y,w,h);}
  function line(x1,y1,x2,y2,color=WHITE,width=7){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();}
@@ -50,21 +53,19 @@ export function drawDataScene(ctx,model,phase){
   text(recent.length?"LETZTE "+recent.length+" GEMELDETE ERGEBNISSE":"KEINE EINZELERGEBNISSE GEMELDET",72,1265,40,MUTED);
   recent.forEach((r,i)=>{const x=72+i*188,c=r.result==="W"?GREEN:r.result==="D"?GRAY:RED;rect(x,1310,174,90,c);text(r.own+":"+r.other,x+87,1355,46,NAVY,164,"center");text(shortDate(r.date),x+87,1430,32,MUTED,164,"center");});
  }else if(type==="match-flow"){
-  const clock=s=>Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0"),f=model.flow,accent=state.active?WHITE:RED;
+  const clock=s=>String(Math.floor(s/60)).padStart(2,"0")+":"+String(Math.floor(s%60)).padStart(2,"0"),pulse=(side)=>state.scorer===side?1+.1*(1-(1-state.pulse)*(1-state.pulse)):1;
   text(model.match.team,72,540,58,WHITE,816);text("GEGEN "+model.match.opponent,72,610,44,MUTED,816);
-  rect(72,685,816,310,"#172b48");rect(72,685,8,310,accent);
-  text(state.active?.label??clock(state.seconds),480,735,48,state.active?WHITE:MUTED,760,"center");
-  text(state.own+" : "+state.other,480,858,184,WHITE,760,"center");
-  const delta=state.own-state.other;text(delta===0?"GLEICHSTAND":delta>0?"SG +"+delta:"SG "+delta,480,950,44,delta>0?GREEN:delta<0?"#ff8b91":MUTED,760,"center");
-  const x=s=>92+780*s/f.seconds,max=Math.max(1,...f.goals.map(g=>Math.abs(g.own-g.other))),y=v=>1205-v/max*120;
-  line(92,1205,872,1205,MUTED,3);
-  for(const cp of state.checkpoints){const reached=cp.seconds<=state.seconds;line(x(cp.seconds),1070,x(cp.seconds),1340,reached?"#536a88":"#344d6c",3);text(String(Math.floor(cp.seconds/60))+"′",x(cp.seconds),1364,28,MUTED,80,"center");}
-  let prev={seconds:0,own:0,other:0};for(const g of state.goals){const old=prev.own-prev.other,next=g.own-g.other;line(x(prev.seconds),y(old),x(g.seconds),y(old),WHITE,6);line(x(g.seconds),y(old),x(g.seconds),y(next),WHITE,6);prev=g;}
-  line(x(prev.seconds),y(prev.own-prev.other),x(state.seconds),y(prev.own-prev.other),WHITE,6);
-  for(const cp of state.checkpoints.filter(cp=>cp.seconds<=state.seconds))dot(x(cp.seconds),y(cp.own-cp.other),cp===state.active?RED:MUTED);
-  dot(x(state.seconds),y(state.own-state.other),state.active?RED:GREEN);
-  text("TORDIFFERENZ AUS SG-SICHT",72,1410,34,MUTED,816);
-  text(f.quality==="warning"?"VERIFIZIERTE TORFOLGE · DATENWARNUNG":"VERIFIZIERTE TORFOLGE",72,1460,30,MUTED,816);
+  // Broadcast-like score count-up: one glance reveals both scores and game clock.
+  const cardY=710,cardH=410;rect(72,cardY,816,cardH,"rgba(0,31,68,.78)");rect(72,cardY,8,cardH,RED);
+  text("TORE SG",210,770,38,MUTED,240,"center");text("SPIELZEIT",480,770,38,MUTED,250,"center");text("TORE GEGNER",750,770,38,MUTED,250,"center");
+  const score=(value,x,side)=>{ctx.save();ctx.translate(x,930);const z=pulse(side);ctx.scale(z,z);text(value,0,0,196,WHITE,230,"center");ctx.restore();};
+  score(state.own,210,"own");score(state.other,750,"other");
+  text(clock(state.seconds),480,915,104,WHITE,260,"center");text("MIN",480,1000,36,MUTED,220,"center");
+  const delta=state.own-state.other,summary=state.active?.label??(delta===0?"GLEICHSTAND":delta>0?"SG FÜHRT MIT "+delta:"SG LIEGT "+Math.abs(delta)+" ZURÜCK");
+  rect(126,1175,708,116,state.active?RED:"rgba(255,255,255,.13)");text(summary,480,1233,state.active?48:42,WHITE,650,"center");
+  if(state.active?.kinds?.includes("lead-change"))text("FÜHRUNGSWECHSEL",480,1335,42,WHITE,650,"center");
+  else text("VERIFIZIERTE TORFOLGE",480,1335,34,MUTED,650,"center");
+  text("ZWISCHENSTOPPS: 10 · 20 · HZ · 40 · 50 MIN + FÜHRUNGSWECHSEL",72,1430,29,MUTED,816);
  }else if(type==="opponent-check"){
   const t=state.totals;
   text("GEGEN "+model.pair.opponent,72,540,58,MUTED);
@@ -106,22 +107,25 @@ export function drawDataScene(ctx,model,phase){
   const last=state.points.at(-1);text(last.date+" · "+last.label,72,1390,40,MUTED);text((last.value>0?"+":"")+last.value,1008,1390,60,WHITE,170,"right");
  }else if(type==="standings-line"){
   const s=model.standing,span=Math.max(14,Math.min(70,Math.ceil((s.lastDay-s.firstDay)/2))),left=132,right=824,top=760,bottom=1290;
-  // Stable rank scale, time window moves beneath the fixed current-position marker.
+  // Stable rank scale; a calendar window moves below the current-position marker.
+  // The curve connects observed points only. Dots remain visible to distinguish observations.
   const cursor=s.firstDay+Math.min(1,Math.max(0,phase)/.8)*(s.lastDay-s.firstDay),start=cursor-span,end=cursor;
   const x=d=>right+(d-cursor)*(right-left)/span,y=p=>top+(p-1)*(bottom-top)/Math.max(1,s.teamCount-1);
-  text(s.phaseName,72,515,43,MUTED,816);
-  text("PLATZ",72,610,42,MUTED);text(state.current.position,245,620,126,WHITE,200);
-  text(state.current.points+" PUNKTE",880,620,56,WHITE,360,"right");
-  for(let rank=1;rank<=s.teamCount;rank++){if(rank!==1&&rank!==s.teamCount&&rank!==state.current.position&&s.teamCount>10&&rank%2!==0)continue;line(left,y(rank),right,y(rank),"#405775",2);text(rank,88,y(rank),34,rank===state.current.position?WHITE:MUTED,44,"center");}
+  text(s.phaseName,72,515,43,MUTED,816);text("PLATZ",72,610,42,MUTED);text(state.current.position,245,620,126,WHITE,200);text(state.current.points+" PUNKTE",880,620,56,WHITE,360,"right");
+  for(let rank=1;rank<=s.teamCount;rank++){if(rank!==1&&rank!==s.teamCount&&rank!==state.current.position&&s.teamCount>10&&rank%2!==0)continue;line(left,y(rank),right,y(rank),"rgba(255,255,255,.18)",2);text(rank,88,y(rank),34,rank===state.current.position?WHITE:MUTED,44,"center");}
   ctx.save();ctx.beginPath();ctx.rect(left,top-12,right-left+12,bottom-top+24);ctx.clip();
-  const interval=span<=21?7:14;for(let day=Math.ceil(start/interval)*interval;day<=end;day+=interval)line(x(day),top,x(day),bottom,"#344d6c",2);
-  for(const [a,b] of state.segments)line(x(a.day),y(a.position),x(b.day),y(b.position),WHITE,9);
-  line(x(state.day),y(state.current.position),right,y(state.current.position),WHITE,9);
+  const interval=span<=21?7:14;for(let day=Math.ceil(start/interval)*interval;day<=end;day+=interval)line(x(day),top,x(day),bottom,"rgba(255,255,255,.11)",2);
+  const observed=state.visible.filter(p=>p.day>=start-span*.08);
+  if(observed.length){
+   ctx.strokeStyle=WHITE;ctx.lineWidth=9;ctx.lineCap="round";ctx.lineJoin="round";ctx.beginPath();ctx.moveTo(x(observed[0].day),y(observed[0].position));
+   for(let i=1;i<observed.length;i++){const a=observed[i-1],b=observed[i],ax=x(a.day),bx=x(b.day),mid=(ax+bx)/2;ctx.bezierCurveTo(mid,y(a.position),mid,y(b.position),bx,y(b.position));}
+   const last=observed.at(-1);if(last.day<state.day){const mid=(x(last.day)+right)/2;ctx.bezierCurveTo(mid,y(last.position),mid,y(state.current.position),right,y(state.current.position));}
+   ctx.stroke();
+  }
   for(const p of state.visible)if(p.day>=start)dot(x(p.day),y(p.position),MUTED);
   ctx.restore();line(right,top,right,bottom,RED,4);dot(right,y(state.current.position),RED);
   for(let day=Math.ceil(start/interval)*interval;day<=end-interval*.35;day+=interval)if(day>=s.firstDay)text(shortDate(dayISO(day)),x(day),1330,30,MUTED,100,"center");
-  text(shortDate(state.date),right,1330,36,WHITE,115,"center");
-  text(state.observed?"VERÖFFENTLICHTER STAND":"STAND VOM "+shortDate(state.current.date),72,1430,36,MUTED,816);
+  text(shortDate(state.date),right,1330,36,WHITE,115,"center");text(state.observed?"VERÖFFENTLICHTER STAND":"STAND VOM "+shortDate(state.current.date),72,1430,36,MUTED,816);
  }else if(type==="standings-table"){
   text(model.standing.phaseName,72,520,48,MUTED);text("DATUM",90,625,40,MUTED);text("PLATZ",460,625,40,MUTED);text("PUNKTE",990,625,40,MUTED,180,"right");
   state.visible.slice(-6).forEach((p,i)=>{const y=705+i*110;rect(72,y-43,936,92,i%2?"#2b466c":"#294263");text(shortDate(p.date),90,y,56);text(p.position,460,y,56);text(p.points,990,y,56,WHITE,200,"right");});
