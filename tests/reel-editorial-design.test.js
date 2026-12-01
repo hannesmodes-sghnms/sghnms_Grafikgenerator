@@ -14,7 +14,7 @@ test("editorial recommendations expose duration in seconds before and after adop
  assert.match(html,/id="story-seconds"[^>]*value="6"/);
  assert.match(html,/id="scene-data-seconds"[^>]*value="6"/);
  assert.doesNotMatch(html,/class="advanced-only"[^>]*>Dauer \(Sekunden\)<input id="scene-data-seconds"/);
- assert.match(app,/recommendedStorySeconds=item=>item\?\.view\?\.type==="match-flow"\?10:6/);
+ assert.match(app,/recommendedStorySeconds=item=>Number\(item\?\.recommendedSeconds\)\|\|\(item\?\.view\?\.type==="match-flow"\?10:6\)/);
  assert.match(app,/durationFrames:secondsToFrames\(\$\("story-seconds"\)\.value,"Dauer"\)/);
  assert.match(app,/\$\("scene-data-seconds"\)\.value=String\(s\.durationFrames\/FPS\)/);
  assert.match(app,/durationFrames:secondsToFrames\(\$\("scene-data-seconds"\)\.value,"Dauer"\)/);
