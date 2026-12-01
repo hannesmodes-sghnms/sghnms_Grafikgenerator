@@ -89,7 +89,7 @@ export function planTemplate(raw,{targetFrames=null,minimumTotal=FPS}={}){
   const layout=g.length>1?"collage":video||cfg.id==="documentary"?"contain":cfg.layout;
   // Only default to styled transitions between still-image groups, not across native clips.
   const next=groups[i+1],stillPair=!video&&next?.[0].kind==="image";
-  const transition=cfg.version>=2&&stillPair?({"dynamic-sports":i%2?"slide":"cut",documentary:"crossfade","photo-collage":"wipe","cinematic-parallax":"crossfade",editorial:"crossfade","product-showcase":"motion-blur"})[cfg.id]:"cut";
+  const transition=cfg.version>=2&&stillPair?({"dynamic-sports":i%2?"motion-blur":"cut",documentary:"crossfade","photo-collage":"crossfade","cinematic-parallax":"crossfade",editorial:"crossfade","product-showcase":"motion-blur"})[cfg.id]:"cut";
   const creative=!video&&cfg.id==="editorial"?{composition:"editorial",mask:"reveal"}:!video&&cfg.id==="product-showcase"?{composition:"product",mask:"rounded",motionBlur:true}:{};
   return {...s,mediaRefs:g.map(m=>m.id),layout:{type:layout,focusX:.5,focusY:.5,...creative},motion:{type,direction,intensity:type==="none"?0:cfg.intensity},transitionOut:{type:transition}};
  });

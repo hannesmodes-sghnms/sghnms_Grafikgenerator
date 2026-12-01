@@ -1,0 +1,65 @@
+name: Reel first-time UX flow
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'public/reels/index.html'
+      - 'public/reels/app.js'
+      - 'public/reels/app.css'
+      - 'public/reels/engine/templates.js'
+      - 'public/reels/engine/render.js'
+      - 'public/reels/engine/data-render.js'
+      - 'public/reels/engine/match-flow.js'
+      - 'scripts/probe-reel-ux-flow.cjs'
+      - '.github/workflows/reel-ux-flow.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: reel-ux-flow-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  first-time-flow:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build exact local Pages artifact without refresh
+        run: |
+          npm ci --no-audit --no-fund
+          npm run prepare:static
+          npm run prepare:pages
+          # UX smoke uses image-only media and production UI/data renderer. A complete
+          # offline inference/codec pack is a separate PWA gate and may depend on
+          # transient upstream downloads.
+          test -f dist/reels/index.html
+          test -f dist/reels/app.js
+          test -f dist/assets/canva/slide-bg.png
+          test -f dist/assets/sghnms_images/sghnms_bg.png
+          test ! -e dist/vendor/reel-heic
+          git diff --exit-code HEAD -- public/data
+      - name: Install browser API
+        run: |
+          npm install --prefix "$RUNNER_TEMP/reel-ux" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          test -x /usr/bin/google-chrome || test -x /opt/google/chrome/google-chrome
+      - name: Simulate first-time media and data workflows
+        env:
+          PLAYWRIGHT_PATH: ${{ runner.temp }}/reel-ux/node_modules/playwright
+        run: |
+          node --check scripts/probe-reel-ux-flow.cjs
+          node scripts/probe-reel-ux-flow.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reel-first-time-ux-evidence
+          path: |
+            reel-ux-flow.json
+            reel-ux-desktop.png
+            reel-ux-mobile.png
+            reel-ux-preview.png
+            reel-ux-flow-countup.png
+            reel-ux-standings.png
+          retention-days: 7
