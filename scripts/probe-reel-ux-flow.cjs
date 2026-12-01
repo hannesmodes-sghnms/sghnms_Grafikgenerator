@@ -64,6 +64,13 @@ async function main(){
    return {flowPhase};
   });
   report.dataVisuals=visual;checkpoint();
+  const edoUmlauts=await p.evaluate(async()=>{
+   const {loadEdo,drawEdo}=await import("/reel-poc/shared/edo.js");await loadEdo();
+   const c=document.createElement("canvas");c.width=1080;c.height=320;const x=c.getContext("2d");x.fillStyle="#20385b";x.fillRect(0,0,c.width,c.height);drawEdo(x,"ÄÖÜ äöü",540,160,120,980);
+   const d=x.getImageData(0,0,c.width,c.height).data;let white=0;for(let i=0;i<d.length;i+=4)if(d[i]>250&&d[i+1]>250&&d[i+2]>250)white++;
+   return {registered:document.fonts.check('120px "SGHNMS Edo"'),white};
+  });assert.equal(edoUmlauts.registered,true);assert.ok(edoUmlauts.white>1000,"Patched Edo umlauts must render visible pixels");report.edoUmlauts=edoUmlauts;checkpoint();
+
   await p.locator("#ux-flow-visual").screenshot({path:"reel-ux-flow-countup.png"});
   await p.locator("#ux-standings-visual").screenshot({path:"reel-ux-standings.png"});
   // New data-only project: the normal editorial path is filter -> game -> count-up.
