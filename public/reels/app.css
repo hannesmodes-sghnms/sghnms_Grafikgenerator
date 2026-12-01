@@ -110,3 +110,9 @@
  .scene-editor-head{align-items:stretch;flex-direction:column}
  #scene-preview-play{width:100%}
 }
+
+#scene-trim-preview{display:block;width:100%;max-height:360px;background:#000;border-radius:10px;margin:8px 0 10px}
+.trim-mark-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.trim-mark-actions button{background:#fff;color:var(--navy);border-color:var(--line)}
+#editor[data-advanced="false"] #scene-form[data-kind="video"] #scene-photo-fields{display:none!important}
+#editor[data-advanced="false"] #scene-form[data-kind="video"] .scene-transition-field{display:none!important}
