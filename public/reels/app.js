@@ -536,6 +536,9 @@ export async function start({root=document,packVersion=document.querySelector('m
   clearDrafts();$("draft-seconds").value="";$("crop-report").textContent="";$("depth-report").textContent="";hideDepth();
   $("editor").hidden=!current;if(!current){clearOutput();sceneId=null;$("scene-form").hidden=true;$("text-form").hidden=true;return;}const p=current.project,t=compileTimeline(p);resetPreview(t);dataDisplay({teams:true});
   $("editor").dataset.content=p.template.id==="data-motion"?"data":"media";
+  const dataSection=$("production-data"),mediaSection=$("production-media"),draftPanel=$("draft-title").closest(".draft-panel");
+  if(p.template.id==="data-motion"){if(dataSection.nextElementSibling!==mediaSection)mediaSection.before(dataSection);}
+  else if(draftPanel.nextElementSibling!==dataSection)draftPanel.after(dataSection);
   $("production-next").textContent=t.totalFrames?"Dein Reel steht. Prüfe die Vorschau, passe Szenen bei Bedarf an und exportiere Video und Cover.":p.template.id==="data-motion"?"Wähle SG-Daten oder einen Themenvorschlag. Erstelle daraus eine Szene oder drei Entwürfe.":p.media.length?"Deine Medien sind bereit. Erstelle jetzt drei Entwürfe und wähle deinen Favoriten.":"Füge Fotos oder Videos hinzu. Anschließend erstellen wir drei Entwürfe.";
   for(const button of $("editor").querySelectorAll("[data-jump]")){button.onclick=()=>{const id=button.dataset.jump,target=$(id==="drop-zone"&&p.template.id==="data-motion"?"data-kind":id);target.scrollIntoView({block:"start"});if(target.matches("input,select,button"))target.focus({preventScroll:true});};}
   $("project-title").textContent=p.title;$("rename").value=p.title;$("project-summary").textContent=p.media.length+" Medien · "+p.scenes.length+" Szenen · "+(t.totalFrames/30).toLocaleString("de-DE",{maximumFractionDigits:2})+" s";
