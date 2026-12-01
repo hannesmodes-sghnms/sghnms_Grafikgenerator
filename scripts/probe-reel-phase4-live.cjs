@@ -56,7 +56,7 @@ async function waitLiveData(page,flows){
 }
 async function uiCase(browser,viewport,contracts,qaImage){
  const ctx=await browser.newContext({viewport,timezoneId:"Europe/Berlin",acceptDownloads:true,serviceWorkers:"allow"});
- const page=await ctx.newPage(),errors=[],requests=[],badResponses=[];
+ const page=await ctx.newPage(),errors=[],requests=[],badResponses=[];await page.addInitScript(()=>{try{sessionStorage.setItem("reel-advanced","1")}catch{}});
  page.on("pageerror",e=>errors.push(e.message));
  page.on("request",r=>requests.push(r.url()));
  page.on("response",r=>{if(r.status()>=400&&r.url().startsWith(live))badResponses.push({status:r.status(),url:r.url()});});
