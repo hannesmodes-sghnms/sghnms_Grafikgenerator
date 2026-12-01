@@ -14,7 +14,7 @@ const modelHash="fcf51f1b230362b28690bb9d1809bf0431f29cad20534e3f589bd7285547f20
 const modelDir=path.join(dir,"models","depth-anything-v2-small");
 const weights=path.join(modelDir,"onnx","model_quantized.onnx");
 const hash=b=>createHash("sha256").update(b).digest("hex");
-const files=["runtime/ort.webgpu.bundle.min.mjs","runtime/ort-wasm-simd-threaded.jsep.mjs","runtime/ort-wasm-simd-threaded.jsep.wasm","licenses/onnxruntime-LICENSE","licenses/onnxruntime-ThirdPartyNotices.txt","licenses/model-LICENSE","models/depth-anything-v2-small/config.json","models/depth-anything-v2-small/preprocessor_config.json","models/depth-anything-v2-small/README.md","NOTICE.md"];
+const files=["runtime/ort.webgpu.bundle.min.mjs","runtime/ort-wasm-simd-threaded.jsep.mjs","runtime/ort-wasm-simd-threaded.jsep.wasm","runtime/ort.wasm.bundle.min.mjs","runtime/ort-wasm-simd-threaded.mjs","runtime/ort-wasm-simd-threaded.wasm","licenses/onnxruntime-LICENSE","licenses/onnxruntime-ThirdPartyNotices.txt","licenses/model-LICENSE","models/depth-anything-v2-small/config.json","models/depth-anything-v2-small/preprocessor_config.json","models/depth-anything-v2-small/README.md","NOTICE.md"];
 async function pack(spec,where){
   await fs.mkdir(where,{recursive:true});
   const npm=process.platform==="win32"?"npm.cmd":"npm";
@@ -46,7 +46,7 @@ async function valid(){
   try{
     if(hash(await fs.readFile(weights))!==modelHash)return false;
     const manifest=JSON.parse(await fs.readFile(path.join(dir,"manifest.json"),"utf8"));
-    if(manifest.revision!==revision||manifest.ort!==ortVersion||manifest.runtime!=="direct-ort-v2")return false;
+    if(manifest.revision!==revision||manifest.ort!==ortVersion||manifest.runtime!=="direct-ort-v3")return false;
     for(const f of files){const bytes=await fs.readFile(path.join(dir,f));if(!bytes.length||hash(bytes)!==manifest.sha256[f])return false;}
     return true;
   }catch{return false;}
@@ -56,7 +56,7 @@ if(!(await valid())){
   const temp=await fs.mkdtemp(path.join(os.tmpdir(),"sgh-depth-"));
   try{
     const ort=await pack("onnxruntime-web@"+ortVersion,path.join(temp,"ort"));
-    for(const f of ["ort.webgpu.bundle.min.mjs","ort-wasm-simd-threaded.jsep.mjs","ort-wasm-simd-threaded.jsep.wasm"]){
+    for(const f of ["ort.webgpu.bundle.min.mjs","ort-wasm-simd-threaded.jsep.mjs","ort-wasm-simd-threaded.jsep.wasm","ort.wasm.bundle.min.mjs","ort-wasm-simd-threaded.mjs","ort-wasm-simd-threaded.wasm"]){
       await copy(path.join(ort.root,"dist",f),path.join(dir,"runtime",f));
     }
     const modelRoot="https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/"+revision+"/";
@@ -70,10 +70,10 @@ if(!(await valid())){
     const failed=results.find(r=>r.status==="rejected");if(failed)throw failed.reason;
     const cfg=JSON.parse(await fs.readFile(path.join(modelDir,"preprocessor_config.json"),"utf8"));
     if(cfg.image_processor_type!=="DPTImageProcessor"||cfg.ensure_multiple_of!==14||cfg.size?.width!==518||cfg.size?.height!==518||!cfg.keep_aspect_ratio||!cfg.do_normalize||!cfg.do_rescale)throw Error("Unexpected model preprocessing contract");
-    const notice="Depth Anything V2 Small (Apache-2.0), ONNX Community conversion at "+revision+"; https://huggingface.co/onnx-community/depth-anything-v2-small/tree/"+revision+"\nONNX Runtime Web "+ortVersion+" (MIT and third-party notices): https://github.com/microsoft/onnxruntime/tree/v"+ortVersion+"\nOfficial release notices and unmodified browser bundle. See licenses/ and model card.\n";
+    const notice="Depth Anything V2 Small (Apache-2.0), ONNX Community conversion at "+revision+"; https://huggingface.co/onnx-community/depth-anything-v2-small/tree/"+revision+"\nONNX Runtime Web "+ortVersion+" (MIT and third-party notices): https://github.com/microsoft/onnxruntime/tree/v"+ortVersion+"\nOfficial release notices and unmodified WASM-only and experimental WebGPU browser bundles. See licenses/ and model card.\n";
     await fs.writeFile(path.join(dir,"NOTICE.md"),notice);
     const sha256={};for(const f of files)sha256[f]=hash(await fs.readFile(path.join(dir,f)));
-    await fs.writeFile(path.join(dir,"manifest.json"),JSON.stringify({revision,ort:ortVersion,runtime:"direct-ort-v2",npmIntegrity:ort.integrity,modelHash,sha256},null,2));
+    await fs.writeFile(path.join(dir,"manifest.json"),JSON.stringify({revision,ort:ortVersion,runtime:"direct-ort-v3",npmIntegrity:ort.integrity,modelHash,sha256},null,2));
     if(!(await valid()))throw Error("Depth asset validation failed");
   }finally{await fs.rm(temp,{recursive:true,force:true});}
 }
