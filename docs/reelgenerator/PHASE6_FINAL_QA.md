@@ -22,12 +22,12 @@ Status: started, not accepted. The owner has authorized Phase 6, not public rele
 | ACC-02 | Partial | #87 16/16 valid exports, 7/16 within 120s on virtual hardware; early Mac/Android PoCs not current production editor. Define and test exact current reference workload on physical device. |
 | ACC-03 | Partial | Chrome, Firefox and WebKit CI passed; #120 resolved the WebKit depth timeout. Physical Windows/macOS/iOS/iPadOS/Android and touch tests remain open. |
 | ACC-04 | Open | Real SG portrait, action, team, hall, merch, data and sponsor visual review; confirm relative-depth mask/other documented design limitations. |
-| ACC-05 | Partial | Phase 5 integrated offline tests had zero origin requests; real installed-device storage eviction/update and final repeat remain open. |
-| ACC-06 | Partial | Prior local-only network evidence; final integrated privacy review, no new personal/youth data. |
+| ACC-05 | Technical evidence | #122 offline lifecycle and mixed-project export passed; actual installed-device storage eviction/update remain open. |
+| ACC-06 | Technical evidence | #122 zero network traffic and actual diagnostic redaction passed; no new personal/youth data. Final packaging regression pending. |
 | ACC-07 | Technical evidence | #121 all 24 graphics cases, PNG/ZIP and lazy isolation passed against the existing published read-only data; repeat if dependencies change or at final candidate. |
 | ACC-08 | Partial | No paid service in architecture; final dependency/hosting/Actions limits review. |
 | ACC-09 | Blocked external | Actual authorized Instagram Reel/Story upload, recompression and cover/safe zones still untested. |
-| ACC-10 | Partial | Reopen, frozen depth/data and earlier repeat benchmarks passed in scope; final mixed-project reproducibility pending. |
+| ACC-10 | Technical evidence | #122 repeated offline mixed project, originals, frozen data and depth unchanged, identical decoded cover; physical repeat remains open. |
 
 ## 6A candidate — focused browser matrix
 
@@ -87,6 +87,20 @@ Reuse the successful unchanged-production evidence from #121:
 The existing PWA test is extended, not duplicated, to check ACC-05/06/10 together in one integrated mixed 5-second project: three independently frozen data scenes, one real locally inferred 3D photo scene and one local video scene. The origin is shut down, the browser is offline, and all resources must come from the already provisioned pack. Verify the actual project store, fixed seed/template version, unchanged original and depth SHA-256 hashes, 150 exact frames (including 30 parallax and 30 video), reuse of the frozen depth map without recomputation, two independently decoded AVC files with mean decoded RGB delta <=2/255, identical decoded full-resolution PNG cover pixels, and unchanged snapshots even after a newer normalized results catalog is installed locally and the project is reopened. Exercise the actual shareable diagnostic JSON download and check that synthetic project/title/text/file/ID/hash canaries are absent. Assert zero origin hits, external requests, non-GET requests and page errors through the end of the extended test. This is a technical CI gate, not evidence of physical device installation, Instagram or legal clearance.
 
 No application/runtime/worker or graphics code changes; no new dependencies, paid infrastructure, uploads or data refresh. No public release authorization. New 6C results pending.
+
+## 6C result — offline mixed reproducibility passed
+
+PR #122 merged as `b89789abee94948dd24b8b94f93a42fc48927ac7`. All applicable checks passed on head `3eda24e17eb3bbbdb02ef5f9a9795a16e79127ba`. [PWA run 46624777459](https://github.com/hannesmodes-sghnms/sghnms_Grafikgenerator/actions/runs/46624777459) / job 142563567872: 150 frames, three data scenes, 30 parallax frames and 30 video frames; actual offline export twice (11.942 s / 11.791 s), decoded mean RGB delta 0.036924/255 and maximum 4/255, identical decoded cover, original and depth SHA-256 and frozen project unchanged despite newer normalized catalog, no re-inference. User-facing diagnostic redaction passed. Zero origin hits, external/non-GET requests and page errors. The test compares decoded RGB downscaled to 64 × 112 and full-resolution decoded cover, not byte-identical MP4 or proof of visual quality on every device. Root PWA corrupt update, repair and in-flight export protection passed. Physical device acceptance stays open.
+
+## 6D candidate — release packaging, operating costs and manual acceptance
+
+[Physical device and editorial acceptance protocol](PHASE6_DEVICE_ACCEPTANCE.md) defines a proposed Mac/Chrome reference device (owner confirmation and actual test pending), a 15s/450-frame standard workload and the specification's 30s real-media comparison, exact timings, format/codec matrix, local-only evidence, and real Instagram Reel/Story checks. No actual device or Instagram results inferred.
+
+Artifact audit: the Mediabunny corresponding-source NOTICE was present in Pages but omitted from both offline manifests; add it, plus the Depth Anything model card to the PoC manifest. No application logic, models, encoder settings, graphics, release flag or deployment cadence changes. New static audit verifies exact pack hashes, matching worker and HTML versions, published license/notices and source copies, pinned Mediabunny/YOLOX/Depth weights, the allowed WASM binary inventory, absent HEIC WASM, one production PWA and measured total Pages size. This is a technical distribution check, not legal clearance. Packaging changes require fresh applicable regular CI (including extended #122 PWA and graphics isolation). The final technical run is pending.
+
+Operating review (2026-12-01): public repository verified via GitHub API (reported size 128357 KB), standard Linux/macOS GitHub-hosted CI; no new paid API, rendering host, runtime CDN or subscription required. Official [Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits): site max 1 GB, soft monthly bandwidth 100 GB, deploy timeout 10 min. [Actions billing](https://docs.github.com/en/actions/concepts/billing-and-usage): standard hosted runner compute in public repositories free; storage, larger runners, private repositories and Codespaces have separate rules. Actual billing, monthly site bandwidth and deployment metrics not available in this audit. Previous application pack 45,180,942 bytes before the notice change. Audit measures exact new artifact; retain no-refresh builds, short-lived technical reports and selective CI. No claim of unlimited free hosting or blanket approval of commercial/SaaS use. Review intended usage against Pages terms; no paid services introduced.
+
+Legal and scope decisions remain explicit: see LICENSE_INVENTORY.md and PHASE3_ACCEPTANCE_GATE.md. No HEIC WASM in Pages. Existing public evaluation-branch distribution question, native codec patents, model provenance and sponsor/media rights remain unresolved; no legal clearance inferred. No public release authorization.
 
 ## Unresolved scope / rights
 
