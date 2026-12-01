@@ -501,7 +501,7 @@ async function main(){
     }
    }return output;
   },{testResults,testStandings});
-  assert.equal(charts.length,10);for(const row of charts){assert.deepEqual(row.last.stripe,[207,61,72,255],row.type);assert.ok(row.first.opaque&&row.last.opaque&&row.last.nonBackground>1000,row.type);assert.notEqual(row.first.hash,row.last.hash,row.type);}
+  assert.equal(charts.length,10);for(const row of charts){assert.deepEqual(row.last.stripe,[191,11,15,255],row.type);assert.ok(row.first.opaque&&row.last.opaque&&row.last.nonBackground>1000,row.type);assert.notEqual(row.first.hash,row.last.hash,row.type);}
   // Data-only project generated as a normal draft, adopted, edited and exported.
   await p.locator("#draft-template").selectOption("data-motion");await p.locator("#draft-template-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Template für neue Entwürfe gespeichert."&&!document.getElementById("draft-generate").disabled);
   await p.locator("#draft-seconds").fill("1");await p.locator("#draft-generate").click();await p.waitForFunction(()=>!document.getElementById("draft-apply").disabled);assert.equal(await p.locator("#draft-select option").count(),3);
