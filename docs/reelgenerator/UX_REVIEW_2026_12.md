@@ -16,6 +16,8 @@ Research inputs:
 - Flourish chart framework: choose the visual from the story, mobile first, animate change smoothly and briefly: https://flourish.studio/learn/chart-types/
 - Datawrapper line-chart guidance: smoothing can distort; show observation markers when dates/intervals matter: https://www.datawrapper.de/blog/line-charts
 - Meta Reels creative essentials: vertical 9:16, audio and key elements in safe zones: https://business.facebook.com/business/learn/video/reels-best-practices
+- Current sports-score pattern reference (secondary source, not a platform standard): big score, clock/status, restrained context and readable final hold: https://www.videotto.com/blog/animated-sports-score-and-stat-graphics
+- Broadcast scoreboard information hierarchy: team identity, score, clock/period and game state should be understood at a glance: https://www.ligrsystems.com/blog/sports-scoreboard-graphics
 
 ## Priority catalogue
 
