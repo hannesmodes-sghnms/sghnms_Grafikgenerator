@@ -32,7 +32,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  const status=s=>$("status").textContent=s;
  function setAdvanced(value){advancedMode=!!value;try{sessionStorage.setItem("reel-advanced",advancedMode?"1":"0")}catch{}if($("editor"))$("editor").dataset.advanced=advancedMode?"true":"false";if($("advanced-toggle"))$("advanced-toggle").textContent=advancedMode?"Standardansicht":"Erweiterte Einstellungen";}
  function jump(target){const el=typeof target==="string"?$(target):target;if(!el)return;el.scrollIntoView({block:"start",behavior:"smooth"});if(el.matches("input,select,textarea,button"))el.focus({preventScroll:true});}
- function openSceneEditor(id,mode="scene"){if(busy)return;sceneSettings(id);controls();jump(mode==="trim"?$("scene-video-settings"):mode==="text"?$("text-form"):$("scene-form"));}
+ function openSceneEditor(id,mode="scene"){sceneSettings(id);controls();jump(mode==="trim"?$("scene-video-settings"):mode==="text"?$("text-form"):$("scene-form"));}
  function clipClock(frame){const seconds=Math.max(0,frame/30),m=Math.floor(seconds/60),s=seconds-m*60;return m+":"+s.toLocaleString("de-DE",{minimumIntegerDigits:2,minimumFractionDigits:s%1?1:0,maximumFractionDigits:1});}
  function workflowState(p,t){
   const hasContent=!!(p.media.length||p.dataSnapshot||p.scenes.some(s=>s.dataView)),hasScenes=!!p.scenes.length,video=p.scenes.find(s=>s.trim);
