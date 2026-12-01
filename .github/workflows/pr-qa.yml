@@ -200,7 +200,18 @@ jobs:
         env:
           CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          if git diff --name-only "$CI_BASE_SHA" HEAD -- | grep -Eq '^(public/assets/fonts/edo\.ttf|public/reel-poc/shared/edo\.js|scripts/(patch-edo-umlauts\.js|prepare-static\.js|probe-reel-edo\.cjs))
+          if git diff --name-only "$CI_BASE_SHA" HEAD -- | grep -Eq 'public/assets/fonts/edo\.ttf|public/reel-poc/shared/edo\.js|scripts/(patch-edo-umlauts\.js|prepare-static\.js|probe-reel-edo\.cjs)'; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Edo actual font, umlauts and cover export
+        if: github.head_ref == 'spike/reel-edo' || steps.edo-impact.outputs.changed == 'true'
+        timeout-minutes: 5
+        run: |
+          npm install --prefix "$RUNNER_TEMP/edo-probe" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          export PLAYWRIGHT_PATH="$RUNNER_TEMP/edo-probe/node_modules/playwright"
+          node scripts/probe-reel-edo.cjs
 
   cross-browser:
     name: Browser evidence / ${{ matrix.browser }} / ${{ matrix.os }}
