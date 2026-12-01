@@ -19,3 +19,26 @@ test("projects can be deleted from the project list and from the open project",(
  assert.match(app,/button\("Löschen",\(\)=>task\(\(\)=>removeProject\(p\.projectId,p\.revision,p\.title\)\),"danger"\)/);
  assert.match(app,/deleteProject\(projectId,revision\)/);
 });
+
+
+test("result count-up is selected directly from the current filters without exposing snapshot mechanics",()=>{
+ assert.match(html,/id="result-countup"[^>]*>[sS]*id="result-countup-match"[sS]*Score Count-up[sS]*id="result-countup-seconds"/);
+ assert.match(html,/id="result-countup-seconds"[^>]*value="6"/);
+ assert.match(html,/<div class="actions advanced-only"><button id="data-freeze"/);
+ assert.match(html,/<fieldset class="advanced-only"><legend>Weitere Datenvisualisierungen/);
+ assert.doesNotMatch(html,/Dauer \(Frames, 30 = 1 s\)/);
+ assert.match(app,/function resultRows\(\).*selectData\(catalogs\.results,dataFilter\(\)\)/s);
+ assert.match(app,/const snapshot=normalizeDataSnapshot\(\{\.\.\.full,rows:\[row\]\}\)/);
+ assert.match(app,/dataView=\{type:"result",key:matchId,snapshot/);
+ assert.match(app,/secondsToFrames\(\$\("result-countup-seconds"\)\.value,"Dauer"\)/);
+});
+
+test("visible data-reel duration inputs use seconds while the renderer keeps frame timing internally",()=>{
+ for(const id of ["wrapped-frames","upcoming-frames","manual-frames","data-scene-frames"]){
+  assert.match(html,new RegExp('Dauer[^<]*\\(Sekunden\\)<input id="'+id+'"'));
+ }
+ assert.match(app,/secondsToFrames\(\$\("wrapped-frames"\)\.value/);
+ assert.match(app,/secondsToFrames\(\$\("upcoming-frames"\)\.value/);
+ assert.match(app,/secondsToFrames\(\$\("manual-frames"\)\.value/);
+ assert.match(app,/secondsToFrames\(\$\("data-scene-frames"\)\.value/);
+});
