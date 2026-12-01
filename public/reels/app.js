@@ -27,7 +27,7 @@ import {exportDiagnostic} from "./engine/diagnostics.js";
 const uid=()=>crypto.randomUUID(),size=n=>new Intl.NumberFormat("de-DE",{maximumFractionDigits:2}).format(n/1048576)+" MiB";
 export async function start({root=document,packVersion=document.querySelector('meta[name="reel-app-pack"]')?.content}={}){
  const $=id=>root.getElementById(id);
- let current=null,busy=false,controller=null,downloadUrl=null,drafts=[],draftRevision=null,sceneId=null,dragged=null,draftDepth=new Map(),scrubTimer=null,scrubbing=false,scrubWanted=0,selection=new Set(),selectionProject=null,positioning=false,presets=[],depthGuidance=null,advancedMode=(()=>{try{return sessionStorage.getItem("reel-advanced")==="1"}catch{return false}})(),previewSeen=false,previewProject=null,trimPreviewUrl=null,trimPreviewToken=0;
+ let current=null,busy=false,controller=null,downloadUrl=null,drafts=[],draftRevision=null,sceneId=null,dragged=null,draftDepth=new Map(),scrubTimer=null,scrubbing=false,scrubWanted=0,selection=new Set(),selectionProject=null,positioning=false,presets=[],depthGuidance=null,advancedMode=(()=>{try{return sessionStorage.getItem("reel-advanced")==="1"}catch{return false}})(),previewSeen=false,previewStage=false,previewProject=null,trimPreviewUrl=null,trimPreviewToken=0;
  const kinds=["results","standings","coverage","quality","flows"],catalogs=Object.fromEntries(kinds.map(k=>[k,loadDataCatalog(k)])),catalogStates=Object.fromEntries(kinds.map(k=>[k,"Lokaler Stand"]));let dataBusy=false;
  const status=s=>$("status").textContent=s;
  function setAdvanced(value){advancedMode=!!value;try{sessionStorage.setItem("reel-advanced",advancedMode?"1":"0")}catch{}if($("editor"))$("editor").dataset.advanced=advancedMode?"true":"false";if($("advanced-toggle"))$("advanced-toggle").textContent=advancedMode?"Standardansicht":"Erweiterte Einstellungen";}
@@ -36,12 +36,13 @@ export async function start({root=document,packVersion=document.querySelector('m
  function clipClock(frame){const seconds=Math.max(0,frame/30),m=Math.floor(seconds/60),s=seconds-m*60;return m+":"+s.toLocaleString("de-DE",{minimumIntegerDigits:2,minimumFractionDigits:s%1?1:0,maximumFractionDigits:1});}
  function workflowState(p,t){
   const hasContent=!!(p.media.length||p.dataSnapshot||p.scenes.some(s=>s.dataView)),hasScenes=!!p.scenes.length,video=p.scenes.find(s=>s.trim);
-  const step=!hasContent?1:!hasScenes?2:!previewSeen?3:5;
-  for(const button of $("editor").querySelectorAll(".workflow-nav [data-step]")){const n=Number(button.dataset.step);button.classList.toggle("current",n===step);button.classList.toggle("done",n<step);button.disabled=(n===2&&!hasContent)||(n>=3&&!hasScenes);}
-  const primary=$("workflow-primary");
+  const step=!hasContent?1:!hasScenes?2:previewSeen?5:previewStage?4:3;
+  for(const button of $("editor").querySelectorAll(".workflow-nav [data-step]")){const n=Number(button.dataset.step);button.classList.toggle("current",n===step);button.classList.toggle("done",n<step);button.disabled=busy||(n===2&&!hasContent)||(n>=3&&!hasScenes);}
+  const primary=$("workflow-primary");primary.disabled=busy;
   if(step===1){primary.textContent=p.template.id==="data-motion"?"SG-Daten auswählen":"Medien auswählen";primary.onclick=()=>p.template.id==="data-motion"?($("production-data").open=true,jump("data-kind")):$("files").click();}
   else if(step===2){primary.textContent="Entwürfe erstellen";primary.onclick=()=>{if(!$("draft-generate").disabled)$("draft-generate").click();else jump(p.template.id==="data-motion"?"production-data":"draft-title");};}
-  else if(step===3){primary.textContent=video?"Videoausschnitte prüfen":"Szenen prüfen";primary.onclick=()=>video?openSceneEditor(video.id,"trim"):p.scenes[0]?openSceneEditor(p.scenes[0].id):jump("scenes");}
+  else if(step===3){primary.textContent="Zur Vorschau";primary.onclick=()=>{previewStage=true;workflowState(p,t);jump("preview-title");};}
+  else if(step===4){primary.textContent="Reel ansehen";primary.onclick=()=>{if(!$("preview-play").disabled)$("preview-play").click();};}
   else{primary.textContent="Reel exportieren";primary.onclick=()=>jump("export-title");}
   $("production-next").textContent=step===1?"Inhalt auswählen.":step===2?"Entwurf erstellen.":step===3?"Szenen prüfen.":"Export bereit.";
  }
@@ -571,14 +572,14 @@ export async function start({root=document,packVersion=document.querySelector('m
  function render(){
   positioning=false;positionMarker();if(selectionProject!==current?.project.projectId){selection.clear();selectionProject=current?.project.projectId;}selection=new Set([...selection].filter(id=>current?.project.scenes.some(s=>s.id===id&&!s.locked)));renderHistory();
   clearDrafts();$("draft-seconds").value="";$("crop-report").textContent="";$("depth-report").textContent="";hideDepth();
-  $("editor").hidden=!current;if(!current){clearOutput();clearTrimPreview();sceneId=null;$("scene-form").hidden=true;$("text-form").hidden=true;return;}const p=current.project,t=compileTimeline(p);if(previewProject!==p.projectId){previewProject=p.projectId;previewSeen=false;}setAdvanced(advancedMode);resetPreview(t);dataDisplay({teams:true});
+  $("editor").hidden=!current;if(!current){clearOutput();clearTrimPreview();sceneId=null;$("scene-form").hidden=true;$("text-form").hidden=true;return;}const p=current.project,t=compileTimeline(p);if(previewProject!==p.projectId){previewProject=p.projectId;previewSeen=false;previewStage=false;}setAdvanced(advancedMode);resetPreview(t);dataDisplay({teams:true});
   $("editor").dataset.content=p.template.id==="data-motion"?"data":"media";
   const dataSection=$("production-data"),mediaSection=$("production-media"),draftPanel=$("draft-title").closest(".draft-panel");
   if(dataSection.dataset.projectId!==p.projectId){dataSection.open=p.template.id==="data-motion";dataSection.dataset.projectId=p.projectId;}
   if(p.template.id==="data-motion"){if(dataSection.nextElementSibling!==mediaSection)mediaSection.before(dataSection);}
   else if(draftPanel.nextElementSibling!==dataSection)draftPanel.after(dataSection);
   workflowState(p,t);
-  for(const button of $("editor").querySelectorAll("[data-jump]")){button.onclick=()=>{const id=button.dataset.jump;if(id==="data-kind")dataSection.open=true;const target=$(id==="drop-zone"&&p.template.id==="data-motion"?"data-kind":id);if(target?.closest("#production-data"))dataSection.open=true;jump(target);};}
+  for(const button of $("editor").querySelectorAll("[data-jump]")){button.onclick=()=>{const id=button.dataset.jump;if(id==="data-kind")dataSection.open=true;const target=$(id==="drop-zone"&&p.template.id==="data-motion"?"data-kind":id);if(target?.closest("#production-data"))dataSection.open=true;if(button.dataset.step==="4"){previewStage=true;workflowState(p,t);}jump(target);};}
   $("project-title").textContent=p.title;$("rename").value=p.title;$("project-summary").textContent=p.media.length+" Medien · "+p.scenes.length+" Szenen · "+(t.totalFrames/30).toLocaleString("de-DE",{maximumFractionDigits:2})+" s";
   $("duration").textContent="· "+(t.totalFrames/30).toLocaleString("de-DE")+" s";
   for(const k of ["intro","outro"]){$(k+"-enabled").checked=!!p.bookends?.[k];$(k+"-text").value=p.bookends?.[k]?.text??"";$(k+"-frames").value=p.bookends?.[k]?.frames??30;}
@@ -622,7 +623,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   });
   sceneSettings(sceneId);
  }
- async function save(p,newMedia=new Map(),newDepth=new Map()){current=await saveProject(p,{expectedRevision:current.revision,newMedia,newDepth});previewSeen=false;render();await refresh();}
+ async function save(p,newMedia=new Map(),newDepth=new Map()){current=await saveProject(p,{expectedRevision:current.revision,newMedia,newDepth});previewSeen=false;previewStage=false;render();await refresh();}
  async function createLocal(templateId){const p=createProject({projectId:uid(),title:$("new-title").value.trim(),templateId,seed:crypto.getRandomValues(new Uint32Array(1))[0]});current=await saveProject(p);sceneId=null;$("import-errors").replaceChildren();render();await refresh();status("Projekt lokal angelegt.");}
  $("create-form").onsubmit=e=>{e.preventDefault();task(()=>createLocal($("template").value));};
  $("start-data-reel").onclick=()=>{if(busy||!$("new-title").reportValidity())return;task(async()=>{await createLocal("data-motion");$("production-data").open=true;$("data-kind").focus({preventScroll:true});$("production-data").scrollIntoView({block:"start"});status("Daten-Reel angelegt. Medien sind optional – wähle jetzt SG-Daten oder einen Themenvorschlag.");});};
