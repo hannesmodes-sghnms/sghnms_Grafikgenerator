@@ -14,7 +14,7 @@ const flow={seconds:3600,goals:[
 ]};
 const cp=flowCheckpoints(flow);
 assert.deepEqual(cp.map(c=>c.seconds),[600,1200,1800,2400,3000,3600]);
-assert.equal(cp[2].label,"HALBZEIT");assert.deepEqual([cp[2].own,cp[2].other],[4,2]);
+assert.equal(cp[2].label,"HALBZEIT · 30. MINUTE");assert.deepEqual([cp[2].own,cp[2].other],[4,2]);
 const changes=flowLeadChanges(flow);
 assert.deepEqual(changes.map(c=>c.seconds),[800,1500,3300]);
 const stops=flowStops(flow);
