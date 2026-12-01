@@ -1,5 +1,7 @@
 # POC-07 — license inventory and release constraints
-Status 2026-11-29: BLOCKED for full release. This is a technical compliance inventory, not legal clearance.
+Status 2026-12-01: BLOCKED for full release. This is a technical compliance inventory, not legal clearance.
+
+#123 release artifact audit passed ([run 46625938007](https://github.com/hannesmodes-sghnms/sghnms_Grafikgenerator/actions/runs/46625938007)): all 13 required license/source/model notices present in Pages; applicable notices included in the offline packs; three pinned model/library binaries and runtime manifest hashes verified, no HEIC WASM. The experimental public branch distribution question and the remaining legal decisions below are not cleared by the audit.
 
 | Component | Version / source | License / evidence | Distribution decision |
 | --- | --- | --- | --- |

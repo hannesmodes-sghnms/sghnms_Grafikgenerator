@@ -23,9 +23,9 @@ Status: started, not accepted. The owner has authorized Phase 6, not public rele
 | ACC-03 | Partial | Chrome, Firefox and WebKit CI passed; #120 resolved the WebKit depth timeout. Physical Windows/macOS/iOS/iPadOS/Android and touch tests remain open. |
 | ACC-04 | Open | Real SG portrait, action, team, hall, merch, data and sponsor visual review; confirm relative-depth mask/other documented design limitations. |
 | ACC-05 | Technical evidence | #122 offline lifecycle and mixed-project export passed; actual installed-device storage eviction/update remain open. |
-| ACC-06 | Technical evidence | #122 zero network traffic and actual diagnostic redaction passed; no new personal/youth data. Final packaging regression pending. |
-| ACC-07 | Technical evidence | #121 all 24 graphics cases, PNG/ZIP and lazy isolation passed against the existing published read-only data; repeat if dependencies change or at final candidate. |
-| ACC-08 | Partial | No paid service in architecture; final dependency/hosting/Actions limits review. |
+| ACC-06 | Technical evidence | #122 and #123 zero network traffic and actual diagnostic redaction passed; no new personal/youth data. |
+| ACC-07 | Technical evidence | #123 repeated all 24 graphics cases, PNG/ZIP and lazy isolation successfully against existing published read-only data. |
+| ACC-08 | Technical evidence / partial | #123 audited built artifact size and standard public CI architecture; no required paid service. Account usage, bandwidth and licensing remain open. |
 | ACC-09 | Blocked external | Actual authorized Instagram Reel/Story upload, recompression and cover/safe zones still untested. |
 | ACC-10 | Technical evidence | #122 repeated offline mixed project, originals, frozen data and depth unchanged, identical decoded cover; physical repeat remains open. |
 
@@ -101,6 +101,37 @@ Artifact audit: the Mediabunny corresponding-source NOTICE was present in Pages 
 Operating review (2026-12-01): public repository verified via GitHub API (reported size 128357 KB), standard Linux/macOS GitHub-hosted CI; no new paid API, rendering host, runtime CDN or subscription required. Official [Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits): site max 1 GB, soft monthly bandwidth 100 GB, deploy timeout 10 min. [Actions billing](https://docs.github.com/en/actions/concepts/billing-and-usage): standard hosted runner compute in public repositories free; storage, larger runners, private repositories and Codespaces have separate rules. Actual billing, monthly site bandwidth and deployment metrics not available in this audit. Previous application pack 45,180,942 bytes before the notice change. Audit measures exact new artifact; retain no-refresh builds, short-lived technical reports and selective CI. No claim of unlimited free hosting or blanket approval of commercial/SaaS use. Review intended usage against Pages terms; no paid services introduced.
 
 Legal and scope decisions remain explicit: see LICENSE_INVENTORY.md and PHASE3_ACCEPTANCE_GATE.md. No HEIC WASM in Pages. Existing public evaluation-branch distribution question, native codec patents, model provenance and sponsor/media rights remain unresolved; no legal clearance inferred. No public release authorization.
+
+## 6D result — release artifact technical hardening passed
+
+PR #123 merged as `11d64482fc5dfbddd159dc238c34454e8f2f5580`. All six applicable workflows passed on head `2e7dee710d1c0f2f225f1c85c6aa30fbf208aff3`, tested merge ref `2a977566f29c492b094475506915eab451a93d7c`.
+
+| Evidence | Run |
+| --- | --- |
+| Release artifact audit | [46625938007](https://github.com/hannesmodes-sghnms/sghnms_Grafikgenerator/actions/runs/46625938007) |
+| Fast QA and all 24 graphics cases | [46625937896](https://github.com/hannesmodes-sghnms/sghnms_Grafikgenerator/actions/runs/46625937896) |
+| Application | [46625937937](https://github.com/hannesmodes-sghnms/sghnms_Grafikgenerator/actions/runs/46625937937) |
+| Offline lifecycle and mixed reproducibility | [46625937916](https://github.com/hannesmodes-sghnms/sghnms_Grafikgenerator/actions/runs/46625937916) |
+| Original audio and trim | [46625937942](https://github.com/hannesmodes-sghnms/sghnms_Grafikgenerator/actions/runs/46625937942) |
+| Storage | [46625937331](https://github.com/hannesmodes-sghnms/sghnms_Grafikgenerator/actions/runs/46625937331) |
+
+Exact built test artifact: 244 files, 116,916,257 bytes; largest file Depth Anything weights 27,258,801 bytes; application pack 81 assets / 45,181,407 bytes; experimental PoC pack 56 assets / 65,844,786 bytes. Pack hashes and HTML/worker consistency passed; all 13 required notices present; three pinned dependencies verified; allowed model and WASM inventory only, no HEIC WASM, one production PWA, WASM-only application pack. The full site size is about 11.7% of the 1 GB site limit. These measurements describe the no-refresh CI artifact, not measured production bandwidth or the size of future live data. The audit explicitly reports legalClearance=false.
+
+Fresh graphics regression: all 24 cases passed using read-only published data (323 regular / 12 inclusion matches, generated 2026-12-01T10:21:26.812Z). The packaging change preserved the full offline lifecycle and mixed-project gate: 150 frames, 30 parallax, 30 video, three frozen data scenes, 12.025s / 12.003s render, mean decoded downscaled RGB delta 0.039272/255, maximum 4/255, exact decoded PNG cover, original/depth hashes unchanged, no re-inference, newer catalog isolated, shareable diagnostic redacted, zero origin hits/external or non-GET traffic/page errors.
+
+## Technical handover — human acceptance required
+
+The automated Phase 6A–D hardening packages are merged. Overall Phase 6 and product release remain **not accepted**. No release flag or public availability change authorized. Do not equate headless browser engines with actual devices. Do not mark the 15s physical performance target, real SG workflow, Instagram or rights as passed based on CI.
+
+Remaining gate decisions and tests:
+- ACC-01/02: real SG workflow active time and proposed Mac/Chrome reference device; actual 450-frame standard workload (warm render <=120s), separate model and export time; Android/iOS device data as available.
+- ACC-03/04/05/10: physical format/codec/audio, touch, real media visual quality, installed PWA/offline/update and project reopen; actual OS eviction may remain unobserved, originals kept separately. The physical-device run sheet records results per device, not blanket compatibility.
+- ACC-06/07: latest integrated CI evidence passed, repeat only if changes affect scope or at actual release gate.
+- ACC-08: no required paid infrastructure; actual account usage/Pages bandwidth and remaining rights/terms review required.
+- ACC-09: authorized actual Instagram Reel and Story processing, real overlay/safe-zone/cover/audio checks. No external upload performed.
+- Explicit decisions: native HEIC limitation, unresolved public decoder evaluation-branch distribution and native codec/model/asset rights, DATA-10, depth-based rather than semantic masks and bounded editor history/regeneration; see [open gates](PHASE6_OPEN_GATES.md) and [device acceptance](PHASE6_DEVICE_ACCEPTANCE.md). Do not silently relax the specification.
+
+The existing full integrated 15s virtual benchmark remains available for the eventual final release gate or material rendering changes; a repeat on unchanged software cannot replace the physical-device target. Its last full matrix is historical; #121 and #123 supply current stress and mixed-project evidence. Do not dispatch expensive repeat matrices merely to defer a human decision. Verify the actual Pages deployment commit before recording physical tests. Do not trigger a non-main production deploy. Final release requires the owner's express approval after the open gates are resolved or explicitly accepted as limitations.
 
 ## Unresolved scope / rights
 
