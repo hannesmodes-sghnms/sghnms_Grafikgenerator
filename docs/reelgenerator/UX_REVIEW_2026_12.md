@@ -24,6 +24,7 @@ Research inputs:
 | P0 | First screen asks users to understand seven template names before doing anything. | Lead with three frequent intents: Sport & Highlights, Reportage, Statistiken & Ergebnisse. Keep four specialist styles under “Weitere Stile”. | Implemented in #125 |
 | P0 | The editor previously presented internal foundations/diagnostics before the creative flow. | Persistent production navigation: Inhalt, Entwurf, Gestaltung, Export, SG-Daten; contextual “next step” copy. Data-first projects bring SG data forward. | Implemented in #125 |
 | P0 | Project presets/history compete with the main workflow. | Collapse project settings/presets/history by default. Keep all functions one disclosure level away. | Implemented in #125 |
+| P0 | Offline provisioning occupied the first mobile viewport before the creative task. | Keep “Offline & lokaler Speicher” collapsed initially; lifecycle controls remain directly available when requested. | Implemented in #125 |
 | P0 | Match-flow visual looked like an analytics chart. | No line chart. Broadcast-style score count-up: Tore SG · Spielzeit · Tore Gegner. Continuous clock, score pulse on goals, short holds at 10/20/HZ/40/50 and verified lead changes, final hold. | Implemented in #125 |
 | P0 | Standings animation moved the whole plot and used angular steps. | Stable rank scale, moving calendar window, current position fixed on the right, observation dots retained, monotone smooth S-curves between actual observations. Never smooth away the fact that positions are only known at published dates. | Implemented in #125 |
 | P0 | Data reels looked visually separate from the established graphics CD. | Reuse `sghnms_bg.png` + `assets/canva/slide-bg.png` in data reels and title cards. New branding defaults use established #001f44 / #bf0b0f. Existing saved branding colors are not silently rewritten. | Implemented in #125 |
@@ -40,11 +41,21 @@ Research inputs:
 | P1 | Audio can be enabled for export but normal preview remains silent. | Add a short “Ton prüfen” preview or explicit audio status before export. Reels without music can still be handed off to Instagram for music addition. | Planned |
 | P1 | Safe-zone helper is optional and easy to forget. | New projects start with Reel-safe-zone guidance on; user may hide it. Validate key overlays, not just text overflow. | Implemented in #125 |
 | P1 | Export presents codec mechanics instead of the user goal. | Primary: “Video & Cover exportieren”. Secondary “Export-Einstellungen” contains codec/quality. Keep no silent codec fallback. | Planned |
-| P1 | Project list and creation form remain visually dominant after a project is open. | Collapse to a compact project switcher/drawer after opening; restore full creator only when “Neues Reel” is chosen. | Planned |
+| P0 | Project list and creation form remain visually dominant after a project is open, especially on mobile. | Collapse to a compact project switcher/drawer after opening; restore full creator only when “Neues Reel” is chosen. | Next implementation |
 | P2 | Error/status messages are accurate but often technical. | Two layers: human action message first, technical detail in disclosure/diagnostic. | Planned |
 | P2 | No reduced-motion editorial mode. | Respect `prefers-reduced-motion` in preview UI; exports stay deterministic and use selected creative style. | Planned |
 | P2 | No in-product quality checklist before export. | Lightweight preflight: duration, safe zone, missing audio capability, missing cover, low source resolution, unprepared depth. No blocking for editorial preferences unless technically invalid. | Planned |
 | P2 | Engagement quality is not explicitly scored. | Add an editorial heuristic, not a “viral score”: opening focal frame, scene duration, repeated static frames, excessive text, repeated transition type, data-scene density. Never claim predicted reach. | Planned |
+
+## CI visual review findings
+
+The synthetic first-time browser flow produces desktop/mobile screenshots plus actual production-renderer snapshots for match flow and standings. First review of the #125 evidence:
+- shared SG background immediately improves brand recognition and visually connects data Reels to the graphics generator;
+- score count-up is much clearer than the previous analytical line visual; remove duplicated team copy and explanatory stop legend (implemented after first evidence run);
+- standings curve reads quickly and the fixed red current marker works; observation dots must remain visible;
+- mobile flow is structurally understandable but the offline block and project-creation panel consumed too much vertical space; offline is now collapsed, project switcher remains next;
+- desktop sticky preview solves the “edit blind” problem, but the left creation/project column should become compact after project selection;
+- provenance copy is still visually technical; reduce it to quiet scope/date attribution and move detailed evidence to diagnostics.
 
 ## Output design rules
 
