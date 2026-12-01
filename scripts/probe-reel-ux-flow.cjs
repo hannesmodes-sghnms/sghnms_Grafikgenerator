@@ -1,6 +1,7 @@
 // First-time user UX smoke test for the integrated root Reel workflow.
 const {chromium}=require(process.env.PLAYWRIGHT_PATH),fs=require("node:fs"),path=require("node:path"),http=require("node:http"),assert=require("node:assert/strict");
 const root=path.resolve("dist"),report={firstTime:true,complete:false};
+const checkpoint=()=>fs.writeFileSync("reel-ux-flow.json",JSON.stringify(report,null,2));checkpoint();
 const mime={".js":"text/javascript",".mjs":"text/javascript",".html":"text/html",".css":"text/css",".json":"application/json",".wasm":"application/wasm",".png":"image/png",".jpg":"image/jpeg",".ttf":"font/ttf",".woff2":"font/woff2"};
 const server=http.createServer((req,res)=>{const u=new URL(req.url,"http://127.0.0.1"),f=path.resolve(root,"."+u.pathname+(u.pathname.endsWith("/")?"index.html":""));if(!f.startsWith(root+path.sep)||!fs.existsSync(f)||!fs.statSync(f).isFile())return res.writeHead(404).end();res.setHeader("Content-Type",mime[path.extname(f)]||"application/octet-stream");fs.createReadStream(f).pipe(res);});
 async function main(){
@@ -29,14 +30,14 @@ async function main(){
   assert.match(await host.locator("#production-next").textContent(),/Dein Reel steht/);assert.equal(await host.locator("#safe-zone").inputValue(),"reel");assert.equal(await host.locator("#safe-guide").isVisible(),true);
   await host.locator("#preview-show").click();await p.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("status")?.textContent==="Vorschau bereit."&&!s.getElementById("preview-show").disabled;});
   const preview=await host.locator("#preview").evaluate(c=>({w:c.width,h:c.height,p:[...c.getContext("2d").getImageData(540,960,1,1).data]}));assert.deepEqual([preview.w,preview.h],[1080,1920]);assert.equal(preview.p[3],255);
-  const desktop=await host.locator('section[aria-labelledby="preview-title"]').evaluate(e=>({position:getComputedStyle(e).position,top:getComputedStyle(e).top}));assert.equal(desktop.position,"sticky");
+  const desktop=await host.locator('section[aria-labelledby="preview-title"]').evaluate(e=>({position:getComputedStyle(e).position,top:getComputedStyle(e).top}));assert.equal(desktop.position,"sticky");await p.screenshot({path:"reel-ux-desktop.png",fullPage:true});await host.locator("#preview").screenshot({path:"reel-ux-preview.png"});
   await p.setViewportSize({width:390,height:844});const mobile=await host.locator("#editor").evaluate(e=>({position:getComputedStyle(e.querySelector('section[aria-labelledby="preview-title"]')).position,scrollWidth:e.scrollWidth,clientWidth:e.clientWidth}));assert.equal(mobile.position,"static");assert.ok(mobile.scrollWidth<=mobile.clientWidth+1,JSON.stringify(mobile));
-  await host.locator('.production-nav button[data-jump="preview-title"]').click();assert.equal(errors.length,0);
+  await host.locator('.production-nav button[data-jump="preview-title"]').click();await p.screenshot({path:"reel-ux-mobile.png",fullPage:true});assert.equal(errors.length,0);
   // New data-first project: data controls must lead, media remains available but secondary.
   await p.setViewportSize({width:1280,height:900});await host.locator("#new-title").fill("UX Daten");await host.locator("#template").selectOption("data-motion");await host.locator("#create-project").click();await p.waitForFunction(()=>document.querySelector("#reel-editor-host")?.shadowRoot?.getElementById("project-title")?.textContent==="UX Daten");
   assert.match(await host.locator("#production-next").textContent(),/SG-Daten/);
   const dataOrder=await host.locator("#editor").evaluate(e=>{const data=e.querySelector("#production-data"),media=e.querySelector("#production-media");return !!(data.compareDocumentPosition(media)&Node.DOCUMENT_POSITION_FOLLOWING);});assert.equal(dataOrder,true);
-  assert.deepEqual(nonRead,[]);assert.ok(external.every(u=>/^https:\/\/hannesmodes-sghnms\.github\.io\/sghnms_analytics\/data\//.test(u)));report.complete=true;report.templateGroups=templateGroups;report.mediaFlow={imported:2,drafts:3,scenes:2,safeZone:true,stickyPreview:true,mobileNoOverflow:true};report.dataFirst=true;report.pageErrors=errors;console.log("REEL_UX_FLOW_RESULT",JSON.stringify(report));await c.close();
+  assert.deepEqual(nonRead,[]);assert.ok(external.every(u=>/^https:\/\/hannesmodes-sghnms\.github\.io\/sghnms_analytics\/data\//.test(u)));report.complete=true;report.templateGroups=templateGroups;report.mediaFlow={imported:2,drafts:3,scenes:2,safeZone:true,stickyPreview:true,mobileNoOverflow:true};report.dataFirst=true;report.pageErrors=errors;checkpoint();console.log("REEL_UX_FLOW_RESULT",JSON.stringify(report));await c.close();
  }finally{await browser.close();}
 }
-main().catch(e=>{report.failure=String(e?.stack||e);console.error("REEL_UX_FLOW_FAILED",JSON.stringify(report));process.exitCode=1;}).finally(()=>{server.close();server.closeAllConnections?.();});
+main().catch(e=>{report.failure=String(e?.stack||e);checkpoint();console.error("REEL_UX_FLOW_FAILED",JSON.stringify(report));process.exitCode=1;}).finally(()=>{server.close();server.closeAllConnections?.();});
