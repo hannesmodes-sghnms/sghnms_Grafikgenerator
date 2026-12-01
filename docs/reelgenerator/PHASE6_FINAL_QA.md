@@ -35,6 +35,25 @@ The new workflow exercises the actual root-tab editor on Playwright Firefox/Linu
 
 This first package changes QA and documentation only. Normal change-impact suites may run once for the new workflow. Subsequent expensive diagnostics are targeted to affected code or final acceptance. The initial result is pending; failed or missing applicable CI is not a pass and no automatic merge/release is permitted.
 
+## 6A result — cross-browser baseline
+
+#120 merged as `1960ea548eeb4861a23cd5a1d933e3047c27d00f` after all applicable checks passed. Firefox 142/Linux validated AVC export and local depth; native HEVC was explicitly unsupported and correctly offered AVC only after manual selection. WebKit 26/macOS validated both HEVC and AVC plus the local Depth Anything V2 economy path. The earlier WebKit timeout was removed by using the pinned WASM-only ONNX Runtime for the CPU path rather than loading the JSEP/WebGPU bundle. Physical Safari/iOS/iPadOS and hardware acceleration remain separate acceptance gates.
+
+## 6B candidate — production editor stress
+
+The stress workflow uses the integrated root Reel tab, not a Phase-0 lab. It creates a 30-media local project (24 generated photos, six generated MP4/AAC clips), asks the actual draft engine for 90 seconds, requires exactly 2,700 frames, then enables original audio for all six video scenes plus normal branding and an Edo overlay. It performs an actual AVC export cancellation after measurable progress and restarts the same project to completion.
+
+A passing run requires:
+- 30 locally imported media and 90.0 seconds / 2,700 frames through the production timeline;
+- six video scenes with original AAC enabled;
+- controlled cancellation with no stale downloadable output, followed by a successful restart;
+- H.264/AAC MP4 with 1080×1920, 30 FPS, exact 2,700 video frames and full ffmpeg decode;
+- project reopen with unchanged original hashes and unchanged frame count;
+- periodic process-tree RSS and Chromium heap samples for diagnosis, without treating CI memory as a physical-device limit;
+- no non-GET traffic and no unexpected external requests.
+
+The run is a Linux/Chrome/SwiftShader stress baseline. It does not replace physical mobile-memory or hardware-encoder tests. Performance optimization is justified only by measured bottlenecks from this and the existing encoder timing diagnostics.
+
 ## Unresolved scope / rights
 
 DATA-10 remains blocked by missing individual-statistics clearance/access model. No youth detail collection or new public player data. Derby and historical leader-win stories remain bounded by missing explicit source/definition. Retain the Phase 3 history/regeneration and depth-mask limitations documented in PHASE3_ACCEPTANCE_GATE.md; review them as functional acceptance, not solely device QA. Native HEIC only; no WASM HEIC shipping without distribution clearance. Edo owner clearance retained; remaining asset/model/codec distribution questions in LICENSE_INVENTORY.md. No paid infrastructure, generative video, music upload/library or external media processing. Keep graphics default, one PWA and exact ?reel=true until explicit public release.
