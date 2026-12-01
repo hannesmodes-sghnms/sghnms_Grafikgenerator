@@ -79,7 +79,7 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
  if(fonts.has("Edo"))await loadEdo();if(fonts.has("Bebas Neue"))await loadBebas();
  const decodeLogo=async src=>{if(!src)return null;const image=new Image();image.src=src;await image.decode();return image;};
  const logo=await decodeLogo(p.branding?.logo?new URL("../../assets/club-logos/overrides/1yrb3n9.png",import.meta.url).href:null),opponentLogo=await decodeLogo(p.branding?.opponentLogo),sponsorLogo=await decodeLogo(p.branding?.sponsorLogo);
- const hasData=p.scenes.some(s=>s.enabled&&s.dataView),needsBrandBackground=hasData||!!p.bookends?.intro||!!p.bookends?.outro,dataBackgrounds=needsBrandBackground?await Promise.all([
+ const hasData=p.scenes.some(s=>s.enabled&&s.dataView),needsBrandBackground=p.scenes.some(s=>s.enabled&&(s.layout.background??"sg")==="sg")||!!p.bookends?.intro||!!p.bookends?.outro,dataBackgrounds=needsBrandBackground?await Promise.all([
   decodeLogo(new URL("../../assets/canva/slide-bg.png",import.meta.url).href),
   decodeLogo(new URL("../../assets/sghnms_images/sghnms_bg.png",import.meta.url).href)
  ]):[];active(signal);
@@ -195,11 +195,11 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
   if(disposed)throw Error("Renderer geschlossen.");active(signal);assertCanvas();const at=frameAt(timeline,frame),s=scenes.get(at.sceneId);
   let tick=performance.now();if(resident?.id!==s.id){clearTransition();await openScene(s,at.localFrame);timings.sceneOpenMs+=performance.now()-tick;timings.sceneOpens++;}
   tick=performance.now();const r=resident,video=r.sink?await sampleVideo(r,s,at.localFrame):null;active(signal);if(r.sink)timings.videoSampleMs+=performance.now()-tick;tick=performance.now();
-  ctx.setTransform(scale,0,0,scale,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";ctx.fillStyle="#20385b";ctx.fillRect(0,0,1080,1920);
+  ctx.setTransform(scale,0,0,scale,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";if((s.layout.background??"sg")==="sg")drawBrandBackground();else{ctx.fillStyle="#20385b";ctx.fillRect(0,0,1080,1920);}
   if(r.background){ctx.drawImage(r.background,0,0,1080,1920);ctx.fillStyle="rgba(0,0,0,.25)";ctx.fillRect(0,0,1080,1920);}
   const transform=sceneTransform(s,at.phase,p.globalMotionIntensity);
   timings.paint2dMs+=performance.now()-tick;tick=performance.now();
-  if(r.dataModel)drawDataScene(ctx,r.dataModel,s.durationFrames===1?1:at.phase,{backgrounds:dataBackgrounds});
+  if(r.dataModel)drawDataScene(ctx,r.dataModel,s.durationFrames===1?1:at.phase,{backgrounds:dataBackgrounds,backgroundPrepared:true});
   else if(r.parallax){r.parallax.draw(motionPhase(at.phase,s.motion.curve),s.motion.direction,s.motion.intensity*p.globalMotionIntensity*100,true,{focusX:s.layout.focusX,focusY:s.layout.focusY},(s.motion.depthIntensity??s.motion.intensity)*p.globalMotionIntensity*100);ctx.drawImage(r.glCanvas,0,0,1080,1920);parallaxFrames++;}
   else if(s.layout.type==="collage")animatedCollageRects(r.images.length,s,at.phase,p.globalMotionIntensity).forEach((box,i)=>paint(r.images[i],box,{mode:"cover",...transform}));
   else if(s.layout.composition||s.layout.mask||s.layout.motionBlur){

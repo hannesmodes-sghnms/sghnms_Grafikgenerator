@@ -6,12 +6,15 @@ const NAVY="#001f44",RED="#bf0b0f",WHITE="#ffffff",MUTED="#c3ccda",GREEN="#52bb9
 const shortDate=v=>v.slice(8,10)+"."+v.slice(5,7)+".";
 const n=v=>String(v).replace(/\B(?=(\d{3})+(?!\d))/g,".");
 const scopeLabel={league:"LIGA",all:"LIGA + TURNIERE",tournament:"TURNIERE"};
-export function drawDataScene(ctx,model,phase,{backgrounds=[]}={}){
+export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared=false}={}){
  const type=model.view.type,state=type==="match-flow"?editorialFlowAt(model.flow,phase):dataViewAt(model,phase);
- ctx.save();ctx.globalAlpha=1;ctx.fillStyle=NAVY;ctx.fillRect(0,0,1080,1920);
- const cover=image=>{if(!image?.naturalWidth||!image?.naturalHeight)return;const z=Math.max(1080/image.naturalWidth,1920/image.naturalHeight),w=image.naturalWidth*z,h=image.naturalHeight*z;ctx.drawImage(image,(1080-w)/2,(1920-h)/2,w,h);};
- for(const image of backgrounds)cover(image);
- if(backgrounds.length){ctx.fillStyle="rgba(0,20,50,.14)";ctx.fillRect(0,0,1080,1920);}
+ ctx.save();ctx.globalAlpha=1;
+ if(!backgroundPrepared){
+  ctx.fillStyle=NAVY;ctx.fillRect(0,0,1080,1920);
+  const cover=image=>{if(!image?.naturalWidth||!image?.naturalHeight)return;const z=Math.max(1080/image.naturalWidth,1920/image.naturalHeight),w=image.naturalWidth*z,h=image.naturalHeight*z;ctx.drawImage(image,(1080-w)/2,(1920-h)/2,w,h);};
+  for(const image of backgrounds)cover(image);
+  if(backgrounds.length){ctx.fillStyle="rgba(0,20,50,.14)";ctx.fillRect(0,0,1080,1920);}
+ }
  function text(value,x,y,size=54,color=WHITE,width=936,align="left"){ctx.font='700 '+size+'px "SGHNMS Bebas"';ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline="middle";ctx.fillText(String(value),x,y,width);}
  function rect(x,y,w,h,color){if(w<=0||h<=0)return;ctx.fillStyle=color;ctx.fillRect(x,y,w,h);}
  function line(x1,y1,x2,y2,color=WHITE,width=7){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();}

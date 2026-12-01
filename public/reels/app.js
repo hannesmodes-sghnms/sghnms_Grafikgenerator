@@ -295,7 +295,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   $("history-undo").disabled=busy||!current?.history?.past.length;$("history-redo").disabled=busy||!current?.history?.future.length;$("history-jump").disabled=busy||!current?.history||!$("history-target").value;$("batch-apply").disabled=busy||!selection.size;$("batch-count").textContent=selection.size+" Szenen ausgewählt";for(const box of $("scenes").querySelectorAll(".batch-select"))box.disabled=busy||box.dataset.locked==="true";$("text-position").disabled=busy||!s?.enabled;
   for(const id of ["scene-composition","scene-mask","scene-blur"])$(id).disabled=busy||!s||!!s.trim||s.mediaRefs.length!==1;
   const video=!!s?.trim,hasAudio=video&&p.media.find(m=>m.id===s.mediaRefs[0])?.hasAudio;
-  $("scene-trim-start").disabled=$("scene-trim-end").disabled=busy||!video;
+  $("scene-trim-start").disabled=$("scene-trim-end").disabled=$("scene-trim-start-range").disabled=$("scene-trim-end-range").disabled=busy||!video;
   $("scene-audio-enabled").disabled=busy||!hasAudio;
   for(const id of ["scene-audio-volume","scene-audio-fade-in","scene-audio-fade-out"])$(id).disabled=busy||!hasAudio||!$("scene-audio-enabled").checked;dataControls();
  }
@@ -308,7 +308,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   try{const s=await storageEstimate();$("storage").textContent=s?.quota!=null?"Browser-Speicher (gesamte Website): "+size(s.usage??0)+" / "+size(s.quota):"Speicherquote nicht verfügbar.";}catch{$("storage").textContent="Speicherquote nicht verfügbar.";}
  }
  function clearOutput(){if(downloadUrl)URL.revokeObjectURL(downloadUrl);downloadUrl=null;$("export-download").hidden=true;$("export-download").removeAttribute("href");$("export-report").textContent="";}
- function resetPreview(t){clearTimeout(scrubTimer);clearOutput();const c=$("preview");c.getContext("2d",{alpha:false}).fillStyle="#20385b";c.getContext("2d").fillRect(0,0,c.width,c.height);$("preview-frame").max=Math.max(0,t.totalFrames-1);$("preview-frame").value=0;$("frame-label").textContent=t.totalFrames?"Frame 1 / "+t.totalFrames:"Keine Szenen";$("cover-label").textContent="Cover: "+(current.project.cover.frame===null?"–":current.project.cover.frame+1)+(current.project.cover.type==="designed"?" · gestaltet":"");$("design-warnings").textContent="";$("preview-quality").textContent="Einzelbild und Export: Full HD.";}
+ function resetPreview(t){clearTimeout(scrubTimer);clearOutput();const c=$("preview"),empty=$("preview-empty");c.getContext("2d",{alpha:false}).fillStyle="#001f44";c.getContext("2d").fillRect(0,0,c.width,c.height);empty.hidden=false;empty.querySelector("strong").textContent=t.totalFrames?"Vorschau bereit.":"Hier erscheint dein Reel.";empty.querySelector("span").textContent=t.totalFrames?"„Bild anzeigen“ oder „Reel ansehen“ startet die Vorschau.":"Erstelle einen Entwurf oder eine Datenszene – Medien sind nicht zwingend erforderlich.";$("preview-frame").max=Math.max(0,t.totalFrames-1);$("preview-frame").value=0;$("frame-label").textContent=t.totalFrames?"Frame 1 / "+t.totalFrames:"Keine Szenen";$("cover-label").textContent="Cover: "+(current.project.cover.frame===null?"–":current.project.cover.frame+1)+(current.project.cover.type==="designed"?" · gestaltet":"");$("design-warnings").textContent="";$("preview-quality").textContent=t.totalFrames?"Vorschau noch nicht gestartet. Export: Full HD.":"Sobald eine Szene existiert, kannst du hier das Reel ansehen.";}
  function selectedDraft(){return drafts.find(d=>d.id===$("draft-select").value)||null;}
  function wipeDraftCanvas(){const c=$("draft-preview"),ctx=c.getContext("2d",{alpha:false});ctx.fillStyle="#20385b";ctx.fillRect(0,0,c.width,c.height);}
  function clearDrafts(){drafts=[];draftRevision=null;draftDepth=new Map();$("draft-select").replaceChildren();$("draft-result").hidden=true;$("draft-info").textContent="";$("draft-quality").textContent="";wipeDraftCanvas();}
@@ -373,7 +373,10 @@ export async function start({root=document,packVersion=document.querySelector('m
   $("scene-video-settings").hidden=!s.trim;
   $("scene-trim-start").value=s.trim?.startFrame??0;$("scene-trim-start").max=s.trim?m.sourceFrames-1:0;
   $("scene-trim-end").value=s.trim?.endFrameExclusive??1;$("scene-trim-end").max=s.trim?m.sourceFrames:1;$("scene-trim-end").min=(s.trim?.startFrame??0)+1;
+  $("scene-trim-start-range").min=0;$("scene-trim-start-range").max=s.trim?m.sourceFrames-1:0;$("scene-trim-start-range").value=s.trim?.startFrame??0;
+  $("scene-trim-end-range").min=1;$("scene-trim-end-range").max=s.trim?m.sourceFrames:1;$("scene-trim-end-range").value=s.trim?.endFrameExclusive??1;
   $("scene-source-duration").textContent=s.trim?"Quelle: "+m.sourceFrames+" Frames · "+(m.sourceFrames/30).toLocaleString("de-DE",{maximumFractionDigits:2})+" s":"";
+  if(s.trim)updateTrimUi(s.trim.startFrame,s.trim.endFrameExclusive,m.sourceFrames);
   $("sound-type").value=s.soundEffect?.type??"none";$("sound-volume").value=(s.soundEffect?.volume??.5)*100;$("sound-duck").value=(s.soundEffect?.duck??.5)*100;
   const audio=s.audioSettings??DEFAULT_AUDIO;
   $("scene-audio-enabled").checked=s.originalAudioEnabled;$("scene-audio-volume").value=String(audio.volume*100);
@@ -400,14 +403,18 @@ export async function start({root=document,packVersion=document.querySelector('m
   const sel=$("text-select");sel.replaceChildren();option(sel,"new","Neuer Text");for(const o of overlays)option(sel,o.id,o.text.replace(/\s+/g," ").slice(0,40));sel.value="new";fillText();
  }
  function positionMarker(){const marker=$("text-position-marker");marker.hidden=!positioning;$("preview").classList.toggle("position-mode",positioning);$("text-position").setAttribute("aria-pressed",String(positioning));if(positioning){marker.style.left=Number($("text-x").value)*100+"%";marker.style.top=Number($("text-y").value)*100+"%";}}
+ const textPresets={top:[.5,.28],center:[.5,.5],bottom:[.5,.72]};
+ function detectTextPreset(x,y){for(const [key,[px,py]] of Object.entries(textPresets))if(Math.abs(x-px)<.001&&Math.abs(y-py)<.001)return key;return "custom";}
  function fillText(){
-  const o=current?.project.scenes.find(s=>s.id===sceneId)?.textOverlays.find(o=>o.id===$("text-select").value);
-  $("text-value").value=o?.text??"";$("text-font").value=o?.font??"Edo";$("text-x").value=o?.x??.5;$("text-y").value=o?.y??.62;$("text-size").value=(o?.size??.08)*100;$("text-animation").value=o?.animation??"static";$("text-fill").value=o?.fill??"#FFFFFF";$("text-stroke").value=o?.stroke??"#000000";$("text-delete").disabled=!o||busy;$("text-size-slider").value=$("text-size").value;enforceEdo();positionMarker();
+  const o=current?.project.scenes.find(s=>s.id===sceneId)?.textOverlays.find(o=>o.id===$("text-select").value),x=o?.x??.5,y=o?.y??.72;
+  $("text-value").value=o?.text??"";$("text-font").value=o?.font??"Edo";$("text-x").value=x;$("text-y").value=y;$("text-position-preset").value=detectTextPreset(x,y);$("text-size").value=(o?.size??.08)*100;$("text-animation").value=o?.animation??"static";$("text-fill").value=o?.fill??"#FFFFFF";$("text-stroke").value=o?.stroke??"#000000";$("text-delete").disabled=!o||busy;$("text-size-slider").value=$("text-size").value;enforceEdo();positionMarker();
  }
  function enforceEdo(){const edo=$("text-font").value==="Edo";if(edo){$("text-fill").value="#ffffff";$("text-stroke").value="#000000";}$("text-fill").disabled=$("text-stroke").disabled=edo||busy;}
- $("text-size-slider").oninput=()=>{$("text-size").value=$("text-size-slider").value;};$("text-size").oninput=()=>{$("text-size-slider").value=$("text-size").value;};$("text-x").oninput=$("text-y").oninput=positionMarker;
- $("text-position").onclick=()=>{if(positioning){positioning=false;positionMarker();return;}void rendering(async signal=>{const entry=compileTimeline(current.project).entries.find(e=>e.sceneId===sceneId);if(!entry)throw Error("Nur aktive Szenen positionieren.");const {createRenderer}=await import("./engine/render.js"),r=await createRenderer({...await snapshot(signal),signal});try{await r.draw(entry.startFrame);frameLabel(entry.startFrame,r.timeline.totalFrames);positioning=true;positionMarker();status("Textposition im Vorschaubild wählen, danach Text speichern.");$("preview").scrollIntoView({block:"nearest"});}finally{await r.dispose();}});};
- function pointText(ev){if(!positioning||busy)return;const rect=$("preview").getBoundingClientRect(),clamp=v=>Math.round(Math.max(0,Math.min(1,v))*1000)/1000;$("text-x").value=clamp((ev.clientX-rect.left)/rect.width);$("text-y").value=clamp((ev.clientY-rect.top)/rect.height);positionMarker();}
+ $("text-size-slider").oninput=()=>{$("text-size").value=$("text-size-slider").value;};$("text-size").oninput=()=>{$("text-size-slider").value=$("text-size").value;};
+ $("text-position-preset").onchange=()=>{const p=textPresets[$("text-position-preset").value];if(p){$("text-x").value=p[0];$("text-y").value=p[1];positionMarker();}};
+ $("text-x").oninput=$("text-y").oninput=()=>{$("text-position-preset").value="custom";positionMarker();};
+ $("text-position").onclick=()=>{if(positioning){positioning=false;positionMarker();return;}$("text-position-preset").value="custom";void rendering(async signal=>{const entry=compileTimeline(current.project).entries.find(e=>e.sceneId===sceneId);if(!entry)throw Error("Nur aktive Szenen positionieren.");const {createRenderer}=await import("./engine/render.js"),r=await createRenderer({...await snapshot(signal),signal});try{await r.draw(entry.startFrame);$("preview-empty").hidden=true;frameLabel(entry.startFrame,r.timeline.totalFrames);positioning=true;positionMarker();status("Textposition im Vorschaubild wählen, danach Text speichern.");$("preview").scrollIntoView({block:"nearest"});}finally{await r.dispose();}});};
+ function pointText(ev){if(!positioning||busy)return;const rect=$("preview").getBoundingClientRect(),clamp=v=>Math.round(Math.max(0,Math.min(1,v))*1000)/1000;$("text-x").value=clamp((ev.clientX-rect.left)/rect.width);$("text-y").value=clamp((ev.clientY-rect.top)/rect.height);$("text-position-preset").value="custom";positionMarker();}
  $("preview").onpointerdown=ev=>{if(!positioning||busy)return;ev.preventDefault();$("preview").setPointerCapture(ev.pointerId);pointText(ev);};$("preview").onpointermove=ev=>{if($("preview").hasPointerCapture(ev.pointerId))pointText(ev);};
  $("text-select").onchange=fillText;$("text-font").onchange=enforceEdo;
  $("text-form").onsubmit=e=>{e.preventDefault();task(async()=>{
@@ -439,7 +446,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  $("cover-design-remove").onclick=()=>task(async()=>{await save({...current.project,cover:{type:"frame",frame:current.project.cover.frame}});status("Covergestaltung entfernt.");});
  $("cover-preview").onclick=()=>rendering(async signal=>{
   const {createRenderer}=await import("./engine/render.js"),r=await createRenderer({...await snapshot(signal),signal});
-  try{await r.draw(current.project.cover.frame);r.drawCoverDesign();showWarnings(r);$("preview-quality").textContent="Cover-Vorschau: Full HD.";status("Cover-Vorschau bereit.");}finally{await r.dispose();}
+  try{await r.draw(current.project.cover.frame);r.drawCoverDesign();$("preview-empty").hidden=true;showWarnings(r);$("preview-quality").textContent="Cover-Vorschau: Full HD.";status("Cover-Vorschau bereit.");}finally{await r.dispose();}
  });
  function showWarnings(r){$("design-warnings").textContent=r.warnings().join(" · ")||"Keine Text- oder Auflösungswarnungen erkannt.";}
 
@@ -492,15 +499,19 @@ export async function start({root=document,packVersion=document.querySelector('m
  $("smart-crop-cancel").onclick=()=>controller?.abort();
  async function mutateScene(id,action,message){await save(editScene(current.project,id,action));status(message);}
  function currentVideoScene(){const s=current?.project.scenes.find(s=>s.id===sceneId);return s?.trim?s:null;}
- function syncTrim(from){
-  const s=currentVideoScene();if(!s)return;
-  const m=current.project.media.find(m=>m.id===s.mediaRefs[0]),start=Number($("scene-trim-start").value);
-  if(!Number.isSafeInteger(start)||start<0||start>=m.sourceFrames)return;
-  $("scene-trim-end").min=start+1;$("scene-frames").max=Math.min(MAX_FRAMES,m.sourceFrames-start);
-  if(from==="duration"){const d=Number($("scene-frames").value);if(Number.isSafeInteger(d)&&d>0)$("scene-trim-end").value=start+d;}
-  else{const end=Number($("scene-trim-end").value);if(Number.isSafeInteger(end))$("scene-frames").value=end-start;}
+ function trimSeconds(frame){return (frame/30).toLocaleString("de-DE",{minimumFractionDigits:1,maximumFractionDigits:1})+" s";}
+ function updateTrimUi(start,end,total){
+  start=Math.max(0,Math.min(total-1,Math.round(start)));end=Math.max(start+1,Math.min(total,Math.round(end)));
+  $("scene-trim-start").value=start;$("scene-trim-end").value=end;$("scene-trim-start-range").value=start;$("scene-trim-end-range").value=end;
+  $("scene-trim-end").min=start+1;$("scene-trim-end-range").min=start+1;$("scene-frames").value=end-start;$("scene-frames").max=Math.min(MAX_FRAMES,total-start);
+  $("scene-trim-summary").textContent="Gewählter Ausschnitt: "+trimSeconds(start)+" – "+trimSeconds(end)+" · Dauer "+trimSeconds(end-start);
  }
- $("scene-trim-start").oninput=()=>syncTrim("range");$("scene-trim-end").oninput=()=>syncTrim("range");$("scene-frames").oninput=()=>syncTrim("duration");$("scene-motion").onchange=()=>{controls();renderDepthGuidance();};$("scene-intensity").oninput=$("scene-depth").oninput=renderDepthGuidance;$("scene-audio-enabled").onchange=controls;
+ function syncTrim(from){
+  const s=currentVideoScene();if(!s)return;const m=current.project.media.find(m=>m.id===s.mediaRefs[0]);let start=Number($("scene-trim-start").value),end=Number($("scene-trim-end").value);
+  if(from==="start-slider")start=Number($("scene-trim-start-range").value);else if(from==="end-slider")end=Number($("scene-trim-end-range").value);else if(from==="duration"){const d=Number($("scene-frames").value);if(Number.isSafeInteger(d)&&d>0)end=start+d;}
+  updateTrimUi(start,end,m.sourceFrames);
+ }
+ $("scene-trim-start").oninput=()=>syncTrim("start");$("scene-trim-end").oninput=()=>syncTrim("end");$("scene-trim-start-range").oninput=()=>syncTrim("start-slider");$("scene-trim-end-range").oninput=()=>syncTrim("end-slider");$("scene-frames").oninput=()=>syncTrim("duration");$("scene-motion").onchange=()=>{controls();renderDepthGuidance();};$("scene-intensity").oninput=$("scene-depth").oninput=renderDepthGuidance;$("scene-audio-enabled").onchange=controls;
  $("scene-form").onsubmit=e=>{e.preventDefault();task(async()=>{
   if(!sceneId)return;const selected=current.project.scenes.find(s=>s.id===sceneId);if(selected?.dataView){
    const view=selected.dataView.type==="manual-count"?readManual("scene-manual",$("scene-data-headline").value.trim(),selected.dataView):selected.dataView.type==="upcoming-opponent"?{type:selected.dataView.type,key:selected.dataView.key,upcoming:selected.dataView.upcoming,...($("scene-data-headline").value.trim()?{headline:$("scene-data-headline").value.trim()}:{})}:{...dataSceneView("scene-data"),...(selected.dataView.snapshot?{snapshot:selected.dataView.snapshot}:{})};
@@ -537,10 +548,11 @@ export async function start({root=document,packVersion=document.querySelector('m
   $("editor").hidden=!current;if(!current){clearOutput();sceneId=null;$("scene-form").hidden=true;$("text-form").hidden=true;return;}const p=current.project,t=compileTimeline(p);resetPreview(t);dataDisplay({teams:true});
   $("editor").dataset.content=p.template.id==="data-motion"?"data":"media";
   const dataSection=$("production-data"),mediaSection=$("production-media"),draftPanel=$("draft-title").closest(".draft-panel");
+  if(dataSection.dataset.projectId!==p.projectId){dataSection.open=p.template.id==="data-motion";dataSection.dataset.projectId=p.projectId;}
   if(p.template.id==="data-motion"){if(dataSection.nextElementSibling!==mediaSection)mediaSection.before(dataSection);}
   else if(draftPanel.nextElementSibling!==dataSection)draftPanel.after(dataSection);
   $("production-next").textContent=t.totalFrames?"Dein Reel steht. Prüfe die Vorschau, passe Szenen bei Bedarf an und exportiere Video und Cover.":p.template.id==="data-motion"?"Wähle SG-Daten oder einen Themenvorschlag. Erstelle daraus eine Szene oder drei Entwürfe.":p.media.length?"Deine Medien sind bereit. Erstelle jetzt drei Entwürfe und wähle deinen Favoriten.":"Füge Fotos oder Videos hinzu. Anschließend erstellen wir drei Entwürfe.";
-  for(const button of $("editor").querySelectorAll("[data-jump]")){button.onclick=()=>{const id=button.dataset.jump,target=$(id==="drop-zone"&&p.template.id==="data-motion"?"data-kind":id);target.scrollIntoView({block:"start"});if(target.matches("input,select,button"))target.focus({preventScroll:true});};}
+  for(const button of $("editor").querySelectorAll("[data-jump]")){button.onclick=()=>{const id=button.dataset.jump;if(id==="data-kind")dataSection.open=true;const target=$(id==="drop-zone"&&p.template.id==="data-motion"?"data-kind":id);if(target.closest("#production-data"))dataSection.open=true;target.scrollIntoView({block:"start"});if(target.matches("input,select,button"))target.focus({preventScroll:true});};}
   $("project-title").textContent=p.title;$("rename").value=p.title;$("project-summary").textContent=p.media.length+" Medien · "+p.scenes.length+" Szenen · "+(t.totalFrames/30).toLocaleString("de-DE",{maximumFractionDigits:2})+" s";
   $("duration").textContent="· "+(t.totalFrames/30).toLocaleString("de-DE")+" s";
   for(const k of ["intro","outro"]){$(k+"-enabled").checked=!!p.bookends?.[k];$(k+"-text").value=p.bookends?.[k]?.text??"";$(k+"-frames").value=p.bookends?.[k]?.frames??30;}
@@ -563,7 +575,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   });
   p.scenes.forEach((s,i)=>{
    const action=(label,a,message,cls="")=>button(label,()=>task(()=>mutateScene(s.id,a,message)),cls);
-   const actions=[button("Bearbeiten",()=>{if(!busy){sceneSettings(s.id);controls();}})];
+   const actions=[button("Bearbeiten",()=>{if(!busy){sceneSettings(s.id);controls();}}),button("Text hinzufügen",()=>{if(!busy){sceneSettings(s.id);$("text-select").value="new";fillText();$("text-form").scrollIntoView({block:"start"});$("text-value").focus({preventScroll:true});}})];
    if(i>0)actions.push(action("Nach oben",{type:"move",delta:-1},"Szene verschoben."));
    if(i<p.scenes.length-1)actions.push(action("Nach unten",{type:"move",delta:1},"Szene verschoben."));
    actions.push(button("Duplizieren",()=>task(()=>mutateScene(s.id,{type:"duplicate",newId:uid()},"Szene dupliziert."))),
@@ -585,7 +597,8 @@ export async function start({root=document,packVersion=document.querySelector('m
  async function save(p,newMedia=new Map(),newDepth=new Map()){current=await saveProject(p,{expectedRevision:current.revision,newMedia,newDepth});render();await refresh();}
  async function createLocal(templateId){const p=createProject({projectId:uid(),title:$("new-title").value.trim(),templateId,seed:crypto.getRandomValues(new Uint32Array(1))[0]});current=await saveProject(p);sceneId=null;$("import-errors").replaceChildren();render();await refresh();status("Projekt lokal angelegt.");}
  $("create-form").onsubmit=e=>{e.preventDefault();task(()=>createLocal($("template").value));};
- $("start-files").onchange=async()=>{const files=Array.from($("start-files").files);$("start-files").value="";if(!files.length||busy||!$("new-title").reportValidity())return;let created=false;await task(async()=>{await createLocal("dynamic-sports");created=true;});if(created)await importFiles(files);};
+ $("start-data-reel").onclick=()=>{if(busy||!$("new-title").reportValidity())return;task(async()=>{await createLocal("data-motion");$("production-data").open=true;$("data-kind").focus({preventScroll:true});$("production-data").scrollIntoView({block:"start"});status("Daten-Reel angelegt. Medien sind optional – wähle jetzt SG-Daten oder einen Themenvorschlag.");});};
+ $("start-files").onchange=async()=>{const files=Array.from($("start-files").files);$("start-files").value="";if(!files.length||busy||!$("new-title").reportValidity())return;let created=false;await task(async()=>{await createLocal($("template").value);created=true;});if(created)await importFiles(files);};
  $("draft-template-save").onclick=()=>task(async()=>{await save(selectDraftTemplate(current.project,$("draft-template").value));status("Template für neue Entwürfe gespeichert.");});
  $("rename-form").onsubmit=e=>{e.preventDefault();task(async()=>{await save({...current.project,title:$("rename").value.trim()});status("Titel gespeichert.");});};
  $("refresh-projects").onclick=()=>task(refresh);
@@ -660,20 +673,20 @@ export async function start({root=document,packVersion=document.querySelector('m
  $("render-cancel").onclick=()=>controller?.abort();
  $("preview-show").onclick=()=>rendering(async signal=>{
   status("Vorschau wird erstellt …");const {createRenderer}=await import("./engine/render.js"),r=await createRenderer({...await snapshot(signal),signal});
-  try{const i=Number($("preview-frame").value);await r.draw(i);frameLabel(i,r.timeline.totalFrames);showWarnings(r);$("preview-quality").textContent="Einzelbild und Export: Full HD.";status("Vorschau bereit.");}finally{await r.dispose();}
+  try{const i=Number($("preview-frame").value);await r.draw(i);$("preview-empty").hidden=true;frameLabel(i,r.timeline.totalFrames);showWarnings(r);$("preview-quality").textContent="Einzelbild und Export: Full HD.";status("Vorschau bereit.");}finally{await r.dispose();}
  });
  async function scrub(){if(busy||!current||!$("scrub-live").checked)return;scrubbing=true;try{await rendering(async signal=>{
-  try{const {createRenderer}=await import("./engine/render.js"),r=await createRenderer({...await snapshot(signal),signal});try{let i;do{i=scrubWanted;await r.draw(i);if(signal.aborted)throw new DOMException("Abgebrochen","AbortError");if(i===scrubWanted){frameLabel(i,r.timeline.totalFrames);showWarnings(r);$("preview-quality").textContent="Einzelbild und Export: Full HD.";}}while(i!==scrubWanted);status("Direktvorschau bereit.");}finally{await r.dispose();}}finally{scrubbing=false;}
+  try{const {createRenderer}=await import("./engine/render.js"),r=await createRenderer({...await snapshot(signal),signal});try{let i;do{i=scrubWanted;await r.draw(i);if(signal.aborted)throw new DOMException("Abgebrochen","AbortError");if(i===scrubWanted){$("preview-empty").hidden=true;frameLabel(i,r.timeline.totalFrames);showWarnings(r);$("preview-quality").textContent="Einzelbild und Export: Full HD.";}}while(i!==scrubWanted);status("Direktvorschau bereit.");}finally{await r.dispose();}}finally{scrubbing=false;}
  });}finally{scrubbing=false;controls();}}
  $("preview-frame").oninput=()=>{positioning=false;positionMarker();scrubWanted=Number($("preview-frame").value);$("frame-label").textContent="Gewählt: Frame "+(scrubWanted+1);if(!$("scrub-live").checked||scrubbing||busy)return;clearTimeout(scrubTimer);scrubTimer=setTimeout(()=>void scrub(),120);};
  $("scrub-live").onchange=()=>{clearTimeout(scrubTimer);if($("scrub-live").checked){scrubWanted=Number($("preview-frame").value);scrubTimer=setTimeout(()=>void scrub(),120);}};
  $("scene-preview-play").onclick=()=>rendering(async signal=>{
   const t=compileTimeline(current.project),entry=t.entries.find(e=>e.sceneId===sceneId);if(!entry)throw Error("Nur aktive Szenen abspielen.");
-  const {createRenderer}=await import("./engine/render.js"),options=await snapshot(signal);
+  const {createRenderer}=await import("./engine/render.js"),options=await snapshot(signal);$("preview-empty").hidden=true;
   await playAdaptive({canvas:options.canvas,create:async c=>{const r=await createRenderer({...options,canvas:c,signal,playback:true});return {draw:i=>r.draw(entry.startFrame+i),dispose:()=>r.dispose()};},totalFrames:entry.durationFrames,signal,onFrame:i=>frameLabel(entry.startFrame+i,t.totalFrames),onQuality:(w,h)=>$("preview-quality").textContent="Szenenvorschau: "+w+" × "+h+" (automatisch). Export: Full HD."});status("Stumme Szenenvorschau beendet.");
  });
  $("preview-play").onclick=()=>rendering(async signal=>{
-  const {createRenderer}=await import("./engine/render.js"),options=await snapshot(signal);
+  const {createRenderer}=await import("./engine/render.js"),options=await snapshot(signal);$("preview-empty").hidden=true;
   await playAdaptive({canvas:options.canvas,create:c=>createRenderer({...options,canvas:c,signal,playback:true}),totalFrames:compileTimeline(options.project).totalFrames,signal,onFrame:frameLabel,onQuality:(w,h)=>$("preview-quality").textContent="Wiedergabe: "+w+" × "+h+" (automatisch). Export: Full HD."});status("Stumme Vorschau beendet.");
  });
  $("cover-frame").onclick=()=>task(async()=>{await save({...current.project,cover:{...current.project.cover,frame:Number($("preview-frame").value)}});status("Cover-Frame gespeichert.");});
