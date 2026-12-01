@@ -32,9 +32,8 @@ jobs:
           npm ci --no-audit --no-fund
           npm run prepare:static
           npm run prepare:pages
-          # UX smoke uses image-only media and production UI/data renderer. A complete
-          # offline inference/codec pack is a separate PWA gate and may depend on
-          # transient upstream downloads.
+          # UX smoke uses local image/video media and the production UI/data renderer. A complete
+          # offline inference pack is a separate PWA gate and may depend on transient upstream downloads.
           test -f dist/reels/index.html
           test -f dist/reels/app.js
           test -f dist/assets/canva/slide-bg.png
@@ -45,6 +44,8 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/reel-ux" --ignore-scripts --no-audit --no-fund playwright@1.56.1
           test -x /usr/bin/google-chrome || test -x /opt/google/chrome/google-chrome
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
+          ffmpeg -version
       - name: Simulate first-time media and data workflows
         env:
           PLAYWRIGHT_PATH: ${{ runner.temp }}/reel-ux/node_modules/playwright
