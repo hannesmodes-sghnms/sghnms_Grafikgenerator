@@ -45,3 +45,13 @@ jobs:
         run: |
           node --check scripts/probe-reel-ux-flow.cjs
           node scripts/probe-reel-ux-flow.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reel-first-time-ux-evidence
+          path: |
+            reel-ux-flow.json
+            reel-ux-desktop.png
+            reel-ux-mobile.png
+            reel-ux-preview.png
+          retention-days: 7
