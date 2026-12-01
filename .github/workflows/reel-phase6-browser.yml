@@ -1,0 +1,60 @@
+name: Reel Phase 6 browser acceptance
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/probe-reel-phase6-browser.cjs'
+      - '.github/workflows/reel-phase6-browser.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: reel-phase6-browser-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - engine: firefox
+            runner: ubuntu-24.04
+          - engine: webkit
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build exact local Pages artifact without refresh
+        run: |
+          npm ci --no-audit --no-fund
+          npm run prepare:static
+          npm run prepare:pages
+          test ! -e dist/vendor/reel-heic
+          git diff --exit-code HEAD -- public/data
+      - name: Install pinned browser API and engine
+        run: |
+          npm install --prefix "$RUNNER_TEMP/phase6-browser" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          if [ "$RUNNER_OS" = Linux ]; then
+            node "$RUNNER_TEMP/phase6-browser/node_modules/playwright/cli.js" install --with-deps ${{ matrix.engine }}
+            if ! command -v ffmpeg >/dev/null; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
+          else
+            node "$RUNNER_TEMP/phase6-browser/node_modules/playwright/cli.js" install ${{ matrix.engine }}
+            if ! command -v ffmpeg >/dev/null; then brew install ffmpeg; fi
+          fi
+      - name: Run integrated editor and native capability matrix
+        env:
+          PLAYWRIGHT_PATH: ${{ runner.temp }}/phase6-browser/node_modules/playwright
+          REEL_BROWSER: ${{ matrix.engine }}
+        run: |
+          node --check scripts/probe-reel-phase6-browser.cjs
+          node scripts/probe-reel-phase6-browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase6-browser-${{ matrix.engine }}
+          path: phase6-browser-${{ matrix.engine }}.json
+          retention-days: 7
