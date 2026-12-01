@@ -51,7 +51,8 @@ export function setupEditorUX(root){
  }
  advanced(data.querySelector("#quality-matches")?.closest("fieldset"));
  advanced($("data-kind").closest("label"));
- for(const id of ["data-detach","data-clear","data-frozen","data-snapshot-lock"])advanced($(id));
+ for(const id of ["data-clear","data-frozen"])advanced($(id));
+ const flowLength=create("label",{},"Reel-Länge (Sek.)"),flowSeconds=create("input",{id:"flow-seconds",type:"number",min:"1",max:"90",step:"0.1",value:"15"});flowLength.append(flowSeconds);$("flow-add").before(flowLength);
  const freeze=$("data-freeze");freeze.dataset.uxPurpose="visual standings manual";
  const filters=range($("data-kind").closest("label"),$("data-summary").nextElementSibling).filter(e=>e!==purposeLabel);
  for(const e of filters)e.dataset.uxFilter="";
@@ -96,6 +97,7 @@ export function setupEditorUX(root){
  exportPrimary.closest(".actions").after(exportHint);
  function paint(){
   workspace.dataset.uxMode=mode;workspace.dataset.uxStage=stage;workspace.dataset.uxSource=source;workspace.dataset.uxPurpose=purpose;workspace.dataset.uxHasProject=project?"true":"false";workspace.dataset.uxProjectsOpen=projectsOpen?"true":"false";workspace.dataset.uxOfflineOpen=offlineOpen?"true":"false";
+  if(project)$("project-summary").textContent=(mode==="guided"?labels[project.template.id]+" · "+project.media.length+" Medien · "+project.scenes.length+" Szenen":project.template.id+" v"+project.template.version+" · "+project.media.length+" Medien");
   switchMode.textContent=mode==="guided"?"Alle Werkzeuge":"Einfache Ansicht";switchMode.setAttribute("aria-pressed",String(mode==="full"));
   mediaButton.setAttribute("aria-pressed",String(source==="media"));dataButton.setAttribute("aria-pressed",String(source==="data"));
   for(const [key,b] of Object.entries(stepButtons)){if(stage===key)b.setAttribute("aria-current","step");else b.removeAttribute("aria-current");b.disabled=busy||(key==="draft"&&(!project||project.scenes.length>0||!project.media.length&&!project.dataSnapshot))||(["edit","export"].includes(key)&&!ready);}
