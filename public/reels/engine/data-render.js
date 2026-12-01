@@ -6,8 +6,8 @@ const NAVY="#001f44",RED="#bf0b0f",WHITE="#ffffff",MUTED="#c3ccda",GREEN="#52bb9
 const shortDate=v=>v.slice(8,10)+"."+v.slice(5,7)+".";
 const n=v=>String(v).replace(/\B(?=(\d{3})+(?!\d))/g,".");
 const scopeLabel={league:"LIGA",all:"LIGA + TURNIERE",tournament:"TURNIERE"};
-export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared=false}={}){
- const type=model.view.type,state=type==="match-flow"?editorialFlowAt(model.flow,phase):dataViewAt(model,phase);
+export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared=false,logos={},durationSeconds=6}={}){
+ const type=model.view.type,state=type==="match-flow"?editorialFlowAt(model.flow,phase,durationSeconds):dataViewAt(model,phase);
  ctx.save();ctx.globalAlpha=1;
  if(!backgroundPrepared){
   ctx.fillStyle=NAVY;ctx.fillRect(0,0,1080,1920);
@@ -19,6 +19,18 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
  function rect(x,y,w,h,color){if(w<=0||h<=0)return;ctx.fillStyle=color;ctx.fillRect(x,y,w,h);}
  function line(x1,y1,x2,y2,color=WHITE,width=7){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();}
  function dot(x,y,color=RED){ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,10,0,2*Math.PI);ctx.fill();}
+ function logoCard(image,x,y,size=112){
+  if(!image?.naturalWidth||!image?.naturalHeight)return false;
+  rect(x,y,size,size,"rgba(255,255,255,.96)");
+  const pad=10,z=Math.min((size-pad*2)/image.naturalWidth,(size-pad*2)/image.naturalHeight),w=image.naturalWidth*z,h=image.naturalHeight*z;
+  ctx.drawImage(image,x+(size-w)/2,y+(size-h)/2,w,h);return true;
+ }
+ function matchup(team,opponent,y=505){
+  const own=logoCard(logos.sg,72,y),other=logoCard(logos.opponent,896,y);
+  text(team,own?208:72,y+56,44,WHITE,own?250:390);
+  text("VS",540,y+56,42,MUTED,92,"center");
+  text(opponent,other?850:1008,y+56,44,WHITE,other?250:390,"right");
+ }
  const label=model.upcoming?.team??(model.manual?(model.manual.original?"REDAKTIONELLE ÜBERSCHREIBUNG":"MANUELLE ANGABE"):model.pair?.team??model.standing?.team??model.match?.team??(model.filter.teamId?(model.bars?.[0]?.label??model.points?.[0]?.label??model.steps?.at(-1)?.bars?.[0]?.label??"MANNSCHAFT"):(GROUPS[model.filter.group]??"GESAMTE SG")));
  text("SG HANDBALL NEUMÜNSTER",72,250,42,MUTED,816);rect(72,296,816,12,RED);
  text(model.title.toUpperCase(),72,375,76,WHITE,816);text(label,72,445,50,MUTED,816);
@@ -37,8 +49,11 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
   text("QUELLE: "+m.source,72,1510,36,MUTED);
   text("ERFASST: "+new Intl.DateTimeFormat("de-DE",{timeZone:"Europe/Berlin"}).format(new Date(m.recordedAt)),72,1568,34,MUTED);
  }else if(type==="upcoming-opponent"){
- text("LIGA · "+model.upcoming.phase,72,1510,36,MUTED);
- text("SG ANALYTICS · "+new Intl.DateTimeFormat("de-DE",{timeZone:"Europe/Berlin"}).format(new Date(model.generatedAt)),72,1568,32,MUTED,816);
+ text(model.upcoming.date+" · "+model.upcoming.time+" UHR · LIGA",72,1535,34,MUTED,816);
+ }else if(type==="match-flow"||type==="result"){
+ text(model.match.date+" · "+scopeLabel[model.scope],72,1535,32,MUTED,816);
+ }else if(type==="opponent-check"){
+ text(scopeLabel[model.scope]+" · "+period,72,1535,32,MUTED,816);
  }else{
  text(scopeLabel[model.scope]+" · "+period,72,1510,32,MUTED,816);
  text("SG ANALYTICS · "+new Intl.DateTimeFormat("de-DE",{timeZone:"Europe/Berlin"}).format(new Date(model.generatedAt)),72,1568,32,MUTED,816);
@@ -47,9 +62,9 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
   // Already rendered above; never fall through to official-data visuals.
  }else if(type==="upcoming-opponent"){
   const m=model.upcoming,s=m.profile.season,recent=[...m.profile.recent].reverse(),format=v=>new Intl.NumberFormat("de-DE",{maximumFractionDigits:1}).format(v);
-  text("GEGEN "+m.opponent,72,535,60,WHITE);
-  text(m.date+" · "+m.time+" UHR · "+(m.home?"HEIM":"AUSWÄRTS"),72,610,44,MUTED);
-  text("GEGNERBILANZ · "+s.games+" SPIELE",72,720,52,MUTED);
+  matchup(m.team,m.opponent,500);
+  text(m.date+" · "+m.time+" UHR · "+(m.home?"HEIM":"AUSWÄRTS"),72,650,44,MUTED);
+  text("GEGNERBILANZ · "+s.games+" SPIELE",72,750,52,MUTED);
   [["SIEGE",state.wins,GREEN],["REMIS",state.draws,GRAY],["NIEDERLAGEN",state.losses,RED]].forEach(([l,v,c],i)=>{const x=72+i*318;rect(x,775,300,188,"#2b466c");rect(x,775,300,8,c);text(l,x+150,820,38,MUTED,270,"center");text(v,x+150,900,92,WHITE,270,"center");});
   text(state.goalsFor+" : "+state.goalsAgainst,540,1050,102,WHITE,936,"center");
   text(format(s.goalsFor/s.games)+" : "+format(s.goalsAgainst/s.games)+" TORE PRO SPIEL",540,1140,46,MUTED,936,"center");
@@ -57,21 +72,20 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
   recent.forEach((r,i)=>{const x=72+i*188,c=r.result==="W"?GREEN:r.result==="D"?GRAY:RED;rect(x,1310,174,90,c);text(r.own+":"+r.other,x+87,1355,46,NAVY,164,"center");text(shortDate(r.date),x+87,1430,32,MUTED,164,"center");});
  }else if(type==="match-flow"){
   const clock=s=>String(Math.floor(s/60)).padStart(2,"0")+":"+String(Math.floor(s%60)).padStart(2,"0"),pulse=(side)=>state.scorer===side?1+.1*(1-(1-state.pulse)*(1-state.pulse)):1;
-  text("GEGEN "+model.match.opponent,72,555,52,MUTED,816);
+  matchup(model.match.team,model.match.opponent,500);
   // Broadcast-like score count-up: one glance reveals both scores and game clock.
-  const cardY=710,cardH=410;rect(72,cardY,816,cardH,"rgba(0,31,68,.78)");rect(72,cardY,8,cardH,RED);
+  const cardY=700,cardH=410;rect(72,cardY,816,cardH,"rgba(0,31,68,.78)");rect(72,cardY,8,cardH,RED);
   text("TORE SG",210,770,38,MUTED,240,"center");text("SPIELZEIT",480,770,38,MUTED,250,"center");text("TORE GEGNER",750,770,38,MUTED,250,"center");
   const score=(value,x,side)=>{ctx.save();ctx.translate(x,930);const z=pulse(side);ctx.scale(z,z);text(value,0,0,196,WHITE,230,"center");ctx.restore();};
   score(state.own,210,"own");score(state.other,750,"other");
   text(clock(state.seconds),480,915,104,WHITE,260,"center");text("MIN",480,1000,36,MUTED,220,"center");
   const delta=state.own-state.other,summary=state.active?.label??(delta===0?"GLEICHSTAND":delta>0?"SG FÜHRT MIT "+delta:"SG LIEGT "+Math.abs(delta)+" ZURÜCK");
   rect(126,1175,708,116,state.active?RED:"rgba(255,255,255,.13)");text(summary,480,1233,state.active?48:42,WHITE,650,"center");
-  if(state.active?.kinds?.includes("lead-change"))text("FÜHRUNGSWECHSEL",480,1335,42,WHITE,650,"center");
-  else text("VERIFIZIERTE TORFOLGE",480,1335,34,MUTED,650,"center");
+  if(state.active?.kind==="deficit")text("AUFHOLJAGD",480,1335,42,WHITE,650,"center");
  }else if(type==="opponent-check"){
   const t=state.totals;
-  text("GEGEN "+model.pair.opponent,72,540,58,MUTED);
-  text(n(t.games)+" DIREKTE DUELLE",540,655,68,WHITE,936,"center");
+  matchup(model.pair.team,model.pair.opponent,500);
+  text(n(t.games)+" DIREKTE DUELLE",540,680,68,WHITE,936,"center");
   [["SIEGE",t.wins,GREEN],["REMIS",t.draws,GRAY],["NIEDERLAGEN",t.losses,RED]].forEach(([label,value,color],i)=>{
    const x=72+i*318;rect(x,735,300,210,"#2b466c");rect(x,735,300,8,color);text(label,x+150,785,40,MUTED,270,"center");text(n(value),x+150,875,100,WHITE,270,"center");
   });
@@ -83,11 +97,11 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
   text("NUR BELEGTE SPIELE MIT MANNSCHAFTS-ID",72,1450,32,MUTED);
  }else if(type==="count-up"||type==="result"){
   const own=type==="result"?state.own:state.totals.goalsFor,other=type==="result"?state.other:state.totals.goalsAgainst;
-  text(type==="result"?model.match.team:"TORE",540,655,62,WHITE,936,"center");
+  if(type==="result"){matchup(model.match.team,model.match.opponent,500);text("ENDSTAND",540,680,46,MUTED,936,"center");}else text("TORE",540,655,62,WHITE,936,"center");
   text(n(own)+" : "+n(other),540,825,230,WHITE,936,"center");
   rect(180,965,720,12,RED);text(type==="result"?model.match.opponent:"GEGENTORE",540,1050,66,MUTED,936,"center");
   text(type==="result"?model.match.date:"OFFIZIELLE ERGEBNISSE",540,1240,42,MUTED,936,"center");
-  if(type==="result")text("ERGEBNIS-COUNT-UP · KEIN TORVERLAUF",540,1355,36,MUTED,936,"center");
+
  }else if(type==="tiles"){
   const t=state.totals,tiles=[["SPIELE",t.games],["SIEGE",t.wins],["REMIS",t.draws],["NIEDERLAGEN",t.losses],["TORE",t.goalsFor],["GEGENTORE",t.goalsAgainst]];
   tiles.forEach(([label,v],i)=>{const x=72+i%2*476,y=530+Math.floor(i/2)*278;rect(x,y,460,250,"#2b466c");rect(x,y,8,250,i===1?GREEN:i===3?RED:MUTED);text(label,x+32,y+52,46,MUTED,400);text(n(v),x+32,y+146,112,WHITE,400);});

@@ -43,20 +43,30 @@ export function flowLeadChanges(flow){
  for(const g of distinctGoals(flow)){const sign=Math.sign(g.own-g.other);if(sign){if(lastLeader&&sign!==lastLeader)out.push({...g,label:"FÜHRUNGSWECHSEL",kind:"lead-change"});lastLeader=sign;}}
  return out;
 }
+export function flowDeficitMoment(flow){
+ const max=flowFacts(flow).maxDeficit;if(max<3)return null;
+ const goal=distinctGoals(flow).find(g=>g.other-g.own===max);
+ return goal?{...goal,label:max+" TORE RÜCKSTAND",kind:"deficit"}:null;
+}
 export function flowStops(flow){
  const map=new Map();
  const add=s=>{const old=map.get(s.seconds),kinds=new Set([...(old?.kinds??[]),s.kind]);map.set(s.seconds,{seconds:s.seconds,own:s.own,other:s.other,kinds:[...kinds],label:s.kind==="final"?"ENDSTAND":s.kind==="halftime"?"HALBZEIT":s.kind==="lead-change"?(old?.label&&old.kind!=="lead-change"?old.label+" · FÜHRUNGSWECHSEL":"FÜHRUNGSWECHSEL"):old?.label??s.label,kind:s.kind==="final"||old?.kind==="final"?"final":s.kind==="halftime"||old?.kind==="halftime"?"halftime":s.kind});};
- for(const s of flowCheckpoints(flow))add(s);for(const s of flowLeadChanges(flow))add(s);
+ for(const s of flowCheckpoints(flow))add(s);for(const s of flowLeadChanges(flow))add(s);const deficit=flowDeficitMoment(flow);if(deficit)add(deficit);
  return [...map.values()].sort((a,b)=>a.seconds-b.seconds);
 }
-function editorialSchedule(flow){
- const stops=flowStops(flow),finalHold=.14,others=stops.filter(s=>s.kind!=="final"),each=others.length?Math.min(.045,.28/others.length):0,totalHold=each*others.length+finalHold,travel=Math.max(.5,1-totalHold);
+function editorialSchedule(flow,durationSeconds=6){
+ // Ordinary ten-minute markers keep the clock legible but do not interrupt it.
+ // Editorial key moments get real-time holds, then scale down only if the user
+ // deliberately chooses a very short scene.
+ const stops=flowStops(flow).filter(s=>s.kind!=="time"),seconds=Math.max(1,Number(durationSeconds)||6);
+ const holdFor=s=>s.kind==="final"?1.4:s.kind==="deficit"?1.1:s.kind==="lead-change"?.9:s.kind==="halftime"?.8:0;
+ const raw=stops.reduce((sum,s)=>sum+holdFor(s),0),maxHold=seconds*.58,scale=raw>maxHold?maxHold/raw:1,totalHold=raw*scale,travel=Math.max(.25,seconds-totalHold);
  let phase=0,previous=0;const timeline=[];
  for(const stop of stops){
-  const move=travel*(stop.seconds-previous)/flow.seconds,start=phase,end=start+move,hold=stop.kind==="final"?finalHold:each;
+  const move=travel*(stop.seconds-previous)/flow.seconds/seconds,start=phase,end=start+move,hold=holdFor(stop)*scale/seconds;
   timeline.push({...stop,start,end,stop:end+hold});phase=end+hold;previous=stop.seconds;
  }
- return {timeline,travel,finalPhase:phase};
+ return {timeline,travel:travel/seconds,finalPhase:Math.min(1,phase)};
 }
 function phaseForSecond(flow,schedule,seconds){
  let previous=0;
@@ -66,8 +76,8 @@ function phaseForSecond(flow,schedule,seconds){
  }
  return 1;
 }
-export function editorialFlowAt(flow,phase){
- const t=Math.max(0,Math.min(1,phase)),schedule=editorialSchedule(flow);let seconds=0,active=null,previous=0;
+export function editorialFlowAt(flow,phase,durationSeconds=6){
+ const t=Math.max(0,Math.min(1,phase)),schedule=editorialSchedule(flow,durationSeconds);let seconds=0,active=null,previous=0;
  for(const stop of schedule.timeline){
   if(t<stop.end){seconds=Math.floor(previous+(stop.seconds-previous)*(t-stop.start)/Math.max(stop.end-stop.start,1e-9));break;}
   if(t<=stop.stop||stop.kind==="final"&&t>=stop.end){seconds=stop.seconds;active=stop;break;}
