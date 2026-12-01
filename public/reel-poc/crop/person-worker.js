@@ -7,7 +7,7 @@ self.onmessage=async({data})=>{
  let session,input,outputs;
  try{
   const {pixels,box}=data,started=performance.now();
-  const ort=await import(new URL("ort.webgpu.bundle.min.mjs",runtime).href);
+  const ort=await import(new URL("ort.wasm.bundle.min.mjs",runtime).href);
   ort.env.wasm.wasmPaths=runtime.href;ort.env.wasm.numThreads=1;ort.env.wasm.proxy=false;
   session=await ort.InferenceSession.create(model.href,{executionProviders:["wasm"],graphOptimizationLevel:"all"});
   if(session.inputNames[0]!=="images"||session.outputNames[0]!=="output")throw Error("Unexpected model contract");
