@@ -54,7 +54,7 @@ async function main(){
    const make=id=>{const el=document.createElement("canvas");el.id=id;el.width=1080;el.height=1920;el.style.width="270px";el.style.height="480px";document.body.append(el);return el;};
    const goals=[{seconds:260,own:2,other:1},{seconds:600,own:7,other:6},{seconds:1200,own:15,other:16},{seconds:1674,own:18,other:22},{seconds:2036,own:22,other:25},{seconds:2432,own:26,other:26},{seconds:2666,own:27,other:28},{seconds:2962,own:31,other:31},{seconds:3314,own:35,other:34},{seconds:3600,own:38,other:35}],flow={seconds:3600,goals,quality:"verified"};
    let flowPhase=.5;for(let i=0;i<=1000;i++){const q=i/1000,s=editorialFlowAt(flow,q,12);if(s.active?.kind==="deficit"){flowPhase=q;break;}}
-   const load=async src=>{const image=new Image();image.src=src;await image.decode();return image;},sgLogo=await load("/assets/club-logos/overrides/1yrb3n9.png"),opponentLogo=await load("/assets/club-logos/overrides/0c4lr57.png");
+   const loadLogo=async src=>{const image=new Image();image.src=src;await image.decode();return image;},sgLogo=await loadLogo("/assets/club-logos/overrides/1yrb3n9.png"),opponentLogo=await loadLogo("/assets/club-logos/overrides/0c4lr57.png");
    const flowModel={view:{type:"match-flow"},title:"AUFHOLJAGD NACH 4 TOREN RÜCKSTAND",scope:"league",source:"SG Analytics",generatedAt:"2026-12-01T10:00:00Z",filter:{},match:{team:"HERREN 3",opponent:"SG HÖRNERKIRCHEN/HOHENFELDE"},flow};
    drawDataScene(make("ux-flow-visual").getContext("2d",{alpha:false}),flowModel,flowPhase,{backgrounds,logos:{sg:sgLogo,opponent:opponentLogo},durationSeconds:12});
    const raw=[["2026-09-01",8,0],["2026-09-15",6,4],["2026-10-01",7,6],["2026-10-18",4,10],["2026-11-02",5,12],["2026-11-20",3,16],["2026-12-01",2,18]];
