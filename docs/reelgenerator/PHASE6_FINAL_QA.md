@@ -52,7 +52,13 @@ A passing run requires:
 - periodic process-tree RSS and Chromium heap samples for diagnosis, without treating CI memory as a physical-device limit;
 - no non-GET traffic and no unexpected external requests.
 
-The run is a Linux/Chrome/SwiftShader stress baseline. It does not replace physical mobile-memory or hardware-encoder tests. Performance optimization is justified only by measured bottlenecks from this and the existing encoder timing diagnostics.
+### First-run findings and test correction (2026-12-01)
+
+Initial workflow 46598865894 imported 30/30 local fixtures in 2,675 ms, generated drafts in 146 ms, and created 30 scenes with 2,700 frames and six audio-enabled video scenes. The run failed after 240 seconds waiting for the first 60 rendered frames; the old probe did not capture the export status at failure. All five regular CI workflows passed on that head. Missing native AAC capability on Linux is a hypothesis, not a proven cause of the initial timeout.
+
+The revised stress matrix verifies native codec capability on the actual saved audio-enabled project before starting. The WebKit/macOS job strictly requires AAC and must complete the full 90s H.264/AAC export. The Chromium/Linux job runs with native AAC if available; otherwise it verifies the real editor explicitly rejects the unsupported AAC export without a download, then intentionally saves a separate silent test configuration and performs the complete 90s AVC stress. A silent Chromium success is never an AAC pass. The app does not change codec or audio automatically. Both jobs independently require cancellation after actual frame progress, full restart, full decode and project reopen checks. The probe now logs status, progress, memory and any early export failure instead of waiting blindly for a frame threshold.
+
+RSS is the sum of process descendants and may omit separately launched WebKit services or double-count shared pages. Chromium JS heap samples are supplementary. These virtual-runner measurements do not replace physical mobile-memory or hardware-encoder tests. Performance optimization is justified only by measured bottlenecks from these runs and the existing encoder timing diagnostics.
 
 ## Unresolved scope / rights
 
