@@ -22,7 +22,7 @@ export function setupEditorUX(root){
  const stepDefs=[["content","1","Inhalt"],["draft","2","Entwurf"],["edit","3","Feinschliff"],["export","4","Export"]];
  const stepButtons={};
  for(const [key,num,label] of stepDefs){const b=button("ux-step-"+key,label,()=>go(key));b.prepend(create("span",{"aria-hidden":"true"},num));stepButtons[key]=b;nav.append(b);}
- const guidance=create("div",{class:"ux-guidance"}),guideText=create("p",{id:"ux-guidance",role:"status"}),next=button("ux-next","Weiter",()=>go(ready?"edit":"draft"));
+ const guidance=create("div",{class:"ux-guidance"}),guideText=create("p",{id:"ux-guidance",role:"status"}),next=button("ux-next","Weiter",()=>go(stage==="edit"?"export":ready?"edit":"draft"));
  guidance.append(guideText,next);$("project-summary").after(nav,guidance);
  const groups={};
  function wrap(name,nodes){const box=create("div",{class:"ux-group","data-ux-group":name});nodes[0].before(box);box.append(...nodes);groups[name]=box;return box;}
@@ -53,7 +53,7 @@ export function setupEditorUX(root){
  advanced($("data-kind").closest("label"));
  for(const id of ["data-clear","data-frozen"])advanced($(id));
  const flowLength=create("label",{},"Reel-Länge (Sek.)"),flowSeconds=create("input",{id:"flow-seconds",type:"number",min:"1",max:"90",step:"0.1",value:"15"});flowLength.append(flowSeconds);$("flow-add").before(flowLength);
- const freeze=$("data-freeze");freeze.dataset.uxPurpose="visual standings manual";
+ const freeze=$("data-freeze");freeze.dataset.uxPurpose="visual standings manual";freeze.textContent="Datenauswahl übernehmen";
  const filters=range($("data-kind").closest("label"),$("data-summary").nextElementSibling).filter(e=>e!==purposeLabel);
  for(const e of filters)e.dataset.uxFilter="";
  // Manual override must remain possible; in this mode keep the normal filter.
@@ -95,25 +95,27 @@ export function setupEditorUX(root){
  simple(alternative);exportPrimary.after(alternative);
  const exportHint=create("p",{class:"hint","data-ux-simple":"",id:"ux-export-hint"},"1080 × 1920 · 30 FPS · Standardqualität. Das Video bleibt auf deinem Gerät.");
  exportPrimary.closest(".actions").after(exportHint);
+ for(const id of ["ux-export-primary","ux-export-alternative","export-cover","export-download","export-diagnostic","export-report","export-name","export-zip","export-hevc","export-avc","ux-export-hint"])$(id)?.setAttribute("data-ux-export-only","");
  function paint(){
   workspace.dataset.uxMode=mode;workspace.dataset.uxStage=stage;workspace.dataset.uxSource=source;workspace.dataset.uxPurpose=purpose;workspace.dataset.uxHasProject=project?"true":"false";workspace.dataset.uxProjectsOpen=projectsOpen?"true":"false";workspace.dataset.uxOfflineOpen=offlineOpen?"true":"false";
-  if(project)$("project-summary").textContent=(mode==="guided"?labels[project.template.id]+" · "+project.media.length+" Medien · "+project.scenes.length+" Szenen":project.template.id+" v"+project.template.version+" · "+project.media.length+" Medien");
+  if(project)$("project-summary").textContent=(mode==="guided"?labels[project.template.id]+" · "+project.media.length+" Medien · "+project.scenes.length+" Szenen":$("project-summary").dataset.fullSummary??project.template.id);
   switchMode.textContent=mode==="guided"?"Alle Werkzeuge":"Einfache Ansicht";switchMode.setAttribute("aria-pressed",String(mode==="full"));
   mediaButton.setAttribute("aria-pressed",String(source==="media"));dataButton.setAttribute("aria-pressed",String(source==="data"));
   for(const [key,b] of Object.entries(stepButtons)){if(stage===key)b.setAttribute("aria-current","step");else b.removeAttribute("aria-current");b.disabled=busy||(key==="draft"&&(!project||project.scenes.length>0||!project.media.length&&!project.dataSnapshot))||(["edit","export"].includes(key)&&!ready);}
-  next.hidden=stage!=="content"||!project||(!ready&&!project.media.length&&!project.dataSnapshot);next.disabled=busy;next.textContent=ready?"Reel ansehen":"Weiter zu Entwürfen";
+  next.hidden=!project||!(stage==="edit"&&ready||stage==="content"&&(ready||project.media.length||project.dataSnapshot));next.disabled=busy;next.textContent=stage==="edit"?"Weiter zum Export":ready?"Reel ansehen":"Weiter zu Entwürfen";
   guideText.textContent=stage==="content"?(source==="data"?"Thema und Mannschaft wählen. Datenszenen verwenden geprüfte, gespeicherte Daten.":"Füge Fotos und Videos hinzu. Die Reihenfolge bleibt erhalten."):(stage==="draft"?"Vergleiche die drei Vorschläge und übernimm deinen Favoriten.":stage==="edit"?"Sieh dir das Reel an. Passe nur an, was du wirklich ändern möchtest.":"Video und Cover sind getrennte Downloads. Du entscheidest, wann du veröffentlichst.");
   exportPrimary.disabled=busy||!ready;alternative.disabled=busy||!ready;exportPrimary.textContent="Video exportieren ("+(project?.output.codecPreference==="avc"?"H.264":"H.265")+")";alternative.textContent="Alternativ "+(project?.output.codecPreference==="avc"?"H.265":"H.264");
   for(const {original,input} of pairs){input.disabled=original.disabled;input.min=String(Number(original.min||0)/30);input.max=String(Number(original.max||2700)/30);if(document.activeElement!==input&&root.activeElement!==input)input.value=original.value===""?"":String(Number(original.value)/30);}
   paintTeam();
  }
  function sync(p,isReady,isBusy){
+  const before=stage;
   project=p;ready=isReady;busy=isBusy;
   if((p?.projectId??null)!==lastId){lastId=p?.projectId??null;stage=p?.scenes.length?"edit":"content";source=p?.template.id==="data-motion"?"data":"media";projectsOpen=false;lastMedia=p?.media.length??0;lastScenes=p?.scenes.length??0;}
   if(p&&p.scenes.length>0&&lastScenes===0){stage="edit";}else if(p&&p.media.length>lastMedia&&!p.scenes.length&&source==="media"){stage="draft";}
   lastScenes=p?.scenes.length??0;lastMedia=p?.media.length??0;
   if(p){const value=p.branding?.team??"";if(team.value===value)teamSelect.value=[...teamSelect.options].some(o=>o.value===value)?value:"custom";}
-  paint();
+  paint();if(mode==="guided"&&stage!==before&&p)requestAnimationFrame(()=>nav.scrollIntoView({block:"start"}));
  }
  paint();return {sync,get guided(){return mode==="guided";},get stage(){return stage;},go};
 }
