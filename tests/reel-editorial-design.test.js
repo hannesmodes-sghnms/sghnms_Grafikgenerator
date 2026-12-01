@@ -8,6 +8,7 @@ const app=await fs.readFile(new URL("../public/reels/app.js",import.meta.url),"u
 const renderer=await fs.readFile(new URL("../public/reels/engine/data-render.js",import.meta.url),"utf8");
 const render=await fs.readFile(new URL("../public/reels/engine/render.js",import.meta.url),"utf8");
 const story=await fs.readFile(new URL("../public/reels/engine/story.js",import.meta.url),"utf8");
+const motion=await fs.readFile(new URL("../public/reels/engine/data-motion.js",import.meta.url),"utf8");
 const rawLogos=JSON.parse(await fs.readFile(new URL("../public/data/club-logos.json",import.meta.url),"utf8"));
 
 test("editorial recommendations expose duration in seconds before and after adoption",()=>{
@@ -31,7 +32,7 @@ test("opponent-related data reels use the local club-logo index",()=>{
  assert.match(render,/loadClubLogoIndex,clubLogoUrl,opponentIdentity/);
  assert.match(render,/logos:r\.dataLogos,durationSeconds:s\.durationFrames\/FPS/);
  assert.match(renderer,/function transparentLogo\(image,cx,cy,maxW=230,maxH=230\)/);
- assert.match(renderer,/function matchupLogos\(y=840,size=230\)/);
+ assert.match(renderer,/function matchupLogos\(y=900,size=285\)/);
  assert.doesNotMatch(renderer,/rgba\(255,255,255,\.96\)/);
  assert.match(render,/cropAlpha:true/);
  for(const type of ["match-flow","result","opponent-check","upcoming-opponent"])assert.ok(renderer.includes(type));
@@ -46,6 +47,8 @@ test("opponent reel design uses Edo headline, one compact matchup line and no da
  assert.doesNotMatch(renderer,/type==="result"\?model\.match\.date/);
  assert.match(story,/facts\.comeback\?"Aufholjagd nach "/);
  assert.doesNotMatch(story,/const headline=team\+" · "/);
+ assert.match(motion,/EDITORIAL_TITLES=Object\.freeze\(\{"result":"Ergebnis","match-flow":"Spielverlauf","opponent-check":"Gegnerbilanz","upcoming-opponent":"Nächster Gegner"\}\)/);
+ assert.match(motion,/const sceneTitle=view=>view\.headline\?\?EDITORIAL_TITLES\[view\.type\]\?\?DATA_VIEWS\[view\.type\]/);
 });
 
 test("editorial reel copy hides technical validation language",()=>{
