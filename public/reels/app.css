@@ -59,3 +59,62 @@
 .text-overlay-panel h4{margin-bottom:4px}
 #text-position-preset{font-weight:700}
 @media(max-width:720px){#production-data>summary{padding:12px}.trim-editor{padding:10px}}
+
+/* Workflow UX round 3: the production path is the default UI; engineering controls are opt-in. */
+.sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+#editor[data-advanced="false"] .advanced-only,
+#editor[data-advanced="false"] #production-tools,
+#editor[data-advanced="false"] .fine-settings{display:none!important}
+#editor[data-advanced="false"] .hint{display:none}
+#editor[data-advanced="false"] .batch-picker{display:none}
+.workflow-nav{gap:4px;padding:8px 0}
+.workflow-nav button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:48px;border:0;border-bottom:3px solid transparent;border-radius:8px;background:#f5f7fa;color:#66758a;font-size:.84rem}
+.workflow-nav button span{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;border:1px solid #b9c5d3;font-weight:800;background:#fff;color:var(--navy)}
+.workflow-nav button.done{color:var(--navy);background:#f0f5f2}
+.workflow-nav button.done span{background:#e8f4ed;border-color:#8fbea2}
+.workflow-nav button.current{color:var(--navy);border-bottom-color:#bf0b0f;background:#fff;font-weight:800}
+.workflow-nav button.current span{background:#bf0b0f;color:#fff;border-color:#bf0b0f}
+.workflow-toolbar{display:flex;gap:8px;align-items:center;margin:10px 0 18px}
+#workflow-primary{background:#bf0b0f;flex:1}
+#advanced-toggle{background:#fff;color:var(--navy);border-color:var(--line);font-size:.88rem}
+.workflow-section{scroll-margin-top:115px}
+.workflow-section>h3,#scenes,#export-title{margin-top:24px;margin-bottom:12px}
+#scene-global-tools{margin-bottom:14px}
+.scene-cards li{padding:14px;border-radius:12px;background:#fff}
+.scene-cards li>strong{font-size:1.02rem}
+.scene-cards li>small{font-size:.88rem;line-height:1.4}
+.scene-cards .scene-primary{background:#bf0b0f;border-color:#bf0b0f}
+.scene-cards .scene-text{background:#fff;color:var(--navy)}
+.scene-editor{border:2px solid rgba(191,11,15,.22)!important;background:#fff}
+.scene-editor-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.scene-editor-head h4{font-size:1.05rem}
+#scene-preview-play{background:#fff;color:var(--navy)}
+.clip-editor{border:0!important;background:#f7f9fc;padding:14px!important}
+.clip-editor legend{font-size:1.08rem;font-weight:800;padding:0 6px}
+.clip-editor #scene-source-duration{margin:0 0 8px;color:var(--muted);font-size:.9rem}
+.trim-editor{border:0;background:#fff;padding:14px}
+.trim-editor label{margin-bottom:8px}
+.trim-editor input[type="range"]{accent-color:#bf0b0f}
+.trim-summary{font-size:1rem}
+#scene-save{background:#bf0b0f;margin-top:8px}
+.text-overlay-panel{border:2px solid rgba(191,11,15,.2)!important}
+.export-actions #export-zip{background:#bf0b0f;flex:1 1 220px}
+.export-actions #export-cover{background:#fff;color:var(--navy)}
+#export-title{padding-top:8px;border-top:1px solid var(--line)}
+#editor[data-advanced="false"] #status{font-size:.9rem}
+@media(max-width:720px){
+ .workflow-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));overflow-x:auto}
+ .workflow-nav button{padding:6px 3px;display:grid;gap:3px;font-size:.72rem}
+ .workflow-nav button span{margin:auto}
+ .workflow-toolbar{align-items:stretch;flex-direction:column}
+ .scene-editor-head{align-items:stretch;flex-direction:column}
+ #scene-preview-play{width:100%}
+}
+
+#scene-trim-preview{display:block;width:100%;max-height:360px;background:#000;border-radius:10px;margin:8px 0 10px}
+.trim-mark-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.trim-mark-actions button{background:#fff;color:var(--navy);border-color:var(--line)}
+#editor[data-advanced="false"] #scene-form[data-kind="video"] #scene-photo-fields{display:none!important}
+#editor[data-advanced="false"] #scene-form[data-kind="video"] .scene-transition-field{display:none!important}
+
+#editor[data-advanced="false"] #safe-guide{display:none!important}

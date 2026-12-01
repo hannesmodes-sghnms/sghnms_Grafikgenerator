@@ -9,7 +9,7 @@ async function main(){
  const files=[44100,48000].map((rate,i)=>{const f=path.join(tmp,"source-"+rate+".mp4");ff(["-f","lavfi","-i","color=c=black:s=320x240:r=25:d=4","-f","lavfi","-i","aevalsrc=if(between(t\\,2\\,2.6)\\,0.5*sin(2*PI*440*t)\\,0):s="+rate+":d=4","-vf","drawbox=x=0:y=0:w=iw:h=ih:color=white:t=fill:enable='gte(t,2)'","-c:v","libx264","-pix_fmt","yuv420p","-c:a","aac",...(i===1?["-af","pan=stereo|c0=c0|c1=c0"]:[]),"-ac",String(i+1),"-b:a","128k","-movflags","+faststart","-t","4",f]);return f;});
  await new Promise(r=>server.listen(0,"127.0.0.1",r));const origin="http://127.0.0.1:"+server.address().port,b=await webkit.launch({headless:true});
  try{
-  const c=await b.newContext({acceptDownloads:true}),p=await c.newPage(),errors=[],external=[],nonRead=[];p.on("pageerror",e=>errors.push(e.message));c.on("request",r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(origin+"/"))external.push(r.url());if(r.method()!=="GET")nonRead.push(r.method());});
+  const c=await b.newContext({acceptDownloads:true}),p=await c.newPage(),errors=[],external=[],nonRead=[];await p.addInitScript(()=>{try{sessionStorage.setItem("reel-advanced","1")}catch{}});p.on("pageerror",e=>errors.push(e.message));c.on("request",r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(origin+"/"))external.push(r.url());if(r.method()!=="GET")nonRead.push(r.method());});
   await p.goto(origin+"/reels/?reel=true");await p.locator("#create-project").waitFor();await p.locator("#new-title").fill("Audio CI");await p.locator("#create-project").click();await p.waitForFunction(()=>document.getElementById("project-title").textContent==="Audio CI"&&!document.getElementById("files").disabled);
   const png=Buffer.from(await p.evaluate(()=>{const c=document.createElement("canvas");c.width=320;c.height=240;const x=c.getContext("2d");x.fillStyle="#dd2020";x.fillRect(0,0,320,240);return c.toDataURL("image/png").split(",")[1];}),"base64");
   const inputs=[{name:"photo.png",mimeType:"image/png",buffer:png},...files.map(f=>({name:path.basename(f),mimeType:"video/mp4",buffer:fs.readFileSync(f)}))];
@@ -22,9 +22,10 @@ async function main(){
   for(const [i,n] of [0,1,0,2].map((v,i)=>[v,i+1])){await p.locator("#media li").nth(i).getByRole("button",{name:"Szene hinzufügen"}).click();await p.waitForFunction(n=>document.querySelectorAll("#scenes li").length===n&&!document.getElementById("files").disabled,n);}
   const read=()=>p.evaluate(async()=>{const api=await import("/reels/storage/projects.js");return api.getProject((await api.listProjects())[0].projectId);});
   async function settings(i,enable=false,volume=100){
-   await p.locator("#scenes li").nth(i).getByRole("button",{name:"Bearbeiten",exact:true}).click();
+    await p.locator("#scenes li").nth(i).getByRole("button",{name:i%2?"Ausschnitt wählen":"Bild & Bewegung",exact:true}).click();
    if(i%2===0)await p.locator("#scene-frames").fill("30");
    else{
+     assert.equal(await p.locator("#scene-trim-preview").isVisible(),true);assert.equal(await p.locator("#scene-trim-use-start").isVisible(),true);assert.equal(await p.locator("#scene-trim-use-end").isVisible(),true);assert.match(await p.locator("#scenes li").nth(i).textContent(),/Ausschnitt/);assert.doesNotMatch(await p.locator("#scenes li").nth(i).textContent(),/Frames/);
     await p.locator("#scene-trim-start-range").fill("30");await p.locator("#scene-trim-end-range").fill("90");assert.equal(await p.locator("#scene-trim-start").inputValue(),"30");assert.equal(await p.locator("#scene-trim-end").inputValue(),"90");assert.equal(await p.locator("#scene-frames").inputValue(),"60");assert.match(await p.locator("#scene-trim-summary").textContent(),/1,0 s.*3,0 s.*2,0 s/);
     if(enable){await p.locator("#scene-audio-enabled").check();await p.locator("#scene-audio-volume").fill(String(volume));await p.locator("#scene-audio-fade-in").fill("3");await p.locator("#scene-audio-fade-out").fill("3");}
    }
@@ -59,8 +60,8 @@ async function main(){
   }
   // Real AAC export with synthetic effect only: no source audio on any scene.
   await settings(1);await settings(3); // settings(false) does not toggle an existing checkbox
-  for(const i of [1,3]){await p.locator("#scenes li").nth(i).getByRole("button",{name:"Bearbeiten",exact:true}).click();await p.locator("#scene-audio-enabled").uncheck();await p.locator("#scene-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Szeneneinstellungen gespeichert."&&!document.getElementById("scene-save").disabled);}
-  await p.locator("#scenes li").first().getByRole("button",{name:"Bearbeiten",exact:true}).click();await p.locator("#sound-type").selectOption("swoosh");await p.locator("#sound-volume").fill("100");await p.locator("#sound-duck").fill("50");await p.locator("#sound-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Soundeffekt gespeichert."&&!document.getElementById("files").disabled);
+  for(const i of [1,3]){await p.locator("#scenes li").nth(i).locator("button.scene-primary").click();await p.locator("#scene-audio-enabled").uncheck();await p.locator("#scene-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Szeneneinstellungen gespeichert."&&!document.getElementById("scene-save").disabled);}
+  await p.locator("#scenes li").first().locator("button.scene-primary").click();await p.locator("#sound-type").selectOption("swoosh");await p.locator("#sound-volume").fill("100");await p.locator("#sound-duck").fill("50");await p.locator("#sound-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Soundeffekt gespeichert."&&!document.getElementById("files").disabled);
   const effectOnly=await read();assert.ok(effectOnly.project.scenes.every(s=>!s.originalAudioEnabled));assert.equal(effectOnly.project.scenes[0].soundEffect.type,"swoosh");
   const cue=await exportFile("avc","effect-only",true);assert.equal(cue.r.audioValidated,true);assert.equal(cue.r.audioPreparation.scenes.length,0);assert.equal(cue.r.audioPreparation.effects.length,1);assert.equal(cue.r.audioPreparation.effects[0].length,14400);
   const cuePcm=ff(["-xerror","-copyts","-i",cue.f,"-map","0:a:0","-vn","-af","aresample=48000:async=1:first_pts=0","-ac","1","-ar","48000","-f","s16le","-"]);
