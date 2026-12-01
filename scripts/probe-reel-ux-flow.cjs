@@ -11,7 +11,12 @@ async function main(){
  try{
   const c=await browser.newContext({viewport:{width:1280,height:900},acceptDownloads:true,serviceWorkers:"block"}),p=await c.newPage(),errors=[],external=[],nonRead=[];
   p.on("pageerror",e=>errors.push(String(e.message||e)));p.on("request",r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(origin+"/"))external.push(r.url());if(r.method()!=="GET")nonRead.push(r.method());});
-  await c.route("**/*",route=>/^https?:/.test(route.request().url())&&new URL(route.request().url()).origin!==origin?route.abort():route.continue());
+  const countupPayload={generatedAt:"2026-12-01T18:00:00Z",matches:[
+   {id:700001,date:"2026-09-20",ownTeamId:"87276",ownTeam:{label:"MJC 2",ageGroup:"youth"},home:{id:87276,name:"SG Handball Neumünster II"},away:{id:90001,name:"TESTGEGNER A"},result:{home:31,away:30},status:{finished:true,live:false},competition:"UX Liga",competitionScope:"league",statsRelevant:true},
+   {id:700002,date:"2026-10-18",ownTeamId:"87276",ownTeam:{label:"MJC 2",ageGroup:"youth"},home:{id:90002,name:"TESTGEGNER B"},away:{id:87276,name:"SG Handball Neumünster II"},result:{home:40,away:41},status:{finished:true,live:false},competition:"UX Liga",competitionScope:"league",statsRelevant:true},
+   {id:700003,date:"2026-12-01",ownTeamId:"87276",ownTeam:{label:"MJC 2",ageGroup:"youth"},home:{id:87276,name:"SG Handball Neumünster II"},away:{id:90003,name:"TESTGEGNER C"},result:{home:46,away:46},status:{finished:true,live:false},competition:"UX Liga",competitionScope:"league",statsRelevant:true}
+  ]};
+  await c.route("**/*",route=>{const url=route.request().url();if(url===origin+"/sghnms_analytics/data/matches.json")return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify(countupPayload)});return /^https?:/.test(url)&&new URL(url).origin!==origin?route.abort():route.continue();});
   await p.goto(origin+"/?reel=true");await p.locator("#reel-tab").click();const host=p.locator("#reel-editor-host");await host.locator("#create-project").waitFor();
   await p.waitForFunction(()=>document.querySelector("#reel-editor-host")?.shadowRoot?.getElementById("status")?.textContent==="Bereit. Projekte bleiben in diesem Browser.");
   const templateGroups=await host.locator("#template optgroup").evaluateAll(gs=>gs.map(g=>({label:g.label,values:[...g.querySelectorAll("option")].map(o=>o.value)})));
@@ -61,13 +66,20 @@ async function main(){
   report.dataVisuals=visual;checkpoint();
   await p.locator("#ux-flow-visual").screenshot({path:"reel-ux-flow-countup.png"});
   await p.locator("#ux-standings-visual").screenshot({path:"reel-ux-standings.png"});
-  // New data-only project: no media prerequisite. A manual count proves a standalone
-  // visual scene can exist and export without any photo/video.
+  // New data-only project: the normal editorial path is filter -> game -> count-up.
+  // The selected evidence is frozen inside the scene automatically; no manual
+  // snapshot/freeze action or frame-based duration is part of the standard flow.
   await p.setViewportSize({width:1280,height:900});await host.locator("#new-title").fill("UX Daten");await host.locator("#start-data-reel").click();await p.waitForFunction(()=>document.querySelector("#reel-editor-host")?.shadowRoot?.getElementById("project-title")?.textContent==="UX Daten");
-   assert.equal(await host.locator("#workflow-primary").textContent(),"SG-Daten auswählen");assert.equal(await host.locator("#production-data").getAttribute("open"),"");assert.equal(await host.locator("#media li").count(),0);
+  assert.equal(await host.locator("#workflow-primary").textContent(),"SG-Daten auswählen");assert.equal(await host.locator("#production-data").getAttribute("open"),"");assert.equal(await host.locator("#media li").count(),0);
   const dataOrder=await host.locator("#editor").evaluate(e=>{const data=e.querySelector("#production-data"),media=e.querySelector("#production-media");return !!(data.compareDocumentPosition(media)&Node.DOCUMENT_POSITION_FOLLOWING);});assert.equal(dataOrder,true);
-  await host.locator("#manual-label").fill("SIEGESSERIE");await host.locator("#manual-value").fill("5");await host.locator("#manual-source").fill("UX Testdaten");await host.locator("#manual-headline").fill("FÜNF SIEGE IN FOLGE");await host.locator("#manual-add").click();await p.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.querySelectorAll("#scenes li").length===1&&!s.getElementById("preview-show").disabled;});assert.equal(await host.locator("#media li").count(),0);assert.equal(await host.locator("#preview-show").isDisabled(),false);
-  assert.deepEqual(nonRead,[]);assert.ok(external.every(u=>/^https:\/\/hannesmodes-sghnms\.github\.io\/sghnms_analytics\/data\//.test(u)));report.complete=true;report.templateGroups=templateGroups;report.mediaFlow={imported:3,drafts:3,scenes:3,videoTrim:true,safeZone:true,stickyPreview:true,mobileNoOverflow:true,textShortcut:true,brandedDefault:true};report.dataFirst={mediaRequired:false,manualScene:true};report.pageErrors=errors;checkpoint();console.log("REEL_UX_FLOW_RESULT",JSON.stringify(report));await c.close();
+  await p.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("data-source")?.textContent.startsWith("Aktuell geladen")&&[...s.getElementById("data-team").options].some(o=>o.textContent==="MJC 2");});
+  await host.locator("#data-period").selectOption("season");await host.locator("#data-anchor").fill("2026-12-01");await host.locator("#data-anchor").dispatchEvent("change");await host.locator("#data-team").selectOption({label:"MJC 2"});
+  await p.waitForFunction(()=>document.querySelector("#reel-editor-host")?.shadowRoot?.querySelectorAll("#result-countup-match option").length===3);
+  assert.deepEqual(await host.locator("#result-countup-match option").allTextContents(),["2026-12-01 · MJC 2 – TESTGEGNER C · 46:46","2026-10-18 · MJC 2 – TESTGEGNER B · 41:40","2026-09-20 · MJC 2 – TESTGEGNER A · 31:30"]);
+  assert.equal(await host.locator("#data-freeze").isVisible(),false);assert.equal(await host.locator("#result-countup-view").inputValue(),"result");assert.equal(await host.locator("#result-countup-seconds").inputValue(),"6");
+  await host.locator("#result-countup-match").selectOption("700003");await host.locator("#result-countup-add").click();await p.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.querySelectorAll("#scenes li").length===1&&!s.getElementById("preview-show").disabled;});
+  assert.match(await host.locator("#scenes li").first().textContent(),/Einzelergebnis · Score Count-up · 6 s/);assert.equal(await host.locator("#data-frozen").textContent(),"Projekt ohne eingefrorenen Datenstand.");assert.equal(await host.locator("#media li").count(),0);
+  assert.deepEqual(nonRead,[]);assert.deepEqual(external,[]);report.complete=true;report.templateGroups=templateGroups;report.mediaFlow={imported:3,drafts:3,scenes:3,videoTrim:true,safeZone:true,stickyPreview:true,mobileNoOverflow:true,textShortcut:true,brandedDefault:true};report.dataFirst={mediaRequired:false,directResultCountup:true,seasonGames:3,durationSeconds:6,manualFreeze:false};report.pageErrors=errors;checkpoint();console.log("REEL_UX_FLOW_RESULT",JSON.stringify(report));await c.close();
  }finally{await browser.close();}
 }
 main().catch(e=>{report.failure=String(e?.stack||e);checkpoint();console.error("REEL_UX_FLOW_FAILED",JSON.stringify(report));process.exitCode=1;}).finally(()=>{server.close();server.closeAllConnections?.();});
