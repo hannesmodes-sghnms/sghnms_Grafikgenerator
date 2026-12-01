@@ -466,6 +466,7 @@ async function main(){
  }
  if(process.env.FOUNDATION_RENDER==="1"){
   await p.locator("#new-title").fill("Data Foundation CI");await p.locator("#template").selectOption("documentary");await p.locator("#create-project").click();await p.waitForFunction(()=>document.getElementById("project-title").textContent==="Data Foundation CI"&&!document.getElementById("files").disabled);
+   if(await p.locator("#production-data").getAttribute("open")===null)await p.locator("#production-data summary").click();
   await p.waitForFunction(()=>document.getElementById("data-source").textContent.startsWith("Aktuell geladen")&&!document.getElementById("data-freeze").disabled);
   assert.match(await p.locator("#data-summary").textContent(),/^1 Spiele · 1 S/);
   assert.match(await p.locator("#coverage-summary").textContent(),/2 abgeschlossene Spiele.*1 freigegeben \/ 1 ausgeschlossen/);
