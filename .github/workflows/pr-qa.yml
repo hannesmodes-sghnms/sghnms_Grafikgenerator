@@ -195,7 +195,7 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/graphics-probe" --ignore-scripts --no-audit --no-fund playwright@1.56.1
           export PLAYWRIGHT_PATH="$RUNNER_TEMP/graphics-probe/node_modules/playwright"
           node scripts/probe-graphics-regression.cjs
-      - id: edo-impact
+      - id: edo_impact
         name: Detect Edo/font changes
         env:
           CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -206,7 +206,7 @@ jobs:
             echo "changed=false" >> "$GITHUB_OUTPUT"
           fi
       - name: Edo actual font, umlauts and cover export
-        if: github.head_ref == 'spike/reel-edo' || steps.edo-impact.outputs.changed == 'true'
+        if: github.head_ref == 'spike/reel-edo' || steps.edo_impact.outputs.changed == 'true'
         timeout-minutes: 5
         run: |
           npm install --prefix "$RUNNER_TEMP/edo-probe" --ignore-scripts --no-audit --no-fund playwright@1.56.1
