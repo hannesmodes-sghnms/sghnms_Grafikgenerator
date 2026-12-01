@@ -22,6 +22,13 @@ test("registry validates source and individual selected record; exact final coun
  for(const type of ["tiles","count-up","bars","ring"]){const m=model(type),first=dataViewAt(m,0),last=dataViewAt(m,1);assert.equal(first.totals.games,0);assert.deepEqual(last.totals,resultTotals(result.rows));for(const t of [.1,.2,.3,.5]){const v=dataViewAt(m,t).totals;assert.equal(v.games,v.wins+v.draws+v.losses);assert.equal(v.goalDifference,v.goalsFor-v.goalsAgainst);}}
  assert.deepEqual(dataViewAt(model("result","2"),1),{own:9,other:10,progress:1});assert.throws(()=>normalizeDataView(view("result","99"),result));assert.throws(()=>normalizeDataView(view("standings-line","1:1"),result));assert.throws(()=>normalizeDataView(view("tiles"),null));
 });
+test("youth single results support a score count-up without unlocking event flows",()=>{
+ const youthMatch={id:46,date:"2026-12-01",ownTeamId:"87276",ownTeam:{label:"MJC 2",ageGroup:"youth"},home:{id:87276,name:"SG Handball Neumünster II"},away:{id:82192,name:"SG DITHMARSCHEN SÜD"},result:{home:46,away:46},status:{finished:true,live:false},competitionScope:"league",statsRelevant:true,analyticsAvailable:true};
+ const snapshot=freezeData(adaptCatalog("results",{generatedAt:"2026-12-01T13:00:00Z",matches:[youthMatch]}));
+ assert.ok(dataViewOptions(snapshot).some(x=>x.type==="result"));assert.ok(!dataViewOptions(snapshot).some(x=>x.type==="match-flow"));
+ const m=prepareDataView(snapshot,{type:"result",key:"46"}),mid=dataViewAt(m,.5),end=dataViewAt(m,1);
+ assert.ok(mid.own>0&&mid.own<46);assert.equal(mid.own,mid.other);assert.deepEqual(end,{own:46,other:46,progress:1});
+});
 test("race uses actual match dates; standings use actual observation dates without matchday gaps",()=>{
  const race=model("race");assert.deepEqual(race.steps.map(s=>s.date),["2026-11-01","2026-11-08","2026-11-15"]);assert.deepEqual(dataViewAt(race,1).bars.map(b=>[b.id,b.value]),[["1",17],["2",9]]);assert.equal(dataViewAt(race,0).bars[0].value,5);
  const form=model("form");assert.deepEqual(dataViewAt(form,1).points.map(p=>p.value),[2,-1,0]);
