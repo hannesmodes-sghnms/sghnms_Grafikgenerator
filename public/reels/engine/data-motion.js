@@ -5,7 +5,7 @@ import {flowAt,flowFacts} from "./match-flow.js";
 import {normalizeUpcomingView} from "./upcoming.js";
 
 export const DATA_VIEWS=Object.freeze({
- "count-up":"Tore · Count-up","tiles":"Bilanz · Statistik-Kacheln","bars":"Tore · Mannschaftsvergleich","race":"Tor-Rangliste im Zeitverlauf","ring":"Sieg / Remis / Niederlage","form":"Tordifferenz · letzte Spiele","result":"Einzelergebnis","match-flow":"Verifizierter Torverlauf","opponent-check":"Direkte Gegnerbilanz","manual-count":"Manuelle Statistik","upcoming-opponent":"Gegnercheck · kommendes Spiel","standings-line":"Tabellenentwicklung","standings-table":"Tabellenhistorie"
+ "count-up":"Tore gesamt · Count-up","tiles":"Bilanz · Statistik-Kacheln","bars":"Tore · Mannschaftsvergleich","race":"Tor-Rangliste im Zeitverlauf","ring":"Sieg / Remis / Niederlage","form":"Tordifferenz · letzte Spiele","result":"Einzelergebnis · Score Count-up","match-flow":"Verifizierter Torverlauf","opponent-check":"Direkte Gegnerbilanz","manual-count":"Manuelle Statistik","upcoming-opponent":"Gegnercheck · kommendes Spiel","standings-line":"Tabellenentwicklung","standings-table":"Tabellenhistorie"
 });
 const resultTypes=["count-up","tiles","bars","race","ring","form","result"],standingTypes=["standings-line","standings-table"];
 function opponentPairs(rows){
