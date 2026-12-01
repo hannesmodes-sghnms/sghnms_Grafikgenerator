@@ -102,7 +102,7 @@ async function uiCase(browser,viewport,contracts,qaImage){
   await page.waitForFunction(()=>document.querySelector("#reel-editor-host")?.shadowRoot?.querySelectorAll("#media li").length===1,null,{timeout:30000});
   await host.locator("#media li").first().getByRole("button",{name:"Szene hinzufügen"}).click();
   await page.waitForFunction(()=>document.querySelector("#reel-editor-host")?.shadowRoot?.querySelectorAll("#scenes li").length===2,null,{timeout:30000});
-  await host.locator("#scenes li").nth(1).locator("button.scene-primary").click();await host.locator("#scene-frames").fill("2250");await host.locator("#scene-save").click();
+  const scene2=host.locator("#scenes li").nth(1),edit2=(await scene2.locator("button.scene-primary").count())?scene2.locator("button.scene-primary"):scene2.getByRole("button",{name:"Bearbeiten",exact:true});await edit2.click();await host.locator("#scene-frames").fill("2250");await host.locator("#scene-save").click();
   await page.waitForFunction(()=>document.querySelector("#reel-editor-host")?.shadowRoot?.getElementById("status")?.textContent==="Szeneneinstellungen gespeichert.",null,{timeout:30000});
   const project=await page.evaluate(async title=>{const api=await import(new URL("./reels/storage/projects.js",location.href).href);const row=(await api.listProjects()).find(x=>x.title===title);const e=await api.getProject(row.projectId);return {total:e.project.scenes.filter(s=>s.enabled).reduce((n,s)=>n+s.durationFrames,0),scenes:e.project.scenes.map(s=>({frames:s.durationFrames,data:!!s.dataView,media:s.mediaRefs.length}))};},title);
   assert.equal(project.total,2700);assert.deepEqual(project.scenes.map(s=>s.frames),[450,2250]);assert.equal(project.scenes[0].data,true);assert.equal(project.scenes[1].media,1);
