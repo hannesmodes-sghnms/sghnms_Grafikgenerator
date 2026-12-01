@@ -116,3 +116,5 @@
 .trim-mark-actions button{background:#fff;color:var(--navy);border-color:var(--line)}
 #editor[data-advanced="false"] #scene-form[data-kind="video"] #scene-photo-fields{display:none!important}
 #editor[data-advanced="false"] #scene-form[data-kind="video"] .scene-transition-field{display:none!important}
+
+#editor[data-advanced="false"] #safe-guide{display:none!important}
