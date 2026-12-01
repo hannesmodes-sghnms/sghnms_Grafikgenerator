@@ -9,7 +9,7 @@ export const APPLICATION_ASSETS=Object.freeze([
  "../reel-poc/depth/depth-core.js","../reel-poc/depth/depth-worker.js","../reel-poc/depth/motion-core.js","../reel-poc/depth/motion-renderer.js",
  "../vendor/reel-depth/v1/models/depth-anything-v2-small/preprocessor_config.json","../vendor/reel-depth/v1/models/depth-anything-v2-small/onnx/model_quantized.onnx","../vendor/reel-depth/v1/models/depth-anything-v2-small/README.md","../vendor/reel-depth/v1/licenses/model-LICENSE",
  "../reel-poc/crop/person-core.js","../reel-poc/crop/person-worker.js",
- "../vendor/reel-depth/v1/runtime/ort.webgpu.bundle.min.mjs","../vendor/reel-depth/v1/runtime/ort-wasm-simd-threaded.jsep.mjs","../vendor/reel-depth/v1/runtime/ort-wasm-simd-threaded.jsep.wasm",
+ "../vendor/reel-depth/v1/runtime/ort.wasm.bundle.min.mjs","../vendor/reel-depth/v1/runtime/ort-wasm-simd-threaded.mjs","../vendor/reel-depth/v1/runtime/ort-wasm-simd-threaded.wasm",
  "../vendor/reel-depth/v1/licenses/onnxruntime-LICENSE","../vendor/reel-depth/v1/licenses/onnxruntime-ThirdPartyNotices.txt","../vendor/reel-depth/v1/NOTICE.md",
  "../vendor/reel-person/v1/yolox_nano.onnx","../vendor/reel-person/v1/LICENSE","../vendor/reel-person/v1/NOTICE.md",
  "../reel-poc/compat/compat-core.js","../reel-poc/shared/edo.js","../reel-poc/encoding/core.js","../reel-poc/encoding/deterministic.js","../reel-poc/encoding/deterministic-core.js","../reel-poc/mixed/audio-core.js",
