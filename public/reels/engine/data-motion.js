@@ -7,6 +7,8 @@ import {normalizeUpcomingView} from "./upcoming.js";
 export const DATA_VIEWS=Object.freeze({
  "count-up":"Tore gesamt · Count-up","tiles":"Bilanz · Statistik-Kacheln","bars":"Tore · Mannschaftsvergleich","race":"Tor-Rangliste im Zeitverlauf","ring":"Sieg / Remis / Niederlage","form":"Tordifferenz · letzte Spiele","result":"Einzelergebnis · Score Count-up","match-flow":"Verifizierter Torverlauf","opponent-check":"Direkte Gegnerbilanz","manual-count":"Manuelle Statistik","upcoming-opponent":"Gegnercheck · kommendes Spiel","standings-line":"Tabellenentwicklung","standings-table":"Tabellenhistorie"
 });
+const EDITORIAL_TITLES=Object.freeze({"result":"Ergebnis","match-flow":"Spielverlauf","opponent-check":"Gegnerbilanz","upcoming-opponent":"Nächster Gegner"});
+const sceneTitle=view=>view.headline??EDITORIAL_TITLES[view.type]??DATA_VIEWS[view.type];
 const resultTypes=["count-up","tiles","bars","race","ring","form","result"],standingTypes=["standings-line","standings-table"];
 function opponentPairs(rows){
  const pairs=new Map();
@@ -95,12 +97,12 @@ const rank=map=>[...map.values()].sort((a,b)=>b.value-a.value||a.label.localeCom
 export function prepareDataView(snapshot,raw){
  const view=normalizeDataView(raw,snapshot);
  snapshot=dataViewSnapshot(view,snapshot);
- if(view.type==="upcoming-opponent"){const u=view.upcoming;return {view,title:view.headline??DATA_VIEWS[view.type],scope:"league",source:u.source,generatedAt:u.generatedAt,filter:{},upcoming:u.match};}
+ if(view.type==="upcoming-opponent"){const u=view.upcoming;return {view,title:sceneTitle(view),scope:"league",source:u.source,generatedAt:u.generatedAt,filter:{},upcoming:u.match};}
  if(view.type==="manual-count"){
   const m=view.manual,o=m.original;
-  return {view,title:view.headline??DATA_VIEWS[view.type],scope:o?.filter.scope??"manual",source:m.source,generatedAt:m.recordedAt,filter:o?.filter??{},manual:m};
+  return {view,title:sceneTitle(view),scope:o?.filter.scope??"manual",source:m.source,generatedAt:m.recordedAt,filter:o?.filter??{},manual:m};
  }
- const rows=snapshot.rows,base={view,title:view.headline??DATA_VIEWS[view.type],scope:snapshot.filter.scope,source:snapshot.source,generatedAt:snapshot.generatedAt,filter:snapshot.filter};
+ const rows=snapshot.rows,base={view,title:sceneTitle(view),scope:snapshot.filter.scope,source:snapshot.source,generatedAt:snapshot.generatedAt,filter:snapshot.filter};
  if(snapshot.kind==="standings"){const standing=rows.find(r=>r.key===view.key),points=standing.dateHistory.map(p=>({...p,day:calendarDay(p.date)}));return {...base,standing:{...standing,points,firstDay:points[0].day,lastDay:points.at(-1).day,teamCount:Math.max(...points.map(p=>p.teamCount))}};}
  if(view.type==="opponent-check"){
   const pair=opponentPairs(rows).find(p=>p.key===view.key);
