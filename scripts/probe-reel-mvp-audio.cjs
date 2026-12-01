@@ -22,9 +22,10 @@ async function main(){
   for(const [i,n] of [0,1,0,2].map((v,i)=>[v,i+1])){await p.locator("#media li").nth(i).getByRole("button",{name:"Szene hinzufügen"}).click();await p.waitForFunction(n=>document.querySelectorAll("#scenes li").length===n&&!document.getElementById("files").disabled,n);}
   const read=()=>p.evaluate(async()=>{const api=await import("/reels/storage/projects.js");return api.getProject((await api.listProjects())[0].projectId);});
   async function settings(i,enable=false,volume=100){
-   await p.locator("#scenes li").nth(i).getByRole("button",{name:"Bearbeiten",exact:true}).click();
+    await p.locator("#scenes li").nth(i).getByRole("button",{name:i%2?"Ausschnitt wählen":"Bild & Bewegung",exact:true}).click();
    if(i%2===0)await p.locator("#scene-frames").fill("30");
    else{
+     assert.equal(await p.locator("#scene-trim-preview").isVisible(),true);assert.equal(await p.locator("#scene-trim-use-start").isVisible(),true);assert.equal(await p.locator("#scene-trim-use-end").isVisible(),true);assert.match(await p.locator("#scenes li").nth(i).textContent(),/Ausschnitt/);assert.doesNotMatch(await p.locator("#scenes li").nth(i).textContent(),/Frames/);
     await p.locator("#scene-trim-start-range").fill("30");await p.locator("#scene-trim-end-range").fill("90");assert.equal(await p.locator("#scene-trim-start").inputValue(),"30");assert.equal(await p.locator("#scene-trim-end").inputValue(),"90");assert.equal(await p.locator("#scene-frames").inputValue(),"60");assert.match(await p.locator("#scene-trim-summary").textContent(),/1,0 s.*3,0 s.*2,0 s/);
     if(enable){await p.locator("#scene-audio-enabled").check();await p.locator("#scene-audio-volume").fill(String(volume));await p.locator("#scene-audio-fade-in").fill("3");await p.locator("#scene-audio-fade-out").fill("3");}
    }
