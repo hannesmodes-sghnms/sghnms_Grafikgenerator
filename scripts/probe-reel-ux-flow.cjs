@@ -80,7 +80,7 @@ async function main(){
   await host.locator("#result-countup-match").selectOption("700003");await host.locator("#result-countup-add").click();await p.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.querySelectorAll("#scenes li").length===1&&!s.getElementById("preview-show").disabled;});
   assert.match(await host.locator("#scenes li").first().textContent(),/Einzelergebnis · Score Count-up · 6 s/);assert.equal(await host.locator("#data-frozen").textContent(),"Projekt ohne eingefrorenen Datenstand.");assert.equal(await host.locator("#media li").count(),0);
   await host.locator("#preview-show").click();await p.waitForFunction(()=>document.querySelector("#reel-editor-host")?.shadowRoot?.getElementById("status")?.textContent==="Vorschau bereit.");
-  assert.ok(localRequests.some(x=>x.endsWith("/data/club-logos.json")),"Club logo index must be loaded locally");
+  assert.ok(localRequests.some(x=>x.endsWith("/assets/club-logos/index.json")),"Club logo manifest must be loaded locally");
   assert.ok(localRequests.some(x=>x.endsWith("/assets/club-logos/overrides/1yrb3n9.png")),"SG logo must be rendered");
   assert.ok(localRequests.some(x=>x.endsWith("/assets/club-logos/overrides/0c4lr57.png")),"Opponent logo must be rendered");
   await host.locator("#scenes li").first().locator("button.scene-primary").click();assert.equal(await host.locator("#scene-data-seconds").isVisible(),true);assert.equal(await host.locator("#scene-data-seconds").inputValue(),"6");
