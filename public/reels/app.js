@@ -72,7 +72,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   }catch{}
   return local;
  };
- const recommendedStorySeconds=item=>item?.view?.type==="match-flow"?10:6;
+ const recommendedStorySeconds=item=>Number(item?.recommendedSeconds)||(item?.view?.type==="match-flow"?10:6);
  function showStoryDetails(){const item=stories.find(s=>s.id===$("story-select").value);$("story-detail").textContent=item?item.detail:"Thema bewusst auswählen. Vorschläge erzeugen noch kein Reel.";if(item)$("story-seconds").value=String(recommendedStorySeconds(item));dataControls();}
  $("story-select").onchange=showStoryDetails;
  function renderStories(){
