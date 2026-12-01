@@ -2,6 +2,7 @@
 import {dataViewAt,dayISO} from "./data-motion.js";
 import {editorialFlowAt} from "./match-flow.js";
 import {GROUPS} from "./data-periods.js";
+import {drawEdo} from "../../reel-poc/shared/edo.js";
 const NAVY="#001f44",RED="#bf0b0f",WHITE="#ffffff",MUTED="#c3ccda",GREEN="#52bb91",GRAY="#a6b1c1";
 const shortDate=v=>v.slice(8,10)+"."+v.slice(5,7)+".";
 const n=v=>String(v).replace(/\B(?=(\d{3})+(?!\d))/g,".");
@@ -19,21 +20,45 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
  function rect(x,y,w,h,color){if(w<=0||h<=0)return;ctx.fillStyle=color;ctx.fillRect(x,y,w,h);}
  function line(x1,y1,x2,y2,color=WHITE,width=7){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();}
  function dot(x,y,color=RED){ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,10,0,2*Math.PI);ctx.fill();}
- function logoCard(image,x,y,size=112){
+ function transparentLogo(image,cx,cy,maxW=230,maxH=230){
   if(!image?.naturalWidth||!image?.naturalHeight)return false;
-  rect(x,y,size,size,"rgba(255,255,255,.96)");
-  const pad=10,z=Math.min((size-pad*2)/image.naturalWidth,(size-pad*2)/image.naturalHeight),w=image.naturalWidth*z,h=image.naturalHeight*z;
-  ctx.drawImage(image,x+(size-w)/2,y+(size-h)/2,w,h);return true;
+  const b=image.__contentBox??{x:0,y:0,w:image.naturalWidth,h:image.naturalHeight},z=Math.min(maxW/b.w,maxH/b.h),w=b.w*z,h=b.h*z;
+  ctx.drawImage(image,b.x,b.y,b.w,b.h,cx-w/2,cy-h/2,w,h);return true;
  }
- function matchup(team,opponent,y=505){
-  const own=logoCard(logos.sg,72,y),other=logoCard(logos.opponent,896,y);
-  text(team,own?208:72,y+56,44,WHITE,own?250:390);
-  text("VS",540,y+56,42,MUTED,92,"center");
-  text(opponent,other?850:1008,y+56,44,WHITE,other?250:390,"right");
+ function matchupLogos(y=840,size=230){
+  const own=transparentLogo(logos.sg,190,y,size,size),other=transparentLogo(logos.opponent,890,y,size,size);
+  if(!own)text("SG",190,y,64,WHITE,220,"center");
+  text("VS",540,y,42,MUTED,90,"center");
+  if(!other)text("GEGNER",890,y,48,WHITE,220,"center");
  }
- const label=model.upcoming?.team??(model.manual?(model.manual.original?"REDAKTIONELLE ÜBERSCHREIBUNG":"MANUELLE ANGABE"):model.pair?.team??model.standing?.team??model.match?.team??(model.filter.teamId?(model.bars?.[0]?.label??model.points?.[0]?.label??model.steps?.at(-1)?.bars?.[0]?.label??"MANNSCHAFT"):(GROUPS[model.filter.group]??"GESAMTE SG")));
- text("SG HANDBALL NEUMÜNSTER",72,250,42,MUTED,816);rect(72,296,816,12,RED);
- text(model.title.toUpperCase(),72,375,76,WHITE,816);text(label,72,445,50,MUTED,816);
+ function opponentContext(team,opponent,y=615){
+  text(team+" gegen "+opponent,540,y,39,MUTED,900,"center");
+ }
+ function cleanHeadline(raw,team){
+  let value=String(raw??"").toUpperCase().trim(),prefix=(String(team??"")+" · ").toUpperCase();
+  if(prefix.trim()!=="·"&&value.startsWith(prefix))value=value.slice(prefix.length);
+  return value;
+ }
+ function edoHeadline(value){
+  let size=100,lines=[];
+  const wrap=()=>{ctx.save();ctx.font='400 '+size+'px "SGHNMS Edo"';const out=[];let line="";for(const word of String(value).split(/\s+/)){const next=line?line+" "+word:word;if(ctx.measureText(next).width<=900||!line)line=next;else{out.push(line);line=word;}}if(line)out.push(line);ctx.restore();return out;};
+  for(;size>=72;size-=4){lines=wrap();if(lines.length<=2)break;}
+  if(lines.length>2){lines=[lines.slice(0,-1).join(" "),lines.at(-1)];size=72;}
+  const start=lines.length===1?415:365,step=size*1.12;
+  lines.forEach((line,i)=>drawEdo(ctx,line,540,start+i*step,size,920));
+ }
+ function scoreOverview(own,other,clock,status,{active=false}={}){
+  rect(72,720,936,430,"rgba(0,31,68,.58)");
+  matchupLogos(875,235);
+  text(n(own)+" : "+n(other),540,875,178,WHITE,430,"center");
+  if(clock)text(clock,540,1015,66,MUTED,360,"center");
+  rect(140,1165,800,120,active?RED:"rgba(255,255,255,.14)");
+  text(status,540,1225,active?54:48,WHITE,740,"center");
+ }
+ const label=model.upcoming?.team??(model.manual?(model.manual.original?"REDAKTIONELLE ÜBERSCHREIBUNG":"MANUELLE ANGABE"):model.pair?.team??model.standing?.team??model.match?.team??(model.filter.teamId?(model.bars?.[0]?.label??model.points?.[0]?.label??model.steps?.at(-1)?.bars?.[0]?.label??"MANNSCHAFT"):(GROUPS[model.filter.group]??"GESAMTE SG"))),team=model.upcoming?.team??model.pair?.team??model.match?.team??model.standing?.team??label,opponent=model.upcoming?.opponent??model.pair?.opponent??model.match?.opponent??"",opponentRelated=["upcoming-opponent","match-flow","opponent-check","result"].includes(type)&&!!opponent;
+ text("SG HANDBALL NEUMÜNSTER",72,220,42,MUTED,816);rect(72,266,816,10,RED);
+ edoHeadline(cleanHeadline(model.title,team));
+ if(opponentRelated)opponentContext(team,opponent,610);else text(label,72,575,48,MUTED,816);
  const period=(model.filter.from||model.filter.to?(model.filter.from||"…")+" – "+(model.filter.to||"…"):"Verfügbarer Datenstand")+(model.filter.last?" · MAX. "+model.filter.last+" SPIELE":"");
  if(type==="manual-count"){
   const m=model.manual,o=m.original,format=v=>new Intl.NumberFormat("de-DE",{maximumFractionDigits:3}).format(v);
@@ -48,12 +73,8 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
   }else text("REDAKTIONELL ERFASSTER WERT",72,1380,48,MUTED);
   text("QUELLE: "+m.source,72,1510,36,MUTED);
   text("ERFASST: "+new Intl.DateTimeFormat("de-DE",{timeZone:"Europe/Berlin"}).format(new Date(m.recordedAt)),72,1568,34,MUTED);
- }else if(type==="upcoming-opponent"){
- text(model.upcoming.date+" · "+model.upcoming.time+" UHR · LIGA",72,1535,34,MUTED,816);
- }else if(type==="match-flow"||type==="result"){
- text(model.match.date+" · "+scopeLabel[model.scope],72,1535,32,MUTED,816);
- }else if(type==="opponent-check"){
- text(scopeLabel[model.scope]+" · "+period,72,1535,32,MUTED,816);
+ }else if(["upcoming-opponent","match-flow","result","opponent-check"].includes(type)){
+  // Opponent templates deliberately omit footer metadata and dates.
  }else{
  text(scopeLabel[model.scope]+" · "+period,72,1510,32,MUTED,816);
  text("SG ANALYTICS · "+new Intl.DateTimeFormat("de-DE",{timeZone:"Europe/Berlin"}).format(new Date(model.generatedAt)),72,1568,32,MUTED,816);
@@ -62,45 +83,34 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
   // Already rendered above; never fall through to official-data visuals.
  }else if(type==="upcoming-opponent"){
   const m=model.upcoming,s=m.profile.season,recent=[...m.profile.recent].reverse(),format=v=>new Intl.NumberFormat("de-DE",{maximumFractionDigits:1}).format(v);
-  matchup(m.team,m.opponent,500);
-  text(m.date+" · "+m.time+" UHR · "+(m.home?"HEIM":"AUSWÄRTS"),72,650,44,MUTED);
-  text("GEGNERBILANZ · "+s.games+" SPIELE",72,750,52,MUTED);
-  [["SIEGE",state.wins,GREEN],["REMIS",state.draws,GRAY],["NIEDERLAGEN",state.losses,RED]].forEach(([l,v,c],i)=>{const x=72+i*318;rect(x,775,300,188,"#2b466c");rect(x,775,300,8,c);text(l,x+150,820,38,MUTED,270,"center");text(v,x+150,900,92,WHITE,270,"center");});
-  text(state.goalsFor+" : "+state.goalsAgainst,540,1050,102,WHITE,936,"center");
-  text(format(s.goalsFor/s.games)+" : "+format(s.goalsAgainst/s.games)+" TORE PRO SPIEL",540,1140,46,MUTED,936,"center");
-  text(recent.length?"LETZTE "+recent.length+" GEMELDETE ERGEBNISSE":"KEINE EINZELERGEBNISSE GEMELDET",72,1265,40,MUTED);
-  recent.forEach((r,i)=>{const x=72+i*188,c=r.result==="W"?GREEN:r.result==="D"?GRAY:RED;rect(x,1310,174,90,c);text(r.own+":"+r.other,x+87,1355,46,NAVY,164,"center");text(shortDate(r.date),x+87,1430,32,MUTED,164,"center");});
+  matchupLogos(790,220);
+  text(m.date+" · "+m.time+" UHR · "+(m.home?"HEIM":"AUSWÄRTS"),540,965,44,MUTED,900,"center");
+  text("GEGNERBILANZ · "+s.games+" SPIELE",72,1070,50,MUTED);
+  [["SIEGE",state.wins,GREEN],["REMIS",state.draws,GRAY],["NIEDERLAGEN",state.losses,RED]].forEach(([l,v,c],i)=>{const x=72+i*318;rect(x,1100,300,188,"#2b466c");rect(x,1100,300,8,c);text(l,x+150,1145,38,MUTED,270,"center");text(v,x+150,1225,92,WHITE,270,"center");});
+  text(state.goalsFor+" : "+state.goalsAgainst,540,1380,102,WHITE,936,"center");
+  text(format(s.goalsFor/s.games)+" : "+format(s.goalsAgainst/s.games)+" TORE PRO SPIEL",540,1470,44,MUTED,936,"center");
  }else if(type==="match-flow"){
   const clock=s=>String(Math.floor(s/60)).padStart(2,"0")+":"+String(Math.floor(s%60)).padStart(2,"0"),pulse=(side)=>state.scorer===side?1+.1*(1-(1-state.pulse)*(1-state.pulse)):1;
-  matchup(model.match.team,model.match.opponent,500);
-  // Broadcast-like score count-up: one glance reveals both scores and game clock.
-  const cardY=700,cardH=410;rect(72,cardY,816,cardH,"rgba(0,31,68,.78)");rect(72,cardY,8,cardH,RED);
-  text("TORE SG",210,770,38,MUTED,240,"center");text("SPIELZEIT",480,770,38,MUTED,250,"center");text("TORE GEGNER",750,770,38,MUTED,250,"center");
-  const score=(value,x,side)=>{ctx.save();ctx.translate(x,930);const z=pulse(side);ctx.scale(z,z);text(value,0,0,196,WHITE,230,"center");ctx.restore();};
-  score(state.own,210,"own");score(state.other,750,"other");
-  text(clock(state.seconds),480,915,104,WHITE,260,"center");text("MIN",480,1000,36,MUTED,220,"center");
   const delta=state.own-state.other,summary=state.active?.label??(delta===0?"GLEICHSTAND":delta>0?"SG FÜHRT MIT "+delta:"SG LIEGT "+Math.abs(delta)+" ZURÜCK");
-  rect(126,1175,708,116,state.active?RED:"rgba(255,255,255,.13)");text(summary,480,1233,state.active?48:42,WHITE,650,"center");
-  if(state.active?.kind==="deficit")text("AUFHOLJAGD",480,1335,42,WHITE,650,"center");
+  scoreOverview(state.own,state.other,clock(state.seconds)+" MIN",summary,{active:!!state.active});
  }else if(type==="opponent-check"){
   const t=state.totals;
-  matchup(model.pair.team,model.pair.opponent,500);
-  text(n(t.games)+" DIREKTE DUELLE",540,680,68,WHITE,936,"center");
+  matchupLogos(790,220);
+  text(n(t.games)+" DIREKTE DUELLE",540,990,62,WHITE,936,"center");
   [["SIEGE",t.wins,GREEN],["REMIS",t.draws,GRAY],["NIEDERLAGEN",t.losses,RED]].forEach(([label,value,color],i)=>{
-   const x=72+i*318;rect(x,735,300,210,"#2b466c");rect(x,735,300,8,color);text(label,x+150,785,40,MUTED,270,"center");text(n(value),x+150,875,100,WHITE,270,"center");
+   const x=72+i*318;rect(x,1045,300,210,"#2b466c");rect(x,1045,300,8,color);text(label,x+150,1095,40,MUTED,270,"center");text(n(value),x+150,1185,100,WHITE,270,"center");
   });
-  text(n(t.goalsFor)+" : "+n(t.goalsAgainst),540,1080,150,WHITE,936,"center");
-  text("TORE IN DER AUSWAHL",540,1180,46,MUTED,936,"center");
-  const latest=model.pair.rows.at(-1),sameDay=model.pair.rows.filter(r=>r.date===latest.date);
-  text(sameDay.length===1?"LETZTES DUELL IN DER AUSWAHL":"MEHRERE DUELLE AM LETZTEN DATUM",72,1330,36,MUTED);
-  text(latest.date+" · "+(sameDay.length===1?latest.own+":"+latest.other:sameDay.length+" Spiele"),72,1395,54,WHITE);
-  text("NUR BELEGTE SPIELE MIT MANNSCHAFTS-ID",72,1450,32,MUTED);
+  text(n(t.goalsFor)+" : "+n(t.goalsAgainst),540,1390,148,WHITE,936,"center");
+  text("TORE IN DER AUSWAHL",540,1490,44,MUTED,936,"center");
  }else if(type==="count-up"||type==="result"){
   const own=type==="result"?state.own:state.totals.goalsFor,other=type==="result"?state.other:state.totals.goalsAgainst;
-  if(type==="result"){matchup(model.match.team,model.match.opponent,500);text("ENDSTAND",540,680,46,MUTED,936,"center");}else text("TORE",540,655,62,WHITE,936,"center");
-  text(n(own)+" : "+n(other),540,825,230,WHITE,936,"center");
-  rect(180,965,720,12,RED);text(type==="result"?model.match.opponent:"GEGENTORE",540,1050,66,MUTED,936,"center");
-  text(type==="result"?model.match.date:"OFFIZIELLE ERGEBNISSE",540,1240,42,MUTED,936,"center");
+  if(type==="result"){
+   scoreOverview(own,other,null,state.progress>=.999?"ENDSTAND":"ERGEBNIS",{active:state.progress>=.999});
+  }else{
+   text("TORE",540,690,62,WHITE,936,"center");
+   text(n(own)+" : "+n(other),540,900,230,WHITE,936,"center");
+   rect(180,1040,720,12,RED);text("GEGENTORE",540,1130,66,MUTED,936,"center");
+  }
 
  }else if(type==="tiles"){
   const t=state.totals,tiles=[["SPIELE",t.games],["SIEGE",t.wins],["REMIS",t.draws],["NIEDERLAGEN",t.losses],["TORE",t.goalsFor],["GEGENTORE",t.goalsAgainst]];
