@@ -32,7 +32,7 @@ test("opponent-related data reels use the local club-logo index",()=>{
  assert.match(render,/loadClubLogoIndex,clubLogoUrl,opponentIdentity/);
  assert.match(render,/logos:r\.dataLogos,durationSeconds:s\.durationFrames\/FPS/);
  assert.match(renderer,/function transparentLogo\(image,cx,cy,maxW=230,maxH=230\)/);
- assert.match(renderer,/function matchupLogos\(y=900,size=285\)/);
+ assert.match(renderer,/function matchupLogos\(y=965,size=325\)/);
  assert.doesNotMatch(renderer,/rgba\(255,255,255,\.96\)/);
  assert.match(render,/cropAlpha:true/);
  for(const type of ["match-flow","result","opponent-check","upcoming-opponent"])assert.ok(renderer.includes(type));
@@ -43,6 +43,7 @@ test("opponent reel design uses Edo headline, one compact matchup line and no da
  assert.match(renderer,/edoHeadline\(cleanHeadline\(model\.title,team\)\)/);
  assert.match(renderer,/team\+" gegen "\+opponent/);
  assert.match(renderer,/scoreOverview\(state\.own,state\.other/);
+ assert.match(renderer,/scoreOverview\(own,other,null,state\.progress>=\.999\?"ENDSTAND":null/);
  assert.doesNotMatch(renderer,/text\(model\.match\.date\+/);
  assert.doesNotMatch(renderer,/type==="result"\?model\.match\.date/);
  assert.match(story,/facts\.comeback\?"Aufholjagd nach "/);
