@@ -1,0 +1,37 @@
+name: Reel release artifact audit
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/probe-reel-release-artifact.cjs'
+      - '.github/workflows/reel-release-artifact.yml'
+      - 'scripts/prepare-*.js'
+      - 'public/vendor/**'
+      - 'third-party/**'
+      - 'public/assets/fonts/**'
+      - 'package*.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: reel-release-artifact-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build exact local Pages artifact without refresh
+        run: |
+          npm ci --no-audit --no-fund
+          npm run prepare:static
+          npm run prepare:pages
+          git diff --exit-code HEAD -- public/data
+      - name: Audit artifact and resource packs
+        run: |
+          node --check scripts/probe-reel-release-artifact.cjs
+          node scripts/probe-reel-release-artifact.cjs
