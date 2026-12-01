@@ -10,8 +10,10 @@ const root = path.resolve("dist"), tmp = fs.mkdtempSync(path.join(os.tmpdir(),"r
 const report = { engine: kind, os: os.platform(), arch: os.arch(), release: os.release(), commit: process.env.GITHUB_SHA || null, ui: "unverified", codecs: {}, depth: { status: "unverified" }, complete: false };
 const checkpoint = () => fs.writeFileSync("phase6-browser-"+kind+".json", JSON.stringify(report,null,2));
 const mime = {".js":"text/javascript",".mjs":"text/javascript",".html":"text/html",".css":"text/css",".json":"application/json",".wasm":"application/wasm",".png":"image/png",".jpg":"image/jpeg",".svg":"image/svg+xml",".ttf":"font/ttf",".woff2":"font/woff2"};
+const serverRequests=[];
 const server = http.createServer((req,res)=>{
  const u = new URL(req.url,"http://127.0.0.1");
+ serverRequests.push(u.pathname);
  const f = path.resolve(root,"."+u.pathname+(u.pathname.endsWith("/")?"index.html":""));
  if(!f.startsWith(root+path.sep)||!fs.existsSync(f)||!fs.statSync(f).isFile()) return res.writeHead(404).end();
  res.setHeader("Content-Type",mime[path.extname(f)]||"application/octet-stream"); fs.createReadStream(f).pipe(res);
@@ -96,6 +98,7 @@ async function main(){
   assert.ok(report.mobileViewport.scrollWidth<=report.mobileViewport.width+1,"Root mobile overflow");
   report.ui="passed";report.png={status:"passed",width:1080,height:1920};report.reopen=true;checkpoint();
   const fixture=await publicFixture();
+  const depthStartRequest=serverRequests.length;
   report.depth=await p.evaluate(async bytes=>{
    const progress=[],start=performance.now();
    try{
@@ -106,13 +109,17 @@ async function main(){
     return {status:"passed",quality:checked.quality,width:checked.width,height:checked.height,range:[lo,hi],ms:Math.round(performance.now()-start),progress};
    }catch(e){return {status:"failed",error:String(e?.message||e),ms:Math.round(performance.now()-start),progress};}
   },Array.from(fixture));
+  report.depth.runtimeRequests=serverRequests.slice(depthStartRequest).filter(x=>x.includes("/vendor/reel-depth/v1/runtime/"));
   report.pageErrors=errors;report.externalRequests=external;report.nonReadRequests=nonRead;
   report.complete=true;checkpoint();
   assert.deepEqual(errors,[],"Page errors");assert.deepEqual(nonRead,[],"Unexpected non-GET traffic");
   // Expected external *read* attempts are reported, blocked by the harness. No external
   // media request or mutation is allowed. Application offline acceptance is a separate gate.
   assert.ok(external.every(x=>x.method==="GET"&&/^https:\/\/hannesmodes-sghnms\.github\.io\/sghnms_analytics\/data\/(?:matches|standings|coverage|quality|upcoming-team-matches|senior-match-flows)\.json(?:\?.*)?$/.test(x.url)),"Unexpected external request");
+  assert.ok(report.depth.runtimeRequests.some(x=>x.endsWith("/ort.wasm.bundle.min.mjs")),"CPU depth must load the WASM-only JS bundle");
+  assert.ok(!report.depth.runtimeRequests.some(x=>/jsep|webgpu/i.test(x)),"CPU depth unexpectedly requested JSEP/WebGPU");
   assert.equal(report.depth.status,"passed",report.depth.error);
+  assert.ok(report.depth.runtimeRequests.some(x=>x.endsWith("/ort-wasm-simd-threaded.wasm")),"No native WASM-only binary request observed");
   console.log("PHASE6_BROWSER_RESULT",JSON.stringify(report));await ctx.close();
  }finally{await browser.close();}
 }
