@@ -1,0 +1,64 @@
+name: Reel Phase 6 production stress
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/probe-reel-phase6-stress.cjs'
+      - '.github/workflows/reel-phase6-stress.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: reel-phase6-stress-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  stress:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - profile: chromium-native
+            runner: ubuntu-24.04
+          - profile: webkit-aac
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build exact local Pages artifact without refresh
+        run: |
+          npm ci --no-audit --no-fund
+          npm run prepare:static
+          npm run prepare:pages
+          test -f dist/reels/pack.json
+          test ! -e dist/vendor/reel-heic
+          git diff --exit-code HEAD -- public/data
+      - name: Install browser API and decode tools
+        run: |
+          npm install --prefix "$RUNNER_TEMP/phase6-stress" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          if [ "${{ matrix.profile }}" = webkit-aac ]; then
+            node "$RUNNER_TEMP/phase6-stress/node_modules/playwright/cli.js" install webkit
+            if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then brew install ffmpeg; fi
+          else
+            if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+              sudo apt-get update
+              sudo apt-get install -y ffmpeg
+            fi
+            test -x /usr/bin/google-chrome || test -x /opt/google/chrome/google-chrome
+          fi
+      - name: Run 30-media 90-second production stress
+        env:
+          PLAYWRIGHT_PATH: ${{ runner.temp }}/phase6-stress/node_modules/playwright
+          REEL_STRESS_PROFILE: ${{ matrix.profile }}
+        run: |
+          node --check scripts/probe-reel-phase6-stress.cjs
+          node scripts/probe-reel-phase6-stress.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase6-production-stress-${{ matrix.profile }}
+          path: phase6-stress.json
+          retention-days: 7
