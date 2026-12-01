@@ -38,7 +38,7 @@ Research inputs:
 | P1 | Scene editor exposes layout, crop, zoom, composition, mask, blur, motion, depth, curve, transition and sound together. | “Schnell bearbeiten” = Dauer, Ausschnitt, Bewegung, Text. “Erweitert” = masks/depth/curve/effects. | Planned |
 | P1 | Branding is a free-form block although SG has a CD. | Add SG presets: Standard, Ergebnis/Data, Merch/Partner. Use existing CD background/headline/card assets where they fit; custom colors remain advanced overrides. | Planned |
 | P1 | Audio can be enabled for export but normal preview remains silent. | Add a short “Ton prüfen” preview or explicit audio status before export. Reels without music can still be handed off to Instagram for music addition. | Planned |
-| P1 | Safe-zone helper is optional and easy to forget. | New projects should start with Reel-safe-zone guidance on; user may hide it. Validate key overlays, not just text overflow. | Planned |
+| P1 | Safe-zone helper is optional and easy to forget. | New projects start with Reel-safe-zone guidance on; user may hide it. Validate key overlays, not just text overflow. | Implemented in #125 |
 | P1 | Export presents codec mechanics instead of the user goal. | Primary: “Video & Cover exportieren”. Secondary “Export-Einstellungen” contains codec/quality. Keep no silent codec fallback. | Planned |
 | P1 | Project list and creation form remain visually dominant after a project is open. | Collapse to a compact project switcher/drawer after opening; restore full creator only when “Neues Reel” is chosen. | Planned |
 | P2 | Error/status messages are accurate but often technical. | Two layers: human action message first, technical detail in disclosure/diagnostic. | Planned |
