@@ -25,7 +25,7 @@ async function main(){
    await p.locator("#scenes li").nth(i).getByRole("button",{name:"Bearbeiten",exact:true}).click();
    if(i%2===0)await p.locator("#scene-frames").fill("30");
    else{
-    await p.locator("#scene-trim-start").fill("30");await p.locator("#scene-trim-end").fill("90");assert.equal(await p.locator("#scene-frames").inputValue(),"60");
+    await p.locator("#scene-trim-start-range").fill("30");await p.locator("#scene-trim-end-range").fill("90");assert.equal(await p.locator("#scene-trim-start").inputValue(),"30");assert.equal(await p.locator("#scene-trim-end").inputValue(),"90");assert.equal(await p.locator("#scene-frames").inputValue(),"60");assert.match(await p.locator("#scene-trim-summary").textContent(),/1,0 s.*3,0 s.*2,0 s/);
     if(enable){await p.locator("#scene-audio-enabled").check();await p.locator("#scene-audio-volume").fill(String(volume));await p.locator("#scene-audio-fade-in").fill("3");await p.locator("#scene-audio-fade-out").fill("3");}
    }
    await p.locator("#scene-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Szeneneinstellungen gespeichert."&&!document.getElementById("scene-save").disabled);
