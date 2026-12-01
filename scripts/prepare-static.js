@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { patchEdoUmlauts } from "./patch-edo-umlauts.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -48,5 +49,6 @@ catch(error){await fs.rm(path.join(ROOT,"public","vendor","reel-person"),{recurs
 const reelFonts=path.join(ROOT,"public","vendor","reel-fonts","v1");
 try {
   await fs.mkdir(reelFonts,{recursive:true});
-  for(const name of ["edo.ttf","1001fonts-edo-eula.txt"])await fs.copyFile(path.join(ROOT,"public","assets","fonts",name),path.join(reelFonts,name));
+  await patchEdoUmlauts(path.join(ROOT,"public","assets","fonts","edo.ttf"),path.join(reelFonts,"edo.ttf"));
+  await fs.copyFile(path.join(ROOT,"public","assets","fonts","1001fonts-edo-eula.txt"),path.join(reelFonts,"1001fonts-edo-eula.txt"));
 }catch(error){await fs.rm(reelFonts,{recursive:true,force:true});console.warn("Reel font unavailable; graphics build continues:",error.message);}
