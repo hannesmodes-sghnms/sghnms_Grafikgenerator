@@ -65,7 +65,7 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[]}={}){
   rect(126,1175,708,116,state.active?RED:"rgba(255,255,255,.13)");text(summary,480,1233,state.active?48:42,WHITE,650,"center");
   if(state.active?.kinds?.includes("lead-change"))text("FÜHRUNGSWECHSEL",480,1335,42,WHITE,650,"center");
   else text("VERIFIZIERTE TORFOLGE",480,1335,34,MUTED,650,"center");
-  text("ZWISCHENSTOPPS: 10 · 20 · HZ · 40 · 50 MIN + FÜHRUNGSWECHSEL",72,1430,29,MUTED,816);
+  text("ZWISCHENSTOPPS: 10 · 20 · 30/HZ · 40 · 50 MIN + FÜHRUNGSWECHSEL",72,1430,29,MUTED,816);
  }else if(type==="opponent-check"){
   const t=state.totals;
   text("GEGEN "+model.pair.opponent,72,540,58,MUTED);
