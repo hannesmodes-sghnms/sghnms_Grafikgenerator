@@ -27,9 +27,24 @@ import {exportDiagnostic} from "./engine/diagnostics.js";
 const uid=()=>crypto.randomUUID(),size=n=>new Intl.NumberFormat("de-DE",{maximumFractionDigits:2}).format(n/1048576)+" MiB";
 export async function start({root=document,packVersion=document.querySelector('meta[name="reel-app-pack"]')?.content}={}){
  const $=id=>root.getElementById(id);
- let current=null,busy=false,controller=null,downloadUrl=null,drafts=[],draftRevision=null,sceneId=null,dragged=null,draftDepth=new Map(),scrubTimer=null,scrubbing=false,scrubWanted=0,selection=new Set(),selectionProject=null,positioning=false,presets=[],depthGuidance=null;
+ let current=null,busy=false,controller=null,downloadUrl=null,drafts=[],draftRevision=null,sceneId=null,dragged=null,draftDepth=new Map(),scrubTimer=null,scrubbing=false,scrubWanted=0,selection=new Set(),selectionProject=null,positioning=false,presets=[],depthGuidance=null,advancedMode=sessionStorage.getItem("reel-advanced")==="1",previewSeen=false,previewProject=null;
  const kinds=["results","standings","coverage","quality","flows"],catalogs=Object.fromEntries(kinds.map(k=>[k,loadDataCatalog(k)])),catalogStates=Object.fromEntries(kinds.map(k=>[k,"Lokaler Stand"]));let dataBusy=false;
  const status=s=>$("status").textContent=s;
+ function setAdvanced(value){advancedMode=!!value;sessionStorage.setItem("reel-advanced",advancedMode?"1":"0");if($("editor"))$("editor").dataset.advanced=advancedMode?"true":"false";if($("advanced-toggle"))$("advanced-toggle").textContent=advancedMode?"Standardansicht":"Erweiterte Einstellungen";}
+ function jump(target){const el=typeof target==="string"?$(target):target;if(!el)return;el.scrollIntoView({block:"start",behavior:"smooth"});if(el.matches("input,select,textarea,button"))el.focus({preventScroll:true});}
+ function openSceneEditor(id,mode="scene"){if(busy)return;sceneSettings(id);controls();jump(mode==="trim"?$("scene-video-settings"):mode==="text"?$("text-form"):$("scene-form"));}
+ function clipClock(frame){const seconds=Math.max(0,frame/30),m=Math.floor(seconds/60),s=seconds-m*60;return m+":"+s.toLocaleString("de-DE",{minimumIntegerDigits:2,minimumFractionDigits:s%1?1:0,maximumFractionDigits:1});}
+ function workflowState(p,t){
+  const hasContent=!!(p.media.length||p.dataSnapshot||p.scenes.some(s=>s.dataView)),hasScenes=!!p.scenes.length,video=p.scenes.find(s=>s.trim);
+  const step=!hasContent?1:!hasScenes?2:!previewSeen?3:5;
+  for(const button of $("editor").querySelectorAll(".workflow-nav [data-step]")){const n=Number(button.dataset.step);button.classList.toggle("current",n===step);button.classList.toggle("done",n<step);button.disabled=(n===2&&!hasContent)||(n>=3&&!hasScenes);}
+  const primary=$("workflow-primary");
+  if(step===1){primary.textContent=p.template.id==="data-motion"?"SG-Daten auswählen":"Medien auswählen";primary.onclick=()=>p.template.id==="data-motion"?($("production-data").open=true,jump("data-kind")):$("files").click();}
+  else if(step===2){primary.textContent="Entwürfe erstellen";primary.onclick=()=>{if(!$("draft-generate").disabled)$("draft-generate").click();else jump(p.template.id==="data-motion"?"production-data":"draft-title");};}
+  else if(step===3){primary.textContent=video?"Videoausschnitte prüfen":"Szenen prüfen";primary.onclick=()=>video?openSceneEditor(video.id,"trim"):p.scenes[0]?openSceneEditor(p.scenes[0].id):jump("scenes");}
+  else{primary.textContent="Reel exportieren";primary.onclick=()=>jump("export-title");}
+  $("production-next").textContent=step===1?"Inhalt auswählen.":step===2?"Entwurf erstellen.":step===3?"Szenen prüfen.":"Export bereit.";
+ }
  const error=e=>e?.name==="QuotaExceededError"?"Nicht genug lokaler Speicher. Projekt unverändert.":e?.name==="InvalidStateError"?"Projekt wurde in einem anderen Tab geändert. Bitte neu öffnen.":(e instanceof DOMException?e.name+": ":"")+String(e?.message||e).slice(0,300);
  const dataKind=()=>$("data-kind").value;
  function dataFilter(){const standings=dataKind()==="standings";if(!standings&&$("data-period").value==="last"&&(!Number.isInteger(Number($("data-last").value))||Number($("data-last").value)<1||Number($("data-last").value)>500))throw Error("Bitte 1 bis 500 Spiele wählen.");return {scope:standings?"league":$("data-scope").value,teamId:$("data-team").value,from:standings?"":$("data-from").value,to:standings?"":$("data-to").value,...($("data-group").value?{group:$("data-group").value}:{}),...(!standings&&$("data-period").value==="last"?{last:Number($("data-last").value)}:{})};}
