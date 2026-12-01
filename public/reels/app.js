@@ -295,7 +295,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   $("history-undo").disabled=busy||!current?.history?.past.length;$("history-redo").disabled=busy||!current?.history?.future.length;$("history-jump").disabled=busy||!current?.history||!$("history-target").value;$("batch-apply").disabled=busy||!selection.size;$("batch-count").textContent=selection.size+" Szenen ausgewählt";for(const box of $("scenes").querySelectorAll(".batch-select"))box.disabled=busy||box.dataset.locked==="true";$("text-position").disabled=busy||!s?.enabled;
   for(const id of ["scene-composition","scene-mask","scene-blur"])$(id).disabled=busy||!s||!!s.trim||s.mediaRefs.length!==1;
   const video=!!s?.trim,hasAudio=video&&p.media.find(m=>m.id===s.mediaRefs[0])?.hasAudio;
-  $("scene-trim-start").disabled=$("scene-trim-end").disabled=busy||!video;
+  $("scene-trim-start").disabled=$("scene-trim-end").disabled=$("scene-trim-start-range").disabled=$("scene-trim-end-range").disabled=busy||!video;
   $("scene-audio-enabled").disabled=busy||!hasAudio;
   for(const id of ["scene-audio-volume","scene-audio-fade-in","scene-audio-fade-out"])$(id).disabled=busy||!hasAudio||!$("scene-audio-enabled").checked;dataControls();
  }
@@ -373,7 +373,10 @@ export async function start({root=document,packVersion=document.querySelector('m
   $("scene-video-settings").hidden=!s.trim;
   $("scene-trim-start").value=s.trim?.startFrame??0;$("scene-trim-start").max=s.trim?m.sourceFrames-1:0;
   $("scene-trim-end").value=s.trim?.endFrameExclusive??1;$("scene-trim-end").max=s.trim?m.sourceFrames:1;$("scene-trim-end").min=(s.trim?.startFrame??0)+1;
+  $("scene-trim-start-range").min=0;$("scene-trim-start-range").max=s.trim?m.sourceFrames-1:0;$("scene-trim-start-range").value=s.trim?.startFrame??0;
+  $("scene-trim-end-range").min=1;$("scene-trim-end-range").max=s.trim?m.sourceFrames:1;$("scene-trim-end-range").value=s.trim?.endFrameExclusive??1;
   $("scene-source-duration").textContent=s.trim?"Quelle: "+m.sourceFrames+" Frames · "+(m.sourceFrames/30).toLocaleString("de-DE",{maximumFractionDigits:2})+" s":"";
+  if(s.trim)updateTrimUi(s.trim.startFrame,s.trim.endFrameExclusive,m.sourceFrames);
   $("sound-type").value=s.soundEffect?.type??"none";$("sound-volume").value=(s.soundEffect?.volume??.5)*100;$("sound-duck").value=(s.soundEffect?.duck??.5)*100;
   const audio=s.audioSettings??DEFAULT_AUDIO;
   $("scene-audio-enabled").checked=s.originalAudioEnabled;$("scene-audio-volume").value=String(audio.volume*100);
@@ -400,14 +403,18 @@ export async function start({root=document,packVersion=document.querySelector('m
   const sel=$("text-select");sel.replaceChildren();option(sel,"new","Neuer Text");for(const o of overlays)option(sel,o.id,o.text.replace(/\s+/g," ").slice(0,40));sel.value="new";fillText();
  }
  function positionMarker(){const marker=$("text-position-marker");marker.hidden=!positioning;$("preview").classList.toggle("position-mode",positioning);$("text-position").setAttribute("aria-pressed",String(positioning));if(positioning){marker.style.left=Number($("text-x").value)*100+"%";marker.style.top=Number($("text-y").value)*100+"%";}}
+ const textPresets={top:[.5,.28],center:[.5,.5],bottom:[.5,.72]};
+ function detectTextPreset(x,y){for(const [key,[px,py]] of Object.entries(textPresets))if(Math.abs(x-px)<.001&&Math.abs(y-py)<.001)return key;return "custom";}
  function fillText(){
-  const o=current?.project.scenes.find(s=>s.id===sceneId)?.textOverlays.find(o=>o.id===$("text-select").value);
-  $("text-value").value=o?.text??"";$("text-font").value=o?.font??"Edo";$("text-x").value=o?.x??.5;$("text-y").value=o?.y??.62;$("text-size").value=(o?.size??.08)*100;$("text-animation").value=o?.animation??"static";$("text-fill").value=o?.fill??"#FFFFFF";$("text-stroke").value=o?.stroke??"#000000";$("text-delete").disabled=!o||busy;$("text-size-slider").value=$("text-size").value;enforceEdo();positionMarker();
+  const o=current?.project.scenes.find(s=>s.id===sceneId)?.textOverlays.find(o=>o.id===$("text-select").value),x=o?.x??.5,y=o?.y??.72;
+  $("text-value").value=o?.text??"";$("text-font").value=o?.font??"Edo";$("text-x").value=x;$("text-y").value=y;$("text-position-preset").value=detectTextPreset(x,y);$("text-size").value=(o?.size??.08)*100;$("text-animation").value=o?.animation??"static";$("text-fill").value=o?.fill??"#FFFFFF";$("text-stroke").value=o?.stroke??"#000000";$("text-delete").disabled=!o||busy;$("text-size-slider").value=$("text-size").value;enforceEdo();positionMarker();
  }
  function enforceEdo(){const edo=$("text-font").value==="Edo";if(edo){$("text-fill").value="#ffffff";$("text-stroke").value="#000000";}$("text-fill").disabled=$("text-stroke").disabled=edo||busy;}
- $("text-size-slider").oninput=()=>{$("text-size").value=$("text-size-slider").value;};$("text-size").oninput=()=>{$("text-size-slider").value=$("text-size").value;};$("text-x").oninput=$("text-y").oninput=positionMarker;
- $("text-position").onclick=()=>{if(positioning){positioning=false;positionMarker();return;}void rendering(async signal=>{const entry=compileTimeline(current.project).entries.find(e=>e.sceneId===sceneId);if(!entry)throw Error("Nur aktive Szenen positionieren.");const {createRenderer}=await import("./engine/render.js"),r=await createRenderer({...await snapshot(signal),signal});try{await r.draw(entry.startFrame);frameLabel(entry.startFrame,r.timeline.totalFrames);positioning=true;positionMarker();status("Textposition im Vorschaubild wählen, danach Text speichern.");$("preview").scrollIntoView({block:"nearest"});}finally{await r.dispose();}});};
- function pointText(ev){if(!positioning||busy)return;const rect=$("preview").getBoundingClientRect(),clamp=v=>Math.round(Math.max(0,Math.min(1,v))*1000)/1000;$("text-x").value=clamp((ev.clientX-rect.left)/rect.width);$("text-y").value=clamp((ev.clientY-rect.top)/rect.height);positionMarker();}
+ $("text-size-slider").oninput=()=>{$("text-size").value=$("text-size-slider").value;};$("text-size").oninput=()=>{$("text-size-slider").value=$("text-size").value;};
+ $("text-position-preset").onchange=()=>{const p=textPresets[$("text-position-preset").value];if(p){$("text-x").value=p[0];$("text-y").value=p[1];positionMarker();}};
+ $("text-x").oninput=$("text-y").oninput=()=>{$("text-position-preset").value="custom";positionMarker();};
+ $("text-position").onclick=()=>{if(positioning){positioning=false;positionMarker();return;}$("text-position-preset").value="custom";void rendering(async signal=>{const entry=compileTimeline(current.project).entries.find(e=>e.sceneId===sceneId);if(!entry)throw Error("Nur aktive Szenen positionieren.");const {createRenderer}=await import("./engine/render.js"),r=await createRenderer({...await snapshot(signal),signal});try{await r.draw(entry.startFrame);frameLabel(entry.startFrame,r.timeline.totalFrames);positioning=true;positionMarker();status("Textposition im Vorschaubild wählen, danach Text speichern.");$("preview").scrollIntoView({block:"nearest"});}finally{await r.dispose();}});};
+ function pointText(ev){if(!positioning||busy)return;const rect=$("preview").getBoundingClientRect(),clamp=v=>Math.round(Math.max(0,Math.min(1,v))*1000)/1000;$("text-x").value=clamp((ev.clientX-rect.left)/rect.width);$("text-y").value=clamp((ev.clientY-rect.top)/rect.height);$("text-position-preset").value="custom";positionMarker();}
  $("preview").onpointerdown=ev=>{if(!positioning||busy)return;ev.preventDefault();$("preview").setPointerCapture(ev.pointerId);pointText(ev);};$("preview").onpointermove=ev=>{if($("preview").hasPointerCapture(ev.pointerId))pointText(ev);};
  $("text-select").onchange=fillText;$("text-font").onchange=enforceEdo;
  $("text-form").onsubmit=e=>{e.preventDefault();task(async()=>{
@@ -492,15 +499,19 @@ export async function start({root=document,packVersion=document.querySelector('m
  $("smart-crop-cancel").onclick=()=>controller?.abort();
  async function mutateScene(id,action,message){await save(editScene(current.project,id,action));status(message);}
  function currentVideoScene(){const s=current?.project.scenes.find(s=>s.id===sceneId);return s?.trim?s:null;}
- function syncTrim(from){
-  const s=currentVideoScene();if(!s)return;
-  const m=current.project.media.find(m=>m.id===s.mediaRefs[0]),start=Number($("scene-trim-start").value);
-  if(!Number.isSafeInteger(start)||start<0||start>=m.sourceFrames)return;
-  $("scene-trim-end").min=start+1;$("scene-frames").max=Math.min(MAX_FRAMES,m.sourceFrames-start);
-  if(from==="duration"){const d=Number($("scene-frames").value);if(Number.isSafeInteger(d)&&d>0)$("scene-trim-end").value=start+d;}
-  else{const end=Number($("scene-trim-end").value);if(Number.isSafeInteger(end))$("scene-frames").value=end-start;}
+ function trimSeconds(frame){return (frame/30).toLocaleString("de-DE",{minimumFractionDigits:1,maximumFractionDigits:1})+" s";}
+ function updateTrimUi(start,end,total){
+  start=Math.max(0,Math.min(total-1,Math.round(start)));end=Math.max(start+1,Math.min(total,Math.round(end)));
+  $("scene-trim-start").value=start;$("scene-trim-end").value=end;$("scene-trim-start-range").value=start;$("scene-trim-end-range").value=end;
+  $("scene-trim-end").min=start+1;$("scene-trim-end-range").min=start+1;$("scene-frames").value=end-start;$("scene-frames").max=Math.min(MAX_FRAMES,total-start);
+  $("scene-trim-summary").textContent="Gewählter Ausschnitt: "+trimSeconds(start)+" – "+trimSeconds(end)+" · Dauer "+trimSeconds(end-start);
  }
- $("scene-trim-start").oninput=()=>syncTrim("range");$("scene-trim-end").oninput=()=>syncTrim("range");$("scene-frames").oninput=()=>syncTrim("duration");$("scene-motion").onchange=()=>{controls();renderDepthGuidance();};$("scene-intensity").oninput=$("scene-depth").oninput=renderDepthGuidance;$("scene-audio-enabled").onchange=controls;
+ function syncTrim(from){
+  const s=currentVideoScene();if(!s)return;const m=current.project.media.find(m=>m.id===s.mediaRefs[0]);let start=Number($("scene-trim-start").value),end=Number($("scene-trim-end").value);
+  if(from==="start-slider")start=Number($("scene-trim-start-range").value);else if(from==="end-slider")end=Number($("scene-trim-end-range").value);else if(from==="duration"){const d=Number($("scene-frames").value);if(Number.isSafeInteger(d)&&d>0)end=start+d;}
+  updateTrimUi(start,end,m.sourceFrames);
+ }
+ $("scene-trim-start").oninput=()=>syncTrim("start");$("scene-trim-end").oninput=()=>syncTrim("end");$("scene-trim-start-range").oninput=()=>syncTrim("start-slider");$("scene-trim-end-range").oninput=()=>syncTrim("end-slider");$("scene-frames").oninput=()=>syncTrim("duration");$("scene-motion").onchange=()=>{controls();renderDepthGuidance();};$("scene-intensity").oninput=$("scene-depth").oninput=renderDepthGuidance;$("scene-audio-enabled").onchange=controls;
  $("scene-form").onsubmit=e=>{e.preventDefault();task(async()=>{
   if(!sceneId)return;const selected=current.project.scenes.find(s=>s.id===sceneId);if(selected?.dataView){
    const view=selected.dataView.type==="manual-count"?readManual("scene-manual",$("scene-data-headline").value.trim(),selected.dataView):selected.dataView.type==="upcoming-opponent"?{type:selected.dataView.type,key:selected.dataView.key,upcoming:selected.dataView.upcoming,...($("scene-data-headline").value.trim()?{headline:$("scene-data-headline").value.trim()}:{})}:{...dataSceneView("scene-data"),...(selected.dataView.snapshot?{snapshot:selected.dataView.snapshot}:{})};
@@ -564,7 +575,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   });
   p.scenes.forEach((s,i)=>{
    const action=(label,a,message,cls="")=>button(label,()=>task(()=>mutateScene(s.id,a,message)),cls);
-   const actions=[button("Bearbeiten",()=>{if(!busy){sceneSettings(s.id);controls();}})];
+   const actions=[button("Bearbeiten",()=>{if(!busy){sceneSettings(s.id);controls();}}),button("Text hinzufügen",()=>{if(!busy){sceneSettings(s.id);$("text-select").value="new";fillText();$("text-form").scrollIntoView({block:"start"});$("text-value").focus({preventScroll:true});}})];
    if(i>0)actions.push(action("Nach oben",{type:"move",delta:-1},"Szene verschoben."));
    if(i<p.scenes.length-1)actions.push(action("Nach unten",{type:"move",delta:1},"Szene verschoben."));
    actions.push(button("Duplizieren",()=>task(()=>mutateScene(s.id,{type:"duplicate",newId:uid()},"Szene dupliziert."))),
