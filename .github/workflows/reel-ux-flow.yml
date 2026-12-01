@@ -32,7 +32,13 @@ jobs:
           npm ci --no-audit --no-fund
           npm run prepare:static
           npm run prepare:pages
-          test -f dist/reels/pack.json
+          # UX smoke uses image-only media and production UI/data renderer. A complete
+          # offline inference/codec pack is a separate PWA gate and may depend on
+          # transient upstream downloads.
+          test -f dist/reels/index.html
+          test -f dist/reels/app.js
+          test -f dist/assets/canva/slide-bg.png
+          test -f dist/assets/sghnms_images/sghnms_bg.png
           test ! -e dist/vendor/reel-heic
           git diff --exit-code HEAD -- public/data
       - name: Install browser API
