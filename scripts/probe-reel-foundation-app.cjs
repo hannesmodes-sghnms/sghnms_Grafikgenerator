@@ -102,7 +102,7 @@ async function main(){
  }
  await p.reload();await p.locator("#projects li").getByRole("button",{name:"Öffnen"}).click();await p.waitForFunction(()=>document.querySelectorAll("#scenes li").length===2&&!document.getElementById("files").disabled);assert.equal(await p.locator("#project-title").textContent(),"CI Projekt");
  await p.setViewportSize({width:390,height:844});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),390);
- await p.locator("#rename").fill("CI geändert");await p.locator("#save-title").click();await p.waitForFunction(()=>document.getElementById("project-title").textContent==="CI geändert"&&!document.getElementById("files").disabled);
+ await p.locator("#production-tools").evaluate(e=>e.open=true);await p.locator("#rename").fill("CI geändert");await p.locator("#save-title").click();await p.waitForFunction(()=>document.getElementById("project-title").textContent==="CI geändert"&&!document.getElementById("files").disabled);
  await p.locator("#scenes li").first().getByRole("button",{name:"Szene entfernen"}).click();await p.waitForFunction(()=>document.querySelectorAll("#scenes li").length===1&&!document.getElementById("files").disabled);assert.equal(await p.locator("#media li").count(),2);
  p.once("dialog",d=>d.accept());await p.locator("#delete-project").click();await p.waitForFunction(()=>document.getElementById("editor").hidden&&document.querySelectorAll("#projects li").length===0);
  // End-to-end new project: generation, all three previews, no writes before adoption,
