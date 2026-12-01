@@ -27,7 +27,7 @@ import {exportDiagnostic} from "./engine/diagnostics.js";
 const uid=()=>crypto.randomUUID(),size=n=>new Intl.NumberFormat("de-DE",{maximumFractionDigits:2}).format(n/1048576)+" MiB";
 export async function start({root=document,packVersion=document.querySelector('meta[name="reel-app-pack"]')?.content}={}){
  const $=id=>root.getElementById(id);
- let current=null,busy=false,controller=null,downloadUrl=null,drafts=[],draftRevision=null,sceneId=null,dragged=null,draftDepth=new Map(),scrubTimer=null,scrubbing=false,scrubWanted=0,selection=new Set(),selectionProject=null,positioning=false,presets=[],depthGuidance=null,advancedMode=sessionStorage.getItem("reel-advanced")==="1",previewSeen=false,previewProject=null;
+ let current=null,busy=false,controller=null,downloadUrl=null,drafts=[],draftRevision=null,sceneId=null,dragged=null,draftDepth=new Map(),scrubTimer=null,scrubbing=false,scrubWanted=0,selection=new Set(),selectionProject=null,positioning=false,presets=[],depthGuidance=null,advancedMode=sessionStorage.getItem("reel-advanced")==="1",previewSeen=false,previewProject=null,trimPreviewUrl=null,trimPreviewToken=0;
  const kinds=["results","standings","coverage","quality","flows"],catalogs=Object.fromEntries(kinds.map(k=>[k,loadDataCatalog(k)])),catalogStates=Object.fromEntries(kinds.map(k=>[k,"Lokaler Stand"]));let dataBusy=false;
  const status=s=>$("status").textContent=s;
  function setAdvanced(value){advancedMode=!!value;sessionStorage.setItem("reel-advanced",advancedMode?"1":"0");if($("editor"))$("editor").dataset.advanced=advancedMode?"true":"false";if($("advanced-toggle"))$("advanced-toggle").textContent=advancedMode?"Standardansicht":"Erweiterte Einstellungen";}
@@ -310,9 +310,9 @@ export async function start({root=document,packVersion=document.querySelector('m
   $("history-undo").disabled=busy||!current?.history?.past.length;$("history-redo").disabled=busy||!current?.history?.future.length;$("history-jump").disabled=busy||!current?.history||!$("history-target").value;$("batch-apply").disabled=busy||!selection.size;$("batch-count").textContent=selection.size+" Szenen ausgewählt";for(const box of $("scenes").querySelectorAll(".batch-select"))box.disabled=busy||box.dataset.locked==="true";$("text-position").disabled=busy||!s?.enabled;
   for(const id of ["scene-composition","scene-mask","scene-blur"])$(id).disabled=busy||!s||!!s.trim||s.mediaRefs.length!==1;
   const video=!!s?.trim,hasAudio=video&&p.media.find(m=>m.id===s.mediaRefs[0])?.hasAudio;
-  $("scene-trim-start").disabled=$("scene-trim-end").disabled=$("scene-trim-start-range").disabled=$("scene-trim-end-range").disabled=busy||!video;
+  $("scene-trim-start").disabled=$("scene-trim-end").disabled=$("scene-trim-start-range").disabled=$("scene-trim-end-range").disabled=$("scene-trim-use-start").disabled=$("scene-trim-use-end").disabled=busy||!video;
   $("scene-audio-enabled").disabled=busy||!hasAudio;
-  for(const id of ["scene-audio-volume","scene-audio-fade-in","scene-audio-fade-out"])$(id).disabled=busy||!hasAudio||!$("scene-audio-enabled").checked;dataControls();
+  for(const id of ["scene-audio-volume","scene-audio-fade-in","scene-audio-fade-out"])$(id).disabled=busy||!hasAudio||!$("scene-audio-enabled").checked;dataControls();if(current)workflowState(current.project,compileTimeline(current.project));
  }
  function button(label,fn,cls=""){const e=document.createElement("button");e.type="button";e.textContent=label;e.className=cls;e.onclick=fn;return e;}
  function item(list,label,detail,actions){const li=document.createElement("li"),title=document.createElement("strong"),small=document.createElement("small"),row=document.createElement("div");title.textContent=label;small.textContent=detail;row.className="actions";row.append(...actions);li.append(title,small,row);list.append(li);return li;}
@@ -373,7 +373,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  function sceneSettings(id){
   positioning=false;positionMarker();
   hideDepth();if(sceneId!==id)depthGuidance=null;sceneId=id;const s=current?.project.scenes.find(x=>x.id===id);
-  $("scene-form").hidden=!s;$("text-form").hidden=!s;if(!s){sceneId=null;return;}
+  $("scene-form").hidden=!s;$("text-form").hidden=!s;if(!s){sceneId=null;clearTrimPreview();return;}$("scene-form").dataset.kind=s.trim?"video":s.dataView?"data":"photo";
   populateText(s.textOverlays);
   const source=$("annotation-text-source");source.replaceChildren();option(source,"","Medienbeschriftung auswählen");for(const ref of s.mediaRefs){const text=mediaAnnotationText(current.project,ref);if(text)option(source,ref,text.replace(/\s+/g," ").slice(0,70));}
 
@@ -394,7 +394,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   $("scene-trim-start-range").min=0;$("scene-trim-start-range").max=s.trim?m.sourceFrames-1:0;$("scene-trim-start-range").value=s.trim?.startFrame??0;
   $("scene-trim-end-range").min=1;$("scene-trim-end-range").max=s.trim?m.sourceFrames:1;$("scene-trim-end-range").value=s.trim?.endFrameExclusive??1;
   $("scene-source-duration").textContent=s.trim?"Videolänge: "+(m.sourceFrames/30).toLocaleString("de-DE",{maximumFractionDigits:1})+" s":"";
-  if(s.trim)updateTrimUi(s.trim.startFrame,s.trim.endFrameExclusive,m.sourceFrames);
+  if(s.trim){updateTrimUi(s.trim.startFrame,s.trim.endFrameExclusive,m.sourceFrames);void loadTrimPreview(s,m);}else clearTrimPreview();
   $("sound-type").value=s.soundEffect?.type??"none";$("sound-volume").value=(s.soundEffect?.volume??.5)*100;$("sound-duck").value=(s.soundEffect?.duck??.5)*100;
   const audio=s.audioSettings??DEFAULT_AUDIO;
   $("scene-audio-enabled").checked=s.originalAudioEnabled;$("scene-audio-volume").value=String(audio.volume*100);
@@ -517,6 +517,12 @@ export async function start({root=document,packVersion=document.querySelector('m
  $("smart-crop-cancel").onclick=()=>controller?.abort();
  async function mutateScene(id,action,message){await save(editScene(current.project,id,action));status(message);}
  function currentVideoScene(){const s=current?.project.scenes.find(s=>s.id===sceneId);return s?.trim?s:null;}
+ function clearTrimPreview(){trimPreviewToken++;if(trimPreviewUrl)URL.revokeObjectURL(trimPreviewUrl);trimPreviewUrl=null;const video=$("scene-trim-preview");video.pause();video.removeAttribute("src");video.load();}
+ async function loadTrimPreview(s,m){
+  clearTrimPreview();if(!s?.trim||!m?.id||!current)return;const token=trimPreviewToken,projectId=current.project.projectId,revision=current.revision;
+  try{const blob=await getOriginal(projectId,m.id,revision);if(token!==trimPreviewToken||sceneId!==s.id)return;trimPreviewUrl=URL.createObjectURL(blob);const video=$("scene-trim-preview");video.src=trimPreviewUrl;video.onloadedmetadata=()=>{if(token===trimPreviewToken)video.currentTime=Math.min(video.duration||Infinity,s.trim.startFrame/30);};}
+  catch{if(token===trimPreviewToken)$("scene-source-duration").textContent+=" · Vorschau nicht verfügbar";}
+ }
  function trimSeconds(frame){return (frame/30).toLocaleString("de-DE",{minimumFractionDigits:1,maximumFractionDigits:1})+" s";}
  function updateTrimUi(start,end,total){
   start=Math.max(0,Math.min(total-1,Math.round(start)));end=Math.max(start+1,Math.min(total,Math.round(end)));
@@ -527,9 +533,11 @@ export async function start({root=document,packVersion=document.querySelector('m
  function syncTrim(from){
   const s=currentVideoScene();if(!s)return;const m=current.project.media.find(m=>m.id===s.mediaRefs[0]);let start=Number($("scene-trim-start").value),end=Number($("scene-trim-end").value);
   if(from==="start-slider")start=Number($("scene-trim-start-range").value);else if(from==="end-slider")end=Number($("scene-trim-end-range").value);else if(from==="duration"){const d=Number($("scene-frames").value);if(Number.isSafeInteger(d)&&d>0)end=start+d;}
-  updateTrimUi(start,end,m.sourceFrames);
+  updateTrimUi(start,end,m.sourceFrames);const preview=$("scene-trim-preview");if(preview.src&&(from==="start-slider"||from==="end-slider"))preview.currentTime=(from==="start-slider"?start:end)/30;
  }
- $("scene-trim-start").oninput=()=>syncTrim("start");$("scene-trim-end").oninput=()=>syncTrim("end");$("scene-trim-start-range").oninput=()=>syncTrim("start-slider");$("scene-trim-end-range").oninput=()=>syncTrim("end-slider");$("scene-frames").oninput=()=>syncTrim("duration");$("scene-motion").onchange=()=>{controls();renderDepthGuidance();};$("scene-intensity").oninput=$("scene-depth").oninput=renderDepthGuidance;$("scene-audio-enabled").onchange=controls;
+ $("scene-trim-start").oninput=()=>syncTrim("start");$("scene-trim-end").oninput=()=>syncTrim("end");$("scene-trim-start-range").oninput=()=>syncTrim("start-slider");$("scene-trim-end-range").oninput=()=>syncTrim("end-slider");$("scene-frames").oninput=()=>syncTrim("duration");
+ $("scene-trim-use-start").onclick=()=>{const s=currentVideoScene();if(!s)return;const m=current.project.media.find(m=>m.id===s.mediaRefs[0]),frame=Math.round($("scene-trim-preview").currentTime*30);updateTrimUi(frame,Number($("scene-trim-end").value),m.sourceFrames);};
+ $("scene-trim-use-end").onclick=()=>{const s=currentVideoScene();if(!s)return;const m=current.project.media.find(m=>m.id===s.mediaRefs[0]),frame=Math.round($("scene-trim-preview").currentTime*30);updateTrimUi(Number($("scene-trim-start").value),frame,m.sourceFrames);};$("scene-motion").onchange=()=>{controls();renderDepthGuidance();};$("scene-intensity").oninput=$("scene-depth").oninput=renderDepthGuidance;$("scene-audio-enabled").onchange=controls;
  $("scene-form").onsubmit=e=>{e.preventDefault();task(async()=>{
   if(!sceneId)return;const selected=current.project.scenes.find(s=>s.id===sceneId);if(selected?.dataView){
    const view=selected.dataView.type==="manual-count"?readManual("scene-manual",$("scene-data-headline").value.trim(),selected.dataView):selected.dataView.type==="upcoming-opponent"?{type:selected.dataView.type,key:selected.dataView.key,upcoming:selected.dataView.upcoming,...($("scene-data-headline").value.trim()?{headline:$("scene-data-headline").value.trim()}:{})}:{...dataSceneView("scene-data"),...(selected.dataView.snapshot?{snapshot:selected.dataView.snapshot}:{})};
