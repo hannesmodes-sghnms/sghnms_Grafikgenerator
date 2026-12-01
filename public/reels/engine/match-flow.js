@@ -36,7 +36,7 @@ const distinctGoals=flow=>{
 const scoreAt=(flow,seconds)=>{const last=flow.goals.filter(g=>g.seconds<=seconds).at(-1);return {own:last?.own??0,other:last?.other??0};};
 export function flowCheckpoints(flow){
  const times=[];for(let s=600;s<flow.seconds;s+=600)times.push(s);times.push(flow.seconds);
- return times.map(seconds=>{const score=scoreAt(flow,seconds);return {seconds,...score,label:seconds===flow.seconds?"ENDSTAND":seconds===1800&&flow.seconds===3600?"HALBZEIT":Math.floor(seconds/60)+". MINUTE",kind:seconds===flow.seconds?"final":seconds===1800&&flow.seconds===3600?"halftime":"time"};});
+ return times.map(seconds=>{const score=scoreAt(flow,seconds);return {seconds,...score,label:seconds===flow.seconds?"ENDSTAND":seconds===1800&&flow.seconds===3600?"HALBZEIT · 30. MINUTE":Math.floor(seconds/60)+". MINUTE",kind:seconds===flow.seconds?"final":seconds===1800&&flow.seconds===3600?"halftime":"time"};});
 }
 export function flowLeadChanges(flow){
  let lastLeader=0;const out=[];
