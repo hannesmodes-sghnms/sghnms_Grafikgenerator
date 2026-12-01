@@ -67,7 +67,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   if(!selected||!fresh||JSON.stringify(fresh)!==JSON.stringify(selected)){renderStories();throw Error("Datenauswahl geändert. Bitte Thema erneut auswählen.");}
   const item=adoptStory(catalog,filter,rotation,selected.id,storyEvidence());
   if(current.project.dataSnapshot&&!confirm("Vorhandenen Datenstand für dieses Thema ersetzen?"))return;
-  const next=appendScene({...current.project,dataSnapshot:item.snapshot},createDataScene({sceneId:uid(),dataView:item.view,durationFrames:180}));
+  const next=appendScene({...current.project,dataSnapshot:item.snapshot},createDataScene({sceneId:uid(),dataView:item.view,durationFrames:item.view.type==="match-flow"?450:180}));
   await save(next);const persisted=recordRotation(item.teamId);$("story-select").value="";renderStories();showStoryDetails();status("Thema als Datenszene übernommen."+(persisted?"":" Themenhistorie konnte nicht gespeichert werden."));
  });
 
@@ -537,7 +537,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   positioning=false;positionMarker();if(selectionProject!==current?.project.projectId){selection.clear();selectionProject=current?.project.projectId;}selection=new Set([...selection].filter(id=>current?.project.scenes.some(s=>s.id===id&&!s.locked)));renderHistory();
   clearDrafts();$("draft-seconds").value="";$("crop-report").textContent="";$("depth-report").textContent="";hideDepth();
   $("editor").hidden=!current;if(!current){clearOutput();sceneId=null;$("scene-form").hidden=true;$("text-form").hidden=true;return;}const p=current.project,t=compileTimeline(p);resetPreview(t);dataDisplay({teams:true});
-  $("project-title").textContent=p.title;$("rename").value=p.title;$("project-summary").textContent=p.template.id+" v"+p.template.version+" · "+p.media.length+" Medien · "+size(p.media.reduce((n,m)=>n+m.bytes,0));
+  $("project-title").textContent=p.title;$("rename").value=p.title;$("project-summary").textContent=p.template.id+" v"+p.template.version+" · "+p.media.length+" Medien · "+size(p.media.reduce((n,m)=>n+m.bytes,0));$("project-summary").dataset.fullSummary=$("project-summary").textContent;
   $("duration").textContent="· "+(t.totalFrames/30).toLocaleString("de-DE")+" s";
   for(const k of ["intro","outro"]){$(k+"-enabled").checked=!!p.bookends?.[k];$(k+"-text").value=p.bookends?.[k]?.text??"";$(k+"-frames").value=p.bookends?.[k]?.frames??30;}
   $("brand-logo").checked=p.branding?.logo??false;$("brand-team").value=p.branding?.team??"";for(const k of ["opponent","sponsor"]){$("brand-"+k+"-file").value="";$("brand-"+k+"-remove").checked=false;$("brand-"+k+"-state").textContent=p.branding?.[k+"Logo"]?"Lokales Logo gespeichert.":"Kein Logo gespeichert.";}for(const k of ["claim","sponsor","opponent"])$("brand-"+k).value=p.branding?.[k]??"";$("brand-x").value=p.branding?.x??72/1080;$("brand-y").value=p.branding?.y??260/1920;$("brand-scale").value=p.branding?.scale??1;$("brand-background").value=p.branding?.background??"#20385b";$("brand-accent").value=p.branding?.accent??"#cf3d48";$("export-quality").value=p.output.quality;$("export-codec").value=p.output.codecPreference;
