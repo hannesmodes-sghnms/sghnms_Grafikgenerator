@@ -20,7 +20,7 @@ async function main(){
  const browser=profile==="webkit-aac"?await webkit.launch({headless:true}):await chromium.launch({channel:"chrome",headless:true,args:["--use-angle=swiftshader","--enable-unsafe-swiftshader","--no-sandbox","--disable-dev-shm-usage"]});
  report.browser=browser.version();rssSnapshot("browser-start");
  try{
-  const c=await browser.newContext({acceptDownloads:true,viewport:{width:1280,height:900},serviceWorkers:"block"}),p=await c.newPage(),errors=[],external=[],nonRead=[];p.setDefaultTimeout(180000);
+  const c=await browser.newContext({acceptDownloads:true,viewport:{width:1280,height:900},serviceWorkers:"block"}),p=await c.newPage(),errors=[],external=[],nonRead=[];await c.addInitScript(()=>{try{sessionStorage.setItem("sghnms-reel-workspace-mode","full");}catch{}});p.setDefaultTimeout(180000);
   p.on("pageerror",e=>errors.push(String(e.message||e)));c.on("request",r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(origin+"/"))external.push(r.url());if(r.method()!=="GET")nonRead.push(r.method());});
   await c.route("**/*",route=>/^https?:/.test(route.request().url())&&new URL(route.request().url()).origin!==origin?route.abort():route.continue());
   await p.goto(origin+"/?reel=true");await p.locator("#reel-tab").click();const host=p.locator("#reel-editor-host");await host.locator("#create-project").waitFor();
