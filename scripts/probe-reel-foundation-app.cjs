@@ -548,7 +548,7 @@ async function main(){
   await p.locator("#scene-data-headline").fill("WJE 2 · Spieltagsmomente");await p.locator("#scene-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Szeneneinstellungen gespeichert."&&!document.getElementById("scene-save").disabled);assert.equal((await readStory()).project.scenes[0].dataView.headline,"WJE 2 · Spieltagsmomente");
   console.log("STORY_EXPLORER_RESULT",JSON.stringify({group:true,calendarPeriod:true,manualSelection:true,sourceFrozen:true,rotationPersisted:true,editableHeadline:true,reopen:true}));
   dataResponse={generatedAt:"2026-12-03T12:00:00Z",matches:[flowMatch]};
-  await p.locator("#new-title").fill("Verified Flow CI");await p.locator("#create-project").click();await p.waitForFunction(()=>document.getElementById("project-title").textContent==="Verified Flow CI"&&!document.getElementById("files").disabled);
+  await p.locator("#new-title").fill("Verified Flow CI");await p.locator("#template").selectOption("data-motion");await p.locator("#create-project").click();await p.waitForFunction(()=>document.getElementById("project-title").textContent==="Verified Flow CI"&&!document.getElementById("files").disabled);
   await p.locator("#data-refresh").click();await p.waitForFunction(()=>document.getElementById("data-source").textContent.startsWith("Aktuell geladen")&&!document.getElementById("data-refresh").disabled);
   await p.locator("#data-group").selectOption("");await p.locator("#data-period").selectOption("free");await p.locator("#data-from").fill("");await p.locator("#data-to").fill("");
   await p.locator("#flow-match").selectOption("1");assert.equal(await p.locator("#scenes li").count(),0);
