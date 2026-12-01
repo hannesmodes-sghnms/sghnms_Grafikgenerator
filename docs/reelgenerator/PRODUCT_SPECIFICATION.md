@@ -185,6 +185,7 @@ Desktop: Vorschau, Szeneninspektor und Timeline parallel. Mobil: angepasste Pane
 | DATA-11 | Datenstand pro Projekt einfrieren; gespeicherte Entwürfe nicht unbemerkt aktualisieren. |
 | DATA-12 | Themenvorschläge anzeigen; Entwurf erst nach manueller Auswahl, Veröffentlichung immer manuell. |
 | DATA-13 | Sportliche Relevanz und ausgewogene Mannschaftsrotation für redaktionelle Vorschläge berücksichtigen. |
+| DATA-14 | Standardworkflow für ein einzelnes Ergebnis-Reel: Zeitraum und Mannschaft wählen → konkretes Spiel aus allen passenden Ergebnissen wählen → Ergebnis-Count-up wählen → Dauer in Sekunden festlegen → Szene hinzufügen. Das technisch notwendige Einfrieren des Datenstands erfolgt automatisch pro Szene und ist kein redaktioneller Arbeitsschritt. Sichtbare Dauerangaben im normalen Datenworkflow erfolgen in Sekunden, nicht in Frames. |
 
 Zuschauerstatistiken sind nicht Bestandteil des vereinbarten Zielumfangs. Keine generative KI zur Story-Erkennung erforderlich.
 
