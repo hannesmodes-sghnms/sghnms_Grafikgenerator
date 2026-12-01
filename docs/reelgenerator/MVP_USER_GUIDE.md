@@ -1,6 +1,6 @@
 # Reelgenerator – Bedienung
 
-Stand 30.11.2026. Nur opt-in, keine öffentliche Freigabe. [Generator öffnen](https://hannesmodes-sghnms.github.io/sghnms_Grafikgenerator/?reel=true), dann Reel-Tab wählen. Ohne exakten Parameter bleibt der Grafikgenerator Standard. Der Parameter ist keine Zugangskontrolle.
+Stand 01.12.2026. Nur opt-in, keine öffentliche Freigabe. [Generator öffnen](https://hannesmodes-sghnms.github.io/sghnms_Grafikgenerator/?reel=true), dann Reel-Tab wählen. Ohne exakten Parameter bleibt der Grafikgenerator Standard. Der Parameter ist keine Zugangskontrolle.
 
 ## Ein Reel erstellen
 
@@ -23,7 +23,7 @@ Bei Fehlern zunächst Status/technische Exportdiagnose prüfen. JSON über „Te
 
 ## Bekannte Grenzen
 
-Der aktuelle interne Stand umfasst Medien- und Data-Motion-Reels, Editor-Historie, Presets, lokale Tiefen-/Maskenfunktionen, Story Engine, SG Wrapped und aggregierte SG-Datenquellen. Die veröffentlichte Pages-Version wurde mit echten SG-Daten auf Chromium Desktop (1280×900) und Mobile (390×844) live geprüft; ein 15-Sekunden-AVC-Export wurde vollständig decodiert und eine 90-Sekunden-Mixed-Timeline über mehrere Frames gerendert. Offen bleiben physische iOS/iPadOS/Android-Geräte, Safari/WebKit und ein echter Instagram-End-to-End-Upload. Individuelle Jugendstatistiken bleiben ohne separate redaktionelle/rechtliche Freigabe ausgeschlossen. Der Reel-Tab bleibt opt-in und ist nicht öffentlich freigegeben. Aktueller Stand in [Phase-4-Abnahme](PHASE4_ACCEPTANCE.md). 
+Der aktuelle interne Stand umfasst Medien- und Data-Motion-Reels, Editor-Historie, Presets, lokale Tiefen-/Maskenfunktionen, Story Engine, SG Wrapped und aggregierte SG-Datenquellen. Die veröffentlichte Pages-Version wurde mit echten SG-Daten auf Chromium Desktop (1280×900) und Mobile (390×844) live geprüft; ein 15-Sekunden-AVC-Export wurde vollständig decodiert und eine 90-Sekunden-Mixed-Timeline über mehrere Frames gerendert. Die aktuelle integrierte Anwendung hat zusätzlich Firefox/WebKit-CI, 90-Sekunden-/30-Medien-Stress unter Chromium und WebKit, Offline-Reproduzierbarkeit und die Diagnose-Datenschutzprüfung bestanden. Reale Geräte und Instagram-End-to-End sind weiterhin offen; WebKit im CI ist kein physischer Safari-/iOS-Nachweis. Individuelle Jugendstatistiken bleiben ohne separate redaktionelle/rechtliche Freigabe ausgeschlossen. Der Reel-Tab bleibt opt-in und ist nicht öffentlich freigegeben. Aktueller Stand in [Phase 6](PHASE6_FINAL_QA.md); für den realen Referenztest siehe [Geräteabnahme](PHASE6_DEVICE_ACCEPTANCE.md). 
 
 ## Phase 3 Editor-Erweiterung (Kandidat)
 Änderungshistorie: Rückgängig/Wiederholen oder gezielt einen Stand auswählen. Lokal über Projekt-Neuöffnung erhalten, 30 Schritte bzw. 2 MiB Metadaten. Originalimport und endgültiges Entfernen setzen die Historie zurück; Szenenentfernung bleibt rückgängig machbar. Szenen über Checkboxen auswählen und Dauer, Bewegung, Übergang oder Fotooptimierung als einen Schritt anwenden. Gesperrte Szenen zuerst entsperren; bei gemeinsam genutzten Fotos alle betreffenden Szenen auswählen. Textposition im tatsächlichen Vorschaubild tippen/ziehen, Größe per Regler einstellen, danach ausdrücklich speichern. Die Markierung wird nicht exportiert.
