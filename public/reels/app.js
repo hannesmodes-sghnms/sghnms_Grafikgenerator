@@ -673,20 +673,20 @@ export async function start({root=document,packVersion=document.querySelector('m
  $("render-cancel").onclick=()=>controller?.abort();
  $("preview-show").onclick=()=>rendering(async signal=>{
   status("Vorschau wird erstellt …");const {createRenderer}=await import("./engine/render.js"),r=await createRenderer({...await snapshot(signal),signal});
-  try{const i=Number($("preview-frame").value);await r.draw(i);frameLabel(i,r.timeline.totalFrames);showWarnings(r);$("preview-quality").textContent="Einzelbild und Export: Full HD.";status("Vorschau bereit.");}finally{await r.dispose();}
+  try{const i=Number($("preview-frame").value);await r.draw(i);$("preview-empty").hidden=true;frameLabel(i,r.timeline.totalFrames);showWarnings(r);$("preview-quality").textContent="Einzelbild und Export: Full HD.";status("Vorschau bereit.");}finally{await r.dispose();}
  });
  async function scrub(){if(busy||!current||!$("scrub-live").checked)return;scrubbing=true;try{await rendering(async signal=>{
-  try{const {createRenderer}=await import("./engine/render.js"),r=await createRenderer({...await snapshot(signal),signal});try{let i;do{i=scrubWanted;await r.draw(i);if(signal.aborted)throw new DOMException("Abgebrochen","AbortError");if(i===scrubWanted){frameLabel(i,r.timeline.totalFrames);showWarnings(r);$("preview-quality").textContent="Einzelbild und Export: Full HD.";}}while(i!==scrubWanted);status("Direktvorschau bereit.");}finally{await r.dispose();}}finally{scrubbing=false;}
+  try{const {createRenderer}=await import("./engine/render.js"),r=await createRenderer({...await snapshot(signal),signal});try{let i;do{i=scrubWanted;await r.draw(i);if(signal.aborted)throw new DOMException("Abgebrochen","AbortError");if(i===scrubWanted){$("preview-empty").hidden=true;frameLabel(i,r.timeline.totalFrames);showWarnings(r);$("preview-quality").textContent="Einzelbild und Export: Full HD.";}}while(i!==scrubWanted);status("Direktvorschau bereit.");}finally{await r.dispose();}}finally{scrubbing=false;}
  });}finally{scrubbing=false;controls();}}
  $("preview-frame").oninput=()=>{positioning=false;positionMarker();scrubWanted=Number($("preview-frame").value);$("frame-label").textContent="Gewählt: Frame "+(scrubWanted+1);if(!$("scrub-live").checked||scrubbing||busy)return;clearTimeout(scrubTimer);scrubTimer=setTimeout(()=>void scrub(),120);};
  $("scrub-live").onchange=()=>{clearTimeout(scrubTimer);if($("scrub-live").checked){scrubWanted=Number($("preview-frame").value);scrubTimer=setTimeout(()=>void scrub(),120);}};
  $("scene-preview-play").onclick=()=>rendering(async signal=>{
   const t=compileTimeline(current.project),entry=t.entries.find(e=>e.sceneId===sceneId);if(!entry)throw Error("Nur aktive Szenen abspielen.");
-  const {createRenderer}=await import("./engine/render.js"),options=await snapshot(signal);
+  const {createRenderer}=await import("./engine/render.js"),options=await snapshot(signal);$("preview-empty").hidden=true;
   await playAdaptive({canvas:options.canvas,create:async c=>{const r=await createRenderer({...options,canvas:c,signal,playback:true});return {draw:i=>r.draw(entry.startFrame+i),dispose:()=>r.dispose()};},totalFrames:entry.durationFrames,signal,onFrame:i=>frameLabel(entry.startFrame+i,t.totalFrames),onQuality:(w,h)=>$("preview-quality").textContent="Szenenvorschau: "+w+" × "+h+" (automatisch). Export: Full HD."});status("Stumme Szenenvorschau beendet.");
  });
  $("preview-play").onclick=()=>rendering(async signal=>{
-  const {createRenderer}=await import("./engine/render.js"),options=await snapshot(signal);
+  const {createRenderer}=await import("./engine/render.js"),options=await snapshot(signal);$("preview-empty").hidden=true;
   await playAdaptive({canvas:options.canvas,create:c=>createRenderer({...options,canvas:c,signal,playback:true}),totalFrames:compileTimeline(options.project).totalFrames,signal,onFrame:frameLabel,onQuality:(w,h)=>$("preview-quality").textContent="Wiedergabe: "+w+" × "+h+" (automatisch). Export: Full HD."});status("Stumme Vorschau beendet.");
  });
  $("cover-frame").onclick=()=>task(async()=>{await save({...current.project,cover:{...current.project.cover,frame:Number($("preview-frame").value)}});status("Cover-Frame gespeichert.");});
