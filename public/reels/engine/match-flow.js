@@ -36,8 +36,8 @@ export function flowCheckpoints(flow){
 export function editorialFlowAt(flow,phase){
  const checkpoints=flowCheckpoints(flow),t=Math.max(0,Math.min(1,phase));
  // Allocate 36% of the animation to readable stationary checkpoints; final score gets 16%.
- const hold=.36/Math.max(1,checkpoints.length-1),travel=.48;let cursor=0,previous=0,active=null,seconds=0;
- for(const c of checkpoints){const move=travel*(c.seconds-previous)/flow.seconds,end=cursor+move,stop=end+(c.seconds===flow.seconds?.16:hold);
+ const hold=.36/Math.max(1,checkpoints.length-1),travel=checkpoints.length===1?.84:.48;let cursor=0,previous=0,active=null,seconds=0;
+ for(const c of checkpoints){const move=travel*(c.seconds-previous)/flow.seconds,end=cursor+move,stop=end+(c.seconds===flow.seconds ? .16 : hold);
   if(t<end){seconds=Math.floor(previous+(c.seconds-previous)*(t-cursor)/Math.max(move,1e-9));break;}
   if(t<=stop||c.seconds===flow.seconds){seconds=c.seconds;active=c;break;}
   cursor=stop;previous=c.seconds;
