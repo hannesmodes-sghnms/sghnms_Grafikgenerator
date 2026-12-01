@@ -30,13 +30,23 @@ test("opponent-related data reels use the local club-logo index",()=>{
  assert.deepEqual(opponentIdentity({match:{opponentId:teamId,opponent:"SG Hörnerkirchen/Hohenfelde"}}),{teamId,name:"SG Hörnerkirchen/Hohenfelde"});
  assert.match(render,/loadClubLogoIndex,clubLogoUrl,opponentIdentity/);
  assert.match(render,/logos:r\.dataLogos,durationSeconds:s\.durationFrames\/FPS/);
- assert.match(renderer,/function matchup\(team,opponent,y=505\)/);
+ assert.match(renderer,/function transparentLogo\(image,cx,cy,maxW=230,maxH=230\)/);\n assert.match(renderer,/function matchupLogos\(y=840,size=230\)/);\n assert.doesNotMatch(renderer,/rgba\(255,255,255,\.96\)/);\n assert.match(render,/cropAlpha:true/);
  for(const type of ["match-flow","result","opponent-check","upcoming-opponent"])assert.ok(renderer.includes(type));
+});
+
+test("opponent reel design uses Edo headline, one compact matchup line and no date footer",()=>{
+ assert.match(renderer,/import \{drawEdo\} from "\.\.\/\.\.\/reel-poc\/shared\/edo\.js"/);
+ assert.match(renderer,/edoHeadline\(cleanHeadline\(model\.title,team\)\)/);
+ assert.match(renderer,/team\+" gegen "\+opponent/);
+ assert.match(renderer,/scoreOverview\(state\.own,state\.other/);
+ assert.doesNotMatch(renderer,/text\(model\.match\.date\+/);
+ assert.doesNotMatch(renderer,/type==="result"\?model\.match\.date/);
+ assert.match(story,/facts\.comeback\?"Aufholjagd nach "/);
+ assert.doesNotMatch(story,/const headline=team\+" · "/);
 });
 
 test("editorial reel copy hides technical validation language",()=>{
  assert.doesNotMatch(renderer,/VERIFIZIERTE TORFOLGE/);
  assert.doesNotMatch(renderer,/ERGEBNIS-COUNT-UP · KEIN TORVERLAUF/);
  assert.doesNotMatch(story,/geprüfter eingefrorener Torverlauf/);
- assert.match(renderer,/state\.active\?\.kind==="deficit"\)text\("AUFHOLJAGD"/);
 });
