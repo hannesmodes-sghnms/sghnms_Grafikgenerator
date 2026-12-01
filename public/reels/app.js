@@ -25,8 +25,9 @@ import {selectUpcoming,createUpcomingView} from "./engine/upcoming.js";
 import {WRAPPED_VARIANTS,planWrapped,adoptWrapped} from "./engine/wrapped.js";
 import {exportDiagnostic} from "./engine/diagnostics.js";
 const uid=()=>crypto.randomUUID(),size=n=>new Intl.NumberFormat("de-DE",{maximumFractionDigits:2}).format(n/1048576)+" MiB";
+import {setupEditorUX} from "./ux.js";
 export async function start({root=document,packVersion=document.querySelector('meta[name="reel-app-pack"]')?.content}={}){
- const $=id=>root.getElementById(id);
+ const $=id=>root.getElementById(id),ux=setupEditorUX(root);
  let current=null,busy=false,controller=null,downloadUrl=null,drafts=[],draftRevision=null,sceneId=null,dragged=null,draftDepth=new Map(),scrubTimer=null,scrubbing=false,scrubWanted=0,selection=new Set(),selectionProject=null,positioning=false,presets=[],depthGuidance=null;
  const kinds=["results","standings","coverage","quality","flows"],catalogs=Object.fromEntries(kinds.map(k=>[k,loadDataCatalog(k)])),catalogStates=Object.fromEntries(kinds.map(k=>[k,"Lokaler Stand"]));let dataBusy=false;
  const status=s=>$("status").textContent=s;
@@ -220,7 +221,8 @@ export async function start({root=document,packVersion=document.querySelector('m
   const {row,snapshot,facts}=item;
   if(current.project.dataSnapshot&&!confirm("Vorhandenen Datenstand durch dieses geprüfte Spiel ersetzen?"))return;
   const view={type:"match-flow",key:row.id,...(facts.comeback?{headline:row.team+" · Aufholjagd nach "+facts.maxDeficit+" Toren Rückstand"}:{})};
-  await save(appendScene({...current.project,dataSnapshot:snapshot},createDataScene({sceneId:uid(),dataView:view,durationFrames:180})));
+  const seconds=Number($("flow-seconds").value);if(!Number.isFinite(seconds)||seconds<1||seconds>90)throw Error("Bitte eine Länge zwischen 1 und 90 Sekunden wählen.");
+  await save(appendScene({...current.project,dataSnapshot:snapshot},createDataScene({sceneId:uid(),dataView:view,durationFrames:Math.round(seconds*30)})));
   status("Verifizierten Torverlauf übernommen.");
  });
  function dataControls(){
@@ -230,7 +232,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   const used=!!current?.project.scenes.some(protectsData),snapshot=current?.project.dataSnapshot;wrappedControls();
   $("data-freeze").disabled=busy||dataBusy||!current||!valid||used;$("data-clear").disabled=busy||!snapshot||used;$("data-detach").disabled=busy||dataBusy||!used;
   $("upcoming-refresh").disabled=busy||dataBusy||upcomingBusy;for(const id of ["upcoming-team","upcoming-match","upcoming-from","upcoming-to"])$(id).disabled=busy||upcomingBusy||!upcoming;upcomingDetails();manualControls("manual");$("manual-add").disabled=busy||!current;const available=dataViewOptions(snapshot).length>0;$("data-scene-add").disabled=busy||!available;for(const id of ["data-scene-view","data-scene-key","data-scene-frames","data-scene-headline"])$(id).disabled=busy||!available;
-  $("flow-match").disabled=busy||dataBusy||!flowCandidates.length;$("flow-add").disabled=busy||dataBusy||!current||used||!flowCandidates.some(x=>x.row.id===$("flow-match").value);
+  $("flow-seconds").disabled=busy||dataBusy||!flowCandidates.length;$("flow-match").disabled=busy||dataBusy||!flowCandidates.length;$("flow-add").disabled=busy||dataBusy||!current||used||!flowCandidates.some(x=>x.row.id===$("flow-match").value);
   $("story-select").disabled=busy||dataBusy||!stories.length;$("story-adopt").disabled=busy||dataBusy||!current||used||!stories.some(s=>s.id===$("story-select").value);
   $("data-snapshot-lock").textContent=used?"Gemeinsamer Datenstand geschützt. Mit „Datenszenen unabhängig einfrieren“ kannst du die Quelle wechseln, ohne bestehende Szenen zu verändern.":snapshot?.kind==="standings"&&!available?"Keine datierte Tabellenhistorie im Snapshot. Bitte aktualisieren und erneut einfrieren.":"";
  }
@@ -297,9 +299,9 @@ export async function start({root=document,packVersion=document.querySelector('m
   const video=!!s?.trim,hasAudio=video&&p.media.find(m=>m.id===s.mediaRefs[0])?.hasAudio;
   $("scene-trim-start").disabled=$("scene-trim-end").disabled=busy||!video;
   $("scene-audio-enabled").disabled=busy||!hasAudio;
-  for(const id of ["scene-audio-volume","scene-audio-fade-in","scene-audio-fade-out"])$(id).disabled=busy||!hasAudio||!$("scene-audio-enabled").checked;dataControls();
+  for(const id of ["scene-audio-volume","scene-audio-fade-in","scene-audio-fade-out"])$(id).disabled=busy||!hasAudio||!$("scene-audio-enabled").checked;dataControls();ux.sync(current?.project??null,ready,busy);
  }
- function button(label,fn,cls=""){const e=document.createElement("button");e.type="button";e.textContent=label;e.className=cls;e.onclick=fn;return e;}
+ function button(label,fn,cls=""){const e=document.createElement("button");e.type="button";e.textContent=label;e.className=cls;e.onclick=fn;if(["Duplizieren","Deaktivieren","Aktivieren","Sperren","Entsperren"].includes(label))e.setAttribute("data-ux-secondary","");return e;}
  function item(list,label,detail,actions){const li=document.createElement("li"),title=document.createElement("strong"),small=document.createElement("small"),row=document.createElement("div");title.textContent=label;small.textContent=detail;row.className="actions";row.append(...actions);li.append(title,small,row);list.append(li);return li;}
  async function task(fn){if(busy)return;clearTimeout(scrubTimer);busy=true;controls();try{await fn();}catch(e){status(error(e));}finally{busy=false;controls();}}
  async function refresh(){
@@ -316,18 +318,18 @@ export async function start({root=document,packVersion=document.querySelector('m
   $("draft-info").textContent=d.project.scenes.length+" Szenen · "+(d.totalFrames/30).toLocaleString("de-DE",{maximumFractionDigits:2})+" s · "+d.mediaCount+" Medien"+(d.equivalentTo?" · Mit diesen Medien entspricht dieser Entwurf einem anderen Entwurf.":"")+(d.requiresDepth?" · Tiefenkarten werden bei Vorschau lokal berechnet; erst die Übernahme speichert sie.":"");
   controls();
  }
- $("draft-generate").onclick=()=>task(async()=>{
+ $("draft-generate").onclick=async()=>{await task(async()=>{
   clearDrafts();const input=$("draft-seconds").value,targetFrames=input===""?null:Math.round(Number(input)*30);
   const variants=generateDrafts(current.project,{targetFrames});drafts=variants;draftRevision=current.revision;
   for(const d of drafts){const o=document.createElement("option");o.value=d.id;o.textContent=d.label+" · "+(d.totalFrames/30).toLocaleString("de-DE",{maximumFractionDigits:2})+" s";$("draft-select").append(o);}
   $("draft-result").hidden=false;draftDetails();status("Drei Entwürfe erstellt. Noch nicht gespeichert.");
- });
+ });if(ux.guided&&selectedDraft()&&!selectedDraft().requiresDepth)await showDraft(false);};
  $("draft-seconds").oninput=()=>{clearDrafts();controls();};
  $("draft-select").onchange=draftDetails;
- $("draft-apply").onclick=()=>task(async()=>{
+ $("draft-apply").onclick=async()=>{await task(async()=>{
   const d=selectedDraft();if(!d||current.revision!==draftRevision||current.project.scenes.length)throw Error("Entwürfe veraltet. Bitte neu erstellen.");
   await save(d.project,new Map(),new Map(draftDepth));status("Entwurf übernommen. Szenen können jetzt bearbeitet werden.");
- });
+ });if(ux.guided&&current?.project.scenes.length&&ux.stage==="edit"&&!current.project.scenes.some(s=>s.motion.type==="parallax"))$("preview-show").click();};
  async function showDraft(play){await rendering(async signal=>{
   const d=selectedDraft();if(!d||current.revision!==draftRevision)throw Error("Entwurf veraltet.");
   const e=current,loadDepth=await prepareDepths(e,d.project,signal,{draft:true}),{createRenderer}=await import("./engine/render.js"),options={project:d.project,loadOriginal:id=>getOriginal(e.project.projectId,id,e.revision),loadDepth,signal},canvas=$("draft-preview");
@@ -579,7 +581,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  async function save(p,newMedia=new Map(),newDepth=new Map()){current=await saveProject(p,{expectedRevision:current.revision,newMedia,newDepth});render();await refresh();}
  async function createLocal(templateId){const p=createProject({projectId:uid(),title:$("new-title").value.trim(),templateId,seed:crypto.getRandomValues(new Uint32Array(1))[0]});current=await saveProject(p);sceneId=null;$("import-errors").replaceChildren();render();await refresh();status("Projekt lokal angelegt.");}
  $("create-form").onsubmit=e=>{e.preventDefault();task(()=>createLocal($("template").value));};
- $("start-files").onchange=async()=>{const files=Array.from($("start-files").files);$("start-files").value="";if(!files.length||busy||!$("new-title").reportValidity())return;let created=false;await task(async()=>{await createLocal("dynamic-sports");created=true;});if(created)await importFiles(files);};
+ $("start-files").onchange=async()=>{const files=Array.from($("start-files").files);$("start-files").value="";if(!files.length||busy||!$("new-title").reportValidity())return;let created=false;await task(async()=>{await createLocal($("template").value==="data-motion"?"dynamic-sports":$("template").value);created=true;});if(created)await importFiles(files);};
  $("draft-template-save").onclick=()=>task(async()=>{await save(selectDraftTemplate(current.project,$("draft-template").value));status("Template für neue Entwürfe gespeichert.");});
  $("rename-form").onsubmit=e=>{e.preventDefault();task(async()=>{await save({...current.project,title:$("rename").value.trim()});status("Titel gespeichert.");});};
  $("refresh-projects").onclick=()=>task(refresh);
@@ -649,7 +651,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   try{if(signal.aborted)throw new DOMException("Abgebrochen","AbortError");const c=$("depth-preview");c.width=source.width;c.height=source.height;c.getContext("2d").drawImage(source,0,0);c.hidden=false;status("Tiefenkarte angezeigt.");}finally{source.width=1;source.height=1;}
  });
  async function snapshot(signal){const e=current,loadDepth=await prepareDepths(e,e.project,signal);return {project:e.project,canvas:$("preview"),loadOriginal:id=>getOriginal(e.project.projectId,id,e.revision),loadDepth};}
- function frameLabel(i,total){$("preview-frame").value=i;$("frame-label").textContent="Frame "+(i+1)+" / "+total;}
+ function frameLabel(i,total){$("preview-frame").value=i;$("frame-label").textContent=ux.guided?((i/30).toLocaleString("de-DE",{maximumFractionDigits:1})+" / "+(total/30).toLocaleString("de-DE",{maximumFractionDigits:1})+" Sek."):("Frame "+(i+1)+" / "+total);}
  async function rendering(fn){await task(async()=>{if(!current)return;positioning=false;positionMarker();controller=new AbortController();controls();try{await fn(controller.signal);}finally{controller=null;controls();}});}
  $("render-cancel").onclick=()=>controller?.abort();
  $("preview-show").onclick=()=>rendering(async signal=>{
