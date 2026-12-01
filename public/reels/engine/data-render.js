@@ -14,8 +14,8 @@ export function drawDataScene(ctx,model,phase){
  function line(x1,y1,x2,y2,color=WHITE,width=7){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();}
  function dot(x,y,color=RED){ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,10,0,2*Math.PI);ctx.fill();}
  const label=model.upcoming?.team??(model.manual?(model.manual.original?"REDAKTIONELLE ÜBERSCHREIBUNG":"MANUELLE ANGABE"):model.pair?.team??model.standing?.team??model.match?.team??(model.filter.teamId?(model.bars?.[0]?.label??model.points?.[0]?.label??model.steps?.at(-1)?.bars?.[0]?.label??"MANNSCHAFT"):(GROUPS[model.filter.group]??"GESAMTE SG")));
- text("SG HANDBALL NEUMÜNSTER",72,250,42,MUTED);rect(72,296,936,12,RED);
- text(model.title.toUpperCase(),72,375,76);text(label,72,445,50,MUTED);
+ text("SG HANDBALL NEUMÜNSTER",72,250,42,MUTED,816);rect(72,296,816,12,RED);
+ text(model.title.toUpperCase(),72,375,76,WHITE,816);text(label,72,445,50,MUTED,816);
  const period=(model.filter.from||model.filter.to?(model.filter.from||"…")+" – "+(model.filter.to||"…"):"Verfügbarer Datenstand")+(model.filter.last?" · MAX. "+model.filter.last+" SPIELE":"");
  if(type==="manual-count"){
   const m=model.manual,o=m.original,format=v=>new Intl.NumberFormat("de-DE",{maximumFractionDigits:3}).format(v);
