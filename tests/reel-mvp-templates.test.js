@@ -17,6 +17,6 @@ test("legacy v1 planning unchanged; new v2 profiles enable split screen and stil
  const raw=base("photo-collage",[img("a"),img("b"),img("c"),img("d"),img("e"),vid("v")]),a=planTemplate({...raw,template:{id:"photo-collage",version:1}}),b=planTemplate(raw);
  assert.equal(raw.template.version,2);assert.equal(a.templateVersion,1);assert.equal(b.templateVersion,2);
  assert.ok(a.project.scenes.every(s=>s.transitionOut.type==="cut"&&s.motion.type!=="split"));
- assert.equal(b.project.scenes[0].motion.type,"split");assert.equal(b.project.scenes[0].transitionOut.type,"wipe");assert.equal(b.project.scenes[1].transitionOut.type,"cut");assert.equal(b.project.scenes[2].transitionOut.type,"cut");
+ assert.equal(b.project.scenes[0].motion.type,"split");assert.equal(b.project.scenes[0].transitionOut.type,"crossfade");assert.equal(b.project.scenes[1].transitionOut.type,"cut");assert.equal(b.project.scenes[2].transitionOut.type,"cut");
  assert.deepEqual(a.project.scenes.map(s=>[s.mediaRefs,s.durationFrames]),b.project.scenes.map(s=>[s.mediaRefs,s.durationFrames]));
 });
