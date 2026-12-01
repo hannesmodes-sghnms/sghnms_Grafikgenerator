@@ -362,6 +362,73 @@ async function main(){
   const upcomingReport=JSON.parse(await host.locator("#export-report").textContent());assert.equal(upcomingReport.status,"deterministic-output",upcomingReport.error);assert.equal(upcomingReport.track.packetCount,30);
   const upcomingDownload=integrated.waitForEvent("download");await host.locator("#export-download").click();const upcomingFile=path.join(tmp,"offline-upcoming.mp4");await(await upcomingDownload).saveAs(upcomingFile);assert.equal(JSON.parse(execFileSync("ffprobe",["-v","error","-count_frames","-show_streams","-of","json",upcomingFile],{encoding:"utf8"})).streams[0].nb_read_frames,"30");execFileSync("ffmpeg",["-v","error","-xerror","-i",upcomingFile,"-map","0:v:0","-f","null","-"],{timeout:120000});assert.equal(hits.length,before);
   console.log("UPCOMING_OPPONENT_OFFLINE_RESULT",JSON.stringify({automaticRead:true,manualRefresh:true,missingProfile:true,aggregateOnly:true,reopen:true,fullDecode:true,frames:30,originHits:0}));
+  // Phase 6C: one complete mixed project, genuine stored depth, frozen data,
+  // and repeatable output after offline reload with a deliberately newer catalog.
+  const privacyTitle="CI_PRIVATE_PROJECT_6C",privacyText="CI_TEXT_6C",privacyFilename="CI_PRIVATE_EXPORT_6C",photoName="CI_PRIVATE_PHOTO_6C.png",videoName="CI_PRIVATE_VIDEO_6C.mp4";
+  const openFlow=async title=>{await host.locator("#projects li").filter({hasText:title}).getByRole("button",{name:"Öffnen"}).click();await integrated.waitForFunction(title=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("project-title")?.textContent===title&&!s.getElementById("files").disabled;},title);};
+  await openFlow("Flow Offline CI");
+  await host.locator("#files").setInputFiles([{name:photoName,mimeType:"image/png",buffer:cropPhoto},{name:videoName,mimeType:"video/mp4",buffer:fs.readFileSync(clip)}]);
+  await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("status")?.textContent.includes("2 von 2 Dateien lokal importiert.")&&!s.getElementById("files").disabled;});
+  for(let i=0;i<2;i++){await host.locator("#media li").nth(i).getByRole("button",{name:"Szene hinzufügen"}).click();await integrated.waitForFunction(n=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.querySelectorAll("#scenes li").length===n&&!s.getElementById("files").disabled;},4+i);}
+  // Persist one canonical fixture through the real project store, keeping the three
+  // independently frozen data scenes created through the editor above unchanged.
+  const phase6Mixed=await integrated.evaluate(async ({base,title,text})=>{
+   const api=await import(base+"/reels/storage/projects.js"),{normalizeProject}=await import(base+"/reels/engine/project.js"),{compileTimeline}=await import(base+"/reels/engine/timeline.js");
+   const row=(await api.listProjects()).find(x=>x.title==="Flow Offline CI"),e=await api.getProject(row.projectId),p=e.project;
+   const photo=p.media.find(m=>m.kind==="image"),video=p.media.find(m=>m.kind==="video"),data=p.scenes.filter(s=>s.dataView);
+   if(data.length!==3||!photo||!video)throw Error("Mixed fixture missing data or originals");
+   const photoScene=p.scenes.find(s=>s.mediaRefs.includes(photo.id)),videoScene=p.scenes.find(s=>s.mediaRefs.includes(video.id));
+   const scenes=[...data,{...photoScene,durationFrames:30,layout:{type:"cover",focusX:.5,focusY:.5},motion:{type:"parallax",direction:"dolly",intensity:.35},transitionOut:{type:"cut"},textOverlays:[{id:"ci-text-6c",text,font:"Edo",x:.5,y:.65,size:.06,fill:"#FFFFFF",stroke:"#000000",wrap:true}]},{...videoScene,durationFrames:30,trim:{startFrame:0,endFrameExclusive:30},originalAudioEnabled:false,transitionOut:{type:"cut"}}];
+   const project=normalizeProject({...p,title,seed:42,timingMode:"flexible",fixedFrames:null,scenes,cover:{type:"frame",frame:105},output:{...p.output,codecPreference:"avc",quality:"standard"}});
+   const saved=await api.saveProject(project,{expectedRevision:e.revision});return {id:row.projectId,photoId:photo.id,frames:compileTimeline(saved.project).totalFrames,project:saved.project};
+  },{base:prefix,title:privacyTitle,text:privacyText});
+  assert.equal(phase6Mixed.frames,150);assert.deepEqual(phase6Mixed.project.scenes.slice(0,3),mixedData.scenes);assert.deepEqual(phase6Mixed.project.dataSnapshot,mixedData.dataSnapshot);
+  const reopenMixed=async()=>{await integrated.reload();await integrated.locator("#reel-tab").click();await openFlow(privacyTitle);};
+  await reopenMixed();
+  await host.locator("#depth-prepare").click();await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("status")?.textContent==="Tiefenkarten lokal vorbereitet."&&!s.getElementById("depth-prepare").disabled;},{},{timeout:150000});
+  assert.match(await host.locator("#depth-report").textContent(),/1 berechnet/);
+  const fingerprint=()=>integrated.evaluate(async ({base,id,photoId})=>{
+   const api=await import(base+"/reels/storage/projects.js"),{compileTimeline}=await import(base+"/reels/engine/timeline.js"),e=await api.getProject(id),hashes=[];
+   const sha=async blob=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",await blob.arrayBuffer())),n=>n.toString(16).padStart(2,"0")).join("");
+   for(const m of e.project.media)hashes.push(await sha(await api.getOriginal(id,m.id,e.revision)));
+   const d=await api.getDepth(id,photoId,e.revision);if(!d||await sha(d.blob)!==d.sha256)throw Error("Missing or corrupt frozen depth");
+   return {project:e.project,revision:e.revision,frames:compileTimeline(e.project).totalFrames,hashes,depth:{model:d.model,quality:d.quality,width:d.width,height:d.height,sha256:d.sha256}};
+  },{base:prefix,id:phase6Mixed.id,photoId:phase6Mixed.photoId});
+  const frozenMixed=await fingerprint();assert.equal(frozenMixed.frames,150);assert.deepEqual(frozenMixed.project,phase6Mixed.project);assert.deepEqual(frozenMixed.hashes,[hash(cropPhoto),hash(fs.readFileSync(clip))]);assert.ok(frozenMixed.depth.width>0&&frozenMixed.depth.height>0);
+  const renderMixed=async index=>{
+   await host.locator("#export-name").fill(privacyFilename);
+   await host.locator("#export-avc").click();await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s&&!s.getElementById("export-avc").disabled;},{},{timeout:180000});
+   const result=JSON.parse(await host.locator("#export-report").textContent());assert.equal(result.status,"deterministic-output",result.error);assert.equal(result.track.packetCount,150);assert.equal(result.drawnFrames,150);assert.equal(result.parallaxFrames,30);assert.equal(result.videoFrames,30);assert.equal(result.track.timestampsMatch,true);assert.match(await host.locator("#depth-report").textContent(),/0 berechnet · 1 wiederverwendet/);
+   const getVideo=integrated.waitForEvent("download");await host.locator("#export-download").click();const mp4=path.join(tmp,"phase6-mixed-"+index+".mp4");await(await getVideo).saveAs(mp4);
+   const streams=JSON.parse(execFileSync("ffprobe",["-v","error","-count_frames","-show_streams","-of","json",mp4],{encoding:"utf8"})).streams;assert.equal(streams.length,1);const track=streams[0];assert.equal(track.codec_name,"h264");assert.equal(track.width,1080);assert.equal(track.height,1920);assert.equal(track.nb_read_frames,"150");assert.equal(track.avg_frame_rate,"30/1");assert.ok(Math.abs(Number(track.duration)-5)<.002);
+   const decoded=execFileSync("ffmpeg",["-v","error","-xerror","-i",mp4,"-map","0:v:0","-vf","scale=64:112,format=rgb24","-fps_mode","passthrough","-f","rawvideo","-"],{timeout:120000,maxBuffer:16*1024*1024});assert.equal(decoded.length,150*64*112*3);
+   // Exercise the real user-facing diagnostic download, not only the pure sanitizer.
+   await host.getByText("Technische Exportdiagnose",{exact:true}).click();
+   const getDiag=integrated.waitForEvent("download");await host.locator("#export-diagnostic").click();const diag=path.join(tmp,"phase6-diag-"+index+".json");await(await getDiag).saveAs(diag);
+   const raw=fs.readFileSync(diag,"utf8"),parsed=JSON.parse(raw);assert.equal(parsed.status,"deterministic-output");assert.equal(parsed.track.packetCount,150);assert.equal(parsed.parallaxFrames,30);
+   for(const secret of [privacyTitle,privacyText,privacyFilename,photoName,videoName,phase6Mixed.id,phase6Mixed.photoId,frozenMixed.revision,frozenMixed.depth.sha256,...frozenMixed.hashes])assert.ok(!raw.includes(secret),"Shareable diagnostic leaked a synthetic privacy canary");
+   assert.ok(!/https?:\/\/|data:image\/|blob:/.test(raw));assert.ok(!Object.hasOwn(parsed,"error")&&!Object.hasOwn(parsed,"warnings")&&!Object.hasOwn(parsed,"audioPreparation"));
+   await host.getByText("Technische Exportdiagnose",{exact:true}).click();
+   await host.locator("#export-cover").click();await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s&&!s.getElementById("export-cover").disabled&&!s.getElementById("export-download").hidden&&s.getElementById("status")?.textContent==="PNG-Cover bereit.";},{},{timeout:120000});
+   const getCover=integrated.waitForEvent("download");await host.locator("#export-download").click();const pngPath=path.join(tmp,"phase6-cover-"+index+".png");await(await getCover).saveAs(pngPath);
+   const pngBytes=fs.readFileSync(pngPath);assert.equal(pngBytes.readUInt32BE(16),1080);assert.equal(pngBytes.readUInt32BE(20),1920);const rgba=execFileSync("ffmpeg",["-v","error","-xerror","-i",pngPath,"-pix_fmt","rgba","-f","rawvideo","-"],{timeout:120000,maxBuffer:12*1024*1024});assert.equal(rgba.length,1080*1920*4);
+   assert.deepEqual(await fingerprint(),frozenMixed);assert.equal(hits.length,before);
+   return {decoded,coverHash:hash(rgba),renderMs:result.renderMs,bytes:fs.statSync(mp4).size};
+  };
+  const firstMixed=await renderMixed(1);
+  // A newer normalized aggregate catalog is a local CI fixture; never change the frozen
+  // project or the real backend. Reopening must use its recorded snapshots, not the latest scores.
+  const newer=await integrated.evaluate(async ({base,payload})=>{
+   const {adaptCatalog}=await import(base+"/reels/engine/data-catalog.js"),{loadDataCatalog}=await import(base+"/reels/engine/data-client.js"),catalog=adaptCatalog("results",payload);
+   localStorage.setItem("sghnms-reel-catalog-v1:results",JSON.stringify(catalog));const loaded=loadDataCatalog("results");return {generatedAt:loaded.generatedAt,rows:loaded.rows};
+  },{base:prefix,payload:{generatedAt:"2026-12-01T10:00:00Z",matches:[{...testMatch,result:{home:21,away:17}},testResults.matches[1]]}});
+  assert.equal(newer.generatedAt,"2026-12-01T10:00:00Z");assert.ok(newer.rows.some(r=>r.own===17&&r.other===21));assert.notEqual(newer.generatedAt,frozenMixed.project.dataSnapshot.generatedAt);
+  await reopenMixed();await host.locator("#data-kind").selectOption("results");await host.locator("#data-refresh").click();await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("data-source")?.textContent.startsWith("Letzter gültiger Stand")&&!s.getElementById("data-refresh").disabled;});
+  assert.deepEqual(await fingerprint(),frozenMixed);
+  const secondMixed=await renderMixed(2);let sumDelta=0,maxDelta=0;for(let i=0;i<firstMixed.decoded.length;i++){const d=Math.abs(firstMixed.decoded[i]-secondMixed.decoded[i]);sumDelta+=d;maxDelta=Math.max(maxDelta,d);}const meanDelta=sumDelta/firstMixed.decoded.length;
+  assert.ok(meanDelta<=2,"Repeated decoded RGB delta: "+meanDelta);assert.equal(firstMixed.coverHash,secondMixed.coverHash);
+  assert.equal((await readPack(integrated)).version,v2.version);assert.equal(hits.length,before);assert.deepEqual(external,[]);assert.deepEqual(nonRead,[]);assert.deepEqual(errors,[]);
+  console.log("PHASE6_MIXED_REPRODUCIBILITY_RESULT",JSON.stringify({frames:150,parallaxFrames:30,videoFrames:30,dataScenes:3,reopen:true,newerCatalog:true,frozenProjectAndOriginals:true,frozenDepth:true,noReinference:true,repeatMeanRGBDelta:meanDelta,repeatMaxRGBDelta:maxDelta,decodedCoverExact:true,shareableDiagnosticsRedacted:true,renderMs:[firstMixed.renderMs,secondMixed.renderMs],bytes:[firstMixed.bytes,secondMixed.bytes],offlineOriginHits:0,externalRequests:0,nonReadRequests:0,pageErrors:0}));
   console.log("FOUNDATION_PWA_RESULT",JSON.stringify({browser:b.version(),assets:v2.assets.length,bytes:pack1.bytes,oldVersion:v1.version,newVersion:v2.version,corruptRejected:true,waitingWhileExport:true,singleSharedWorker:true,lazyGraphics:true,graphicsDataAndPocCachesPreserved:true,repair:true,offlineReopen:true,originalHashesMatch:true,offlineEdit:true,fontsLoaded:true,offlineFrames:150,fullDecode:true,offlineOriginHits:0,externalRequests:0,nonReadRequests:0,pageErrors:0}));
  }finally{await b.close();if(server.listening){server.close();server.closeAllConnections();}fs.rmSync(tmp,{recursive:true,force:true});}}
 main().catch(e=>{console.error("FOUNDATION_PWA_FAILED",e);process.exitCode=1;server.close();server.closeAllConnections();fs.rmSync(tmp,{recursive:true,force:true});});

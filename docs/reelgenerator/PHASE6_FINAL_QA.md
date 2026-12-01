@@ -20,11 +20,11 @@ Status: started, not accepted. The owner has authorized Phase 6, not public rele
 | --- | --- | --- |
 | ACC-01 | Open | Time actual SG workflow, active work separate from rendering. |
 | ACC-02 | Partial | #87 16/16 valid exports, 7/16 within 120s on virtual hardware; early Mac/Android PoCs not current production editor. Define and test exact current reference workload on physical device. |
-| ACC-03 | Partial | Chrome CI and responsive checks; #86 WebKit depth timeout unresolved; real Windows Chrome/Edge, desktop Firefox, macOS Safari/Chrome, iOS/iPadOS Safari and Android Chrome matrix remains open. |
+| ACC-03 | Partial | Chrome, Firefox and WebKit CI passed; #120 resolved the WebKit depth timeout. Physical Windows/macOS/iOS/iPadOS/Android and touch tests remain open. |
 | ACC-04 | Open | Real SG portrait, action, team, hall, merch, data and sponsor visual review; confirm relative-depth mask/other documented design limitations. |
 | ACC-05 | Partial | Phase 5 integrated offline tests had zero origin requests; real installed-device storage eviction/update and final repeat remain open. |
 | ACC-06 | Partial | Prior local-only network evidence; final integrated privacy review, no new personal/youth data. |
-| ACC-07 | Partial | Existing graphics guard and prior all-mode tests; final full regression against unchanged published data, no backend refresh. |
+| ACC-07 | Technical evidence | #121 all 24 graphics cases, PNG/ZIP and lazy isolation passed against the existing published read-only data; repeat if dependencies change or at final candidate. |
 | ACC-08 | Partial | No paid service in architecture; final dependency/hosting/Actions limits review. |
 | ACC-09 | Blocked external | Actual authorized Instagram Reel/Story upload, recompression and cover/safe zones still untested. |
 | ACC-10 | Partial | Reopen, frozen depth/data and earlier repeat benchmarks passed in scope; final mixed-project reproducibility pending. |
@@ -59,6 +59,34 @@ Initial workflow 46598865894 imported 30/30 local fixtures in 2,675 ms, generate
 The revised stress matrix verifies native codec capability on the actual saved audio-enabled project before starting. The WebKit/macOS job strictly requires AAC and must complete the full 90s H.264/AAC export. The Chromium/Linux job runs with native AAC if available; otherwise it verifies the real editor explicitly rejects the unsupported AAC export without a download, then intentionally saves a separate silent test configuration and performs the complete 90s AVC stress. A silent Chromium success is never an AAC pass. The app does not change codec or audio automatically. Both jobs independently require cancellation after actual frame progress, full restart, full decode and project reopen checks. The probe now logs status, progress, memory and any early export failure instead of waiting blindly for a frame threshold.
 
 RSS is the sum of process descendants and may omit separately launched WebKit services or double-count shared pages. Chromium JS heap samples are supplementary. These virtual-runner measurements do not replace physical mobile-memory or hardware-encoder tests. Performance optimization is justified only by measured bottlenecks from these runs and the existing encoder timing diagnostics.
+
+## 6B result — synthetic 90-second production stress passed
+
+PR #121 merged as `4fdae8fb1054da0400c10d38753b4abcc9f73e24` after the complete successful workflow [46608675690](https://github.com/hannesmodes-sghnms/sghnms_Grafikgenerator/actions/runs/46608675690) on tested merge ref `d19aa99d0471a72ecc2c3ae304c09682277c48e6`, head `39ec24bab1ffb9a6fd0ed95947fc7f1e3ea5ae76`. Both runs imported 30/30 local media, generated 30 scenes with exactly 2,700 frames, verified cancellation after actual frame progress, restarted, independently decoded the complete video, and reopened the same project with unchanged original hashes. Zero external or non-GET requests and page errors.
+
+| Metric | macOS/WebKit 26 (native AAC) | Linux/Chromium 158 (explicitly silent) |
+| --- | ---: | ---: |
+| Import | 6.337 s | 3.968 s |
+| Draft generation | 0.144 s | 0.094 s |
+| Renderer / encoder wall time (renderMs) | 87.243 s | 284.534 s |
+| Video submission including encoder/backpressure wait | 81.454 s | 281.519 s |
+| Drawing | 3.587 s | 2.171 s |
+| Total app export wall time (wallMs) | 89.388 s | 284.638 s |
+| MP4 bytes | 37,232,971 | 28,551,033 |
+| Native AVC and complete ffmpeg decode | Passed | Passed |
+| Native AAC | Passed, six original-audio scenes | Unsupported; explicit application refusal verified before separate silent test |
+
+Encoder submission accounted for approximately 93.4% and 98.9% of render time respectively. These different virtual runner/codec configurations are not a controlled comparison of browser performance. The measurements do not justify rewriting the scene renderer. Chromium process-tree RSS stayed approximately 1.5–1.6 GiB during rendering; sampled JS heap peaked near 91.4 MB. WebKit subprocess RSS is incomplete. No physical mobile memory, real SG media, HEVC stress or physical 15s reference-device performance sign-off is implied. EXP-07/ACC-02 remains open until the defined physical reference run; the first Linux failure is now consistent with the independently confirmed native AAC limitation, not a proven render engine stall.
+
+## 6C candidate — offline production stability, privacy and reproducibility
+
+Reuse the successful unchanged-production evidence from #121:
+- [PWA lifecycle run 46608675921](https://github.com/hannesmodes-sghnms/sghnms_Grafikgenerator/actions/runs/46608675921): 80 assets / 45,180,942 bytes provisioned, corrupt update rejected, in-flight export protected, update activated and cache repair passed, root shared worker and separate graphics/PoC caches preserved, real offline inference, ZIP import/export and mixed data sources with zero origin requests.
+- [QA run 46608675644](https://github.com/hannesmodes-sghnms/sghnms_Grafikgenerator/actions/runs/46608675644): 24 graphics cases (six modes × post/story × desktop 1280/mobile 390), two independently validated ZIP exports, entry isolation, existing published read-only dataset (323 regular / 12 inclusion matches), no tracked data changes. Production code did not change in #121 or this test-only candidate. Rerun if relevant dependencies change or for the final candidate.
+
+The existing PWA test is extended, not duplicated, to check ACC-05/06/10 together in one integrated mixed 5-second project: three independently frozen data scenes, one real locally inferred 3D photo scene and one local video scene. The origin is shut down, the browser is offline, and all resources must come from the already provisioned pack. Verify the actual project store, fixed seed/template version, unchanged original and depth SHA-256 hashes, 150 exact frames (including 30 parallax and 30 video), reuse of the frozen depth map without recomputation, two independently decoded AVC files with mean decoded RGB delta <=2/255, identical decoded full-resolution PNG cover pixels, and unchanged snapshots even after a newer normalized results catalog is installed locally and the project is reopened. Exercise the actual shareable diagnostic JSON download and check that synthetic project/title/text/file/ID/hash canaries are absent. Assert zero origin hits, external requests, non-GET requests and page errors through the end of the extended test. This is a technical CI gate, not evidence of physical device installation, Instagram or legal clearance.
+
+No application/runtime/worker or graphics code changes; no new dependencies, paid infrastructure, uploads or data refresh. No public release authorization. New 6C results pending.
 
 ## Unresolved scope / rights
 
