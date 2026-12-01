@@ -72,7 +72,8 @@ export async function start({root=document,packVersion=document.querySelector('m
   }catch{}
   return local;
  };
- function showStoryDetails(){const item=stories.find(s=>s.id===$("story-select").value);$("story-detail").textContent=item?item.detail:"Thema bewusst auswählen. Vorschläge erzeugen noch kein Reel.";dataControls();}
+ const recommendedStorySeconds=item=>item?.view?.type==="match-flow"?10:6;
+ function showStoryDetails(){const item=stories.find(s=>s.id===$("story-select").value);$("story-detail").textContent=item?item.detail:"Thema bewusst auswählen. Vorschläge erzeugen noch kein Reel.";if(item)$("story-seconds").value=String(recommendedStorySeconds(item));dataControls();}
  $("story-select").onchange=showStoryDetails;
  function renderStories(){
   const sel=$("story-select"),previous=stories.find(s=>s.id===sel.value);let next=[];
@@ -83,7 +84,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   stories=next;
   sel.replaceChildren();option(sel,"","Thema auswählen ("+stories.length+")");for(const s of stories)option(sel,s.id,s.headline+" · "+s.detail);
   if(previous&&stories.some(s=>s.id===previous.id&&JSON.stringify(s)===JSON.stringify(previous)))sel.value=previous.id;
-  const item=stories.find(s=>s.id===sel.value);$("story-detail").textContent=item?item.detail:"Thema bewusst auswählen. Vorschläge erzeugen noch kein Reel.";
+  const item=stories.find(s=>s.id===sel.value);$("story-detail").textContent=item?item.detail:"Thema bewusst auswählen. Vorschläge erzeugen noch kein Reel.";if(item)$("story-seconds").value=String(recommendedStorySeconds(item));
  }
  $("story-adopt").onclick=()=>task(async()=>{
   if(dataBusy||current.project.scenes.some(protectsData))throw Error("Datenszenen schützen den vorhandenen Datenstand.");
@@ -92,7 +93,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   if(!selected||!fresh||JSON.stringify(fresh)!==JSON.stringify(selected)){renderStories();throw Error("Datenauswahl geändert. Bitte Thema erneut auswählen.");}
   const item=adoptStory(catalog,filter,rotation,selected.id,storyEvidence());
   if(current.project.dataSnapshot&&!confirm("Vorhandenen Datenstand für dieses Thema ersetzen?"))return;
-  const next=appendScene({...current.project,dataSnapshot:item.snapshot},createDataScene({sceneId:uid(),dataView:item.view,durationFrames:180}));
+  const next=appendScene({...current.project,dataSnapshot:item.snapshot},createDataScene({sceneId:uid(),dataView:item.view,durationFrames:secondsToFrames($("story-seconds").value,"Dauer")}));
   await save(next);const persisted=recordRotation(item.teamId);$("story-select").value="";renderStories();showStoryDetails();status("Thema als Datenszene übernommen."+(persisted?"":" Themenhistorie konnte nicht gespeichert werden."));
  });
 
@@ -267,7 +268,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   $("data-freeze").disabled=busy||dataBusy||!current||!valid||used;$("data-clear").disabled=busy||!snapshot||used;$("data-detach").disabled=busy||dataBusy||!used;
   $("upcoming-refresh").disabled=busy||dataBusy||upcomingBusy;for(const id of ["upcoming-team","upcoming-match","upcoming-from","upcoming-to"])$(id).disabled=busy||upcomingBusy||!upcoming;upcomingDetails();manualControls("manual");$("manual-add").disabled=busy||!current;const available=dataViewOptions(snapshot).length>0;$("data-scene-add").disabled=busy||!available;for(const id of ["data-scene-view","data-scene-key","data-scene-frames","data-scene-headline"])$(id).disabled=busy||!available;let countupRows=[];try{countupRows=resultRows();}catch{}const countupReady=dataKind()==="results"&&countupRows.some(r=>r.id===$("result-countup-match").value);for(const id of ["result-countup-view","result-countup-headline","result-countup-seconds"])$(id).disabled=busy||dataBusy||!countupReady;$("result-countup-match").disabled=busy||dataBusy||!countupRows.length;$("result-countup-add").disabled=busy||dataBusy||!current||!countupReady;
   $("flow-match").disabled=busy||dataBusy||!flowCandidates.length;$("flow-add").disabled=busy||dataBusy||!current||used||!flowCandidates.some(x=>x.row.id===$("flow-match").value);
-  $("story-select").disabled=busy||dataBusy||!stories.length;$("story-adopt").disabled=busy||dataBusy||!current||used||!stories.some(s=>s.id===$("story-select").value);
+  $("story-select").disabled=busy||dataBusy||!stories.length;$("story-seconds").disabled=busy||dataBusy||!stories.some(s=>s.id===$("story-select").value);$("story-adopt").disabled=busy||dataBusy||!current||used||!stories.some(s=>s.id===$("story-select").value);
   $("data-snapshot-lock").textContent=used?"Gemeinsamer Datenstand geschützt. Mit „Datenszenen unabhängig einfrieren“ kannst du die Quelle wechseln, ohne bestehende Szenen zu verändern.":snapshot?.kind==="standings"&&!available?"Keine datierte Tabellenhistorie im Snapshot. Bitte aktualisieren und erneut einfrieren.":"";
  }
  function qualityDisplay(){
@@ -409,7 +410,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   const number=current.project.scenes.indexOf(s)+1;
   $("scene-edit-title").textContent=s.trim?"Video "+number+" · Ausschnitt wählen":s.dataView?"Datenszene "+number+" bearbeiten":"Szene "+number+" gestalten";
   $("scene-save").textContent=s.trim?"Ausschnitt speichern":s.dataView?"Datenszene speichern":"Szene speichern";
-  $("scene-frames").value=s.durationFrames;$("scene-frames").max=s.trim?Math.min(MAX_FRAMES,m.sourceFrames-s.trim.startFrame):MAX_FRAMES;
+  $("scene-frames").value=s.durationFrames;$("scene-frames").max=s.trim?Math.min(MAX_FRAMES,m.sourceFrames-s.trim.startFrame):MAX_FRAMES;if(s.dataView)$("scene-data-seconds").value=String(s.durationFrames/FPS);
   $("scene-video-settings").hidden=!s.trim;
   $("scene-trim-start").value=s.trim?.startFrame??0;$("scene-trim-start").max=s.trim?m.sourceFrames-1:0;
   $("scene-trim-end").value=s.trim?.endFrameExclusive??1;$("scene-trim-end").max=s.trim?m.sourceFrames:1;$("scene-trim-end").min=(s.trim?.startFrame??0)+1;
@@ -564,7 +565,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   if(!sceneId)return;const selected=current.project.scenes.find(s=>s.id===sceneId);if(selected?.dataView){
    const view=selected.dataView.type==="manual-count"?readManual("scene-manual",$("scene-data-headline").value.trim(),selected.dataView):selected.dataView.type==="upcoming-opponent"?{type:selected.dataView.type,key:selected.dataView.key,upcoming:selected.dataView.upcoming,...($("scene-data-headline").value.trim()?{headline:$("scene-data-headline").value.trim()}:{})}:{...dataSceneView("scene-data"),...(selected.dataView.snapshot?{snapshot:selected.dataView.snapshot}:{})};
    if(view.manual?.original&&JSON.stringify(view.manual)!==JSON.stringify(selected.dataView.manual)&&!confirm("Manuellen Wert dieser Szene ausdrücklich ändern?"))return;
-   await mutateScene(sceneId,{type:"data-settings",durationFrames:Number($("scene-frames").value),transition:$("scene-transition").value,dataView:view},"Szeneneinstellungen gespeichert.");return;}
+   await mutateScene(sceneId,{type:"data-settings",durationFrames:secondsToFrames($("scene-data-seconds").value,"Dauer"),transition:$("scene-transition").value,dataView:view},"Szeneneinstellungen gespeichert.");return;}
   const [motionType,direction]=$("scene-motion").value.split(":"),s=currentVideoScene();
   const trimStart=s?Number($("scene-trim-start").value):null,durationFrames=Number($("scene-frames").value);
   if(s&&Number($("scene-trim-end").value)-trimStart!==durationFrames)throw Error("Trim und Szenendauer stimmen nicht überein.");
