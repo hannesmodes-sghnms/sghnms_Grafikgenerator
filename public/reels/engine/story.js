@@ -76,7 +76,7 @@ export function storySuggestions(catalog,rawFilter={},rotation=[],snapshots=[]){
    const rule=facts.comeback?"comeback":drawRecovery?"draw-recovery":facts.leadChanges>=2?"lead-changes":null;
    if(!rule)continue;
    const headline=team+" · "+(facts.comeback?"Sieg nach "+facts.maxDeficit+" Toren Rückstand":drawRecovery?"Remis nach "+facts.maxDeficit+" Toren Rückstand":facts.leadChanges+" Führungswechsel");
-   topics.push({id:teamId+":"+rule+":"+r.id,teamId,team,rule,priority:rule==="lead-changes"?72:90,headline,detail:r.date+" · "+r.opponent+" · "+r.own+":"+r.other+" · geprüfter eingefrorener Torverlauf · maximaler Rückstand "+facts.maxDeficit+" · "+facts.leadChanges+" Führungswechsel"+(evidence.flow.quality==="warning"?" · weitere Datenwarnung":""),view:{type:"match-flow",key:r.id},rows:[r],filter:evidence.filter,source:evidence.generatedAt,evidence});
+   topics.push({id:teamId+":"+rule+":"+r.id,teamId,team,rule,priority:rule==="lead-changes"?72:90,headline,detail:r.date+" · "+r.opponent+" · "+r.own+":"+r.other+" · "+facts.maxDeficit+" Tore maximaler Rückstand · "+facts.leadChanges+" Führungswechsel",view:{type:"match-flow",key:r.id},rows:[r],filter:evidence.filter,source:evidence.generatedAt,evidence});
   }
   if(Math.abs(latest.own-latest.other)<=2)propose("close",60,team+" · Enges Spiel",latest.date+" · "+latest.opponent+" · "+latest.own+":"+latest.other+"; maximal zwei Tore Differenz.",{type:"result",key:latest.id});
   topics.sort((a,b)=>b.priority-a.priority||a.rule.localeCompare(b.rule));
