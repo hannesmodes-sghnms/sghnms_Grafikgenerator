@@ -603,8 +603,8 @@ export async function start({root=document,packVersion=document.querySelector('m
    const action=(label,a,message,cls="")=>button(label,()=>task(()=>mutateScene(s.id,a,message)),cls);
    const primaryLabel=s.trim?"Ausschnitt wählen":s.dataView?"Visualisierung bearbeiten":"Bild & Bewegung";
    const actions=[button(primaryLabel,()=>openSceneEditor(s.id,s.trim?"trim":"scene"),"scene-primary"),button("Text",()=>{if(!busy){sceneSettings(s.id);$("text-select").value="new";fillText();jump("text-form");$("text-value").focus({preventScroll:true});}},"scene-text")];
-   if(i>0)actions.push(action("Nach oben",{type:"move",delta:-1},"Szene verschoben.","advanced-only"));
-   if(i<p.scenes.length-1)actions.push(action("Nach unten",{type:"move",delta:1},"Szene verschoben.","advanced-only"));
+   if(i>0)actions.push(action("Nach oben",{type:"move",delta:-1},"Szene verschoben."));
+   if(i<p.scenes.length-1)actions.push(action("Nach unten",{type:"move",delta:1},"Szene verschoben."));
    actions.push(button("Duplizieren",()=>task(()=>mutateScene(s.id,{type:"duplicate",newId:uid()},"Szene dupliziert.")),"advanced-only"),
     action(s.enabled?"Deaktivieren":"Aktivieren",{type:"toggle"},"Szenenstatus gespeichert.","advanced-only"),
     action(s.locked?"Entsperren":"Sperren",{type:"lock"},"Szenensperre gespeichert.","advanced-only"),
