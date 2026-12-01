@@ -22,10 +22,11 @@ self.onmessage=async({data})=>{
     const reused=!!session&&currentDevice===device;
     if(!reused){
       if(session){await session.release();session=null;}
-      status("Lade Modell und Runtime …");
+      status("Lade Modellkonfiguration …");
       const res=await fetch(new URL("preprocessor_config.json",modelRoot));
       if(!res.ok)throw Error("Preprocessor config HTTP "+res.status);
       config=await res.json();
+      status("Initialisiere "+(device==="wasm"?"WASM-only":"WebGPU/JSEP")+"-Modellsitzung …");
       session=await ort.InferenceSession.create(new URL("onnx/model_quantized.onnx",modelRoot).href,{executionProviders:[device],graphOptimizationLevel:"all"});
       currentDevice=device;
       if(!session.inputNames.includes("pixel_values")||!session.outputNames.includes("predicted_depth"))throw Error("Unexpected ONNX model contract");
