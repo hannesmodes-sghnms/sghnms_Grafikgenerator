@@ -35,10 +35,10 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[]}={}){
   text("ERFASST: "+new Intl.DateTimeFormat("de-DE",{timeZone:"Europe/Berlin"}).format(new Date(m.recordedAt)),72,1568,34,MUTED);
  }else if(type==="upcoming-opponent"){
  text("LIGA · "+model.upcoming.phase,72,1510,36,MUTED);
- text("QUELLE: SG ANALYTICS · "+new Intl.DateTimeFormat("de-DE",{timeZone:"Europe/Berlin"}).format(new Date(model.generatedAt)),72,1568,34,MUTED);
+ text("SG ANALYTICS · "+new Intl.DateTimeFormat("de-DE",{timeZone:"Europe/Berlin"}).format(new Date(model.generatedAt)),72,1568,32,MUTED,816);
  }else{
- text(scopeLabel[model.scope]+" · "+period,72,1510,36,MUTED);
- text("QUELLE: SG ANALYTICS · "+new Intl.DateTimeFormat("de-DE",{timeZone:"Europe/Berlin"}).format(new Date(model.generatedAt)),72,1568,34,MUTED);
+ text(scopeLabel[model.scope]+" · "+period,72,1510,32,MUTED,816);
+ text("SG ANALYTICS · "+new Intl.DateTimeFormat("de-DE",{timeZone:"Europe/Berlin"}).format(new Date(model.generatedAt)),72,1568,32,MUTED,816);
  }
  if(type==="manual-count"){
   // Already rendered above; never fall through to official-data visuals.
@@ -54,7 +54,7 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[]}={}){
   recent.forEach((r,i)=>{const x=72+i*188,c=r.result==="W"?GREEN:r.result==="D"?GRAY:RED;rect(x,1310,174,90,c);text(r.own+":"+r.other,x+87,1355,46,NAVY,164,"center");text(shortDate(r.date),x+87,1430,32,MUTED,164,"center");});
  }else if(type==="match-flow"){
   const clock=s=>String(Math.floor(s/60)).padStart(2,"0")+":"+String(Math.floor(s%60)).padStart(2,"0"),pulse=(side)=>state.scorer===side?1+.1*(1-(1-state.pulse)*(1-state.pulse)):1;
-  text(model.match.team,72,540,58,WHITE,816);text("GEGEN "+model.match.opponent,72,610,44,MUTED,816);
+  text("GEGEN "+model.match.opponent,72,555,52,MUTED,816);
   // Broadcast-like score count-up: one glance reveals both scores and game clock.
   const cardY=710,cardH=410;rect(72,cardY,816,cardH,"rgba(0,31,68,.78)");rect(72,cardY,8,cardH,RED);
   text("TORE SG",210,770,38,MUTED,240,"center");text("SPIELZEIT",480,770,38,MUTED,250,"center");text("TORE GEGNER",750,770,38,MUTED,250,"center");
@@ -65,7 +65,6 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[]}={}){
   rect(126,1175,708,116,state.active?RED:"rgba(255,255,255,.13)");text(summary,480,1233,state.active?48:42,WHITE,650,"center");
   if(state.active?.kinds?.includes("lead-change"))text("FÜHRUNGSWECHSEL",480,1335,42,WHITE,650,"center");
   else text("VERIFIZIERTE TORFOLGE",480,1335,34,MUTED,650,"center");
-  text("ZWISCHENSTOPPS: 10 · 20 · 30/HZ · 40 · 50 MIN + FÜHRUNGSWECHSEL",72,1430,29,MUTED,816);
  }else if(type==="opponent-check"){
   const t=state.totals;
   text("GEGEN "+model.pair.opponent,72,540,58,MUTED);
