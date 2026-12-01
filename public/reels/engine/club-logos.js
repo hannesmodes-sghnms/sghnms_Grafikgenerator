@@ -11,7 +11,7 @@ const normalizeName=value=>String(value??"")
  .replace(/\s+/g," ")
  .toUpperCase();
 
-function validate(raw){
+export function normalizeClubLogoIndex(raw){
  if(!raw||typeof raw!=="object"||Array.isArray(raw)||!raw.clubs||!raw.teams)throw Error("Ungültiger Vereinslogo-Index.");
  const clubs={};
  for(const [key,value] of Object.entries(raw.clubs)){
@@ -32,7 +32,7 @@ function validate(raw){
 export async function loadClubLogoIndex(){
  if(!loading)loading=fetch(INDEX_URL,{cache:"force-cache"}).then(async response=>{
   if(!response.ok)throw Error("Vereinslogos konnten nicht geladen werden.");
-  return validate(await response.json());
+  return normalizeClubLogoIndex(await response.json());
  }).catch(error=>{loading=null;throw error;});
  return loading;
 }
