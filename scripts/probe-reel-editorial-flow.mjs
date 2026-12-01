@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {flowCheckpoints,flowLeadChanges,flowStops,editorialFlowAt} from "../public/reels/engine/match-flow.js";
+import {flowCheckpoints,flowLeadChanges,flowStops,flowDeficitMoment,editorialFlowAt} from "../public/reels/engine/match-flow.js";
 const flow={seconds:3600,goals:[
  {seconds:300,own:1,other:0},
  {seconds:600,own:1,other:1},
@@ -19,13 +19,23 @@ const changes=flowLeadChanges(flow);
 assert.deepEqual(changes.map(c=>c.seconds),[800,1500,3300]);
 const stops=flowStops(flow);
 for(const second of [600,800,1200,1500,1800,2400,3000,3300,3600])assert.ok(stops.some(s=>s.seconds===second));
-let prev=0,maxJump=0;const activeKinds=new Set(),activeSeconds=new Set();for(let i=0;i<=1800;i++){
- const f=editorialFlowAt(flow,i/1800);assert.ok(f.seconds>=prev);maxJump=Math.max(maxJump,f.seconds-prev);prev=f.seconds;
- if(f.active){activeSeconds.add(f.active.seconds);for(const k of f.active.kinds??[f.active.kind])activeKinds.add(k);}
+let prev=0,maxJump=0;const activeKinds=new Set(),activeSeconds=new Set(),holdFrames=new Map(),sampleFrames=300;for(let i=0;i<=sampleFrames;i++){
+ const f=editorialFlowAt(flow,i/sampleFrames,10);assert.ok(f.seconds>=prev);maxJump=Math.max(maxJump,f.seconds-prev);prev=f.seconds;
+ if(f.active){activeSeconds.add(f.active.seconds);for(const k of f.active.kinds??[f.active.kind]){activeKinds.add(k);holdFrames.set(k,(holdFrames.get(k)??0)+1);}}
  const last=flow.goals.filter(g=>g.seconds<=f.seconds).at(-1);assert.equal(f.own,last?.own??0);assert.equal(f.other,last?.other??0);
  assert.ok(f.pulse>=0&&f.pulse<=1);assert.ok([null,"own","other"].includes(f.scorer));
 }
-assert.ok(maxJump<12,"Clock should advance fluidly in the reference sample");
-for(const second of stops.map(s=>s.seconds))assert.ok(activeSeconds.has(second),"Missing readable hold at "+second);
-assert.ok(activeKinds.has("lead-change"));assert.ok(activeKinds.has("halftime"));assert.equal(editorialFlowAt(flow,1).active.label,"ENDSTAND");
+assert.ok(maxJump<35,"Clock should advance fluidly between editorial holds");
+for(const second of [...changes.map(s=>s.seconds),1800,3600])assert.ok(activeSeconds.has(second),"Missing readable key-moment hold at "+second);
+for(const ordinary of [600,1200,2400,3000])assert.ok(!activeSeconds.has(ordinary),"Ordinary ten-minute markers must not interrupt the editorial flow");
+assert.ok((holdFrames.get("lead-change")??0)>=70,"Lead changes need roughly one second of combined readable hold time");
+assert.ok((holdFrames.get("halftime")??0)>=20,"Halftime needs a readable hold");
+assert.ok((holdFrames.get("final")??0)>=35,"Final score needs the longest hold");
+assert.ok(activeKinds.has("lead-change"));assert.ok(activeKinds.has("halftime"));assert.equal(editorialFlowAt(flow,1,10).active.label,"ENDSTAND");
+const comeback={seconds:3600,goals:[
+ {seconds:120,own:0,other:1},{seconds:300,own:0,other:2},{seconds:520,own:1,other:2},{seconds:800,own:1,other:3},{seconds:1000,own:1,other:4},{seconds:1350,own:2,other:4},{seconds:1800,own:3,other:4},{seconds:2200,own:4,other:4},{seconds:2700,own:5,other:4},{seconds:3300,own:6,other:5}
+]};
+const deficit=flowDeficitMoment(comeback);assert.equal(deficit?.label,"3 TORE RÜCKSTAND");assert.equal(deficit?.seconds,1000);
+let deficitFrames=0;for(let i=0;i<=300;i++)if(editorialFlowAt(comeback,i/300,10).active?.kind==="deficit")deficitFrames++;
+assert.ok(deficitFrames>=25,"Maximum deficit needs a readable key-moment hold");
 assert.equal(flowCheckpoints({seconds:90,goals:[]}).length,1);console.log("EDITORIAL_FLOW_PASS");
