@@ -384,7 +384,15 @@ async function main(){
    const saved=await api.saveProject(project,{expectedRevision:e.revision});return {id:row.projectId,photoId:photo.id,frames:compileTimeline(saved.project).totalFrames,project:saved.project};
   },{base:prefix,title:privacyTitle,text:privacyText});
   assert.equal(phase6Mixed.frames,150);assert.deepEqual(phase6Mixed.project.scenes.slice(0,3),mixedData.scenes);assert.deepEqual(phase6Mixed.project.dataSnapshot,mixedData.dataSnapshot);
-  const reopenMixed=async()=>{await integrated.reload();await integrated.locator("#reel-tab").click();await openFlow(privacyTitle);};
+  const reopenMixed=async()=>{
+   await integrated.reload();
+   const persisted=await integrated.evaluate(async ({base,title})=>{const api=await import(base+"/reels/storage/projects.js");return (await api.listProjects()).find(x=>x.title===title)??null;},{base:prefix,title:privacyTitle});
+   assert.ok(persisted,"Mixed private project must persist across offline reload");
+   await integrated.locator("#reel-tab").click();await integrated.waitForFunction(()=>!!document.querySelector("#reel-editor-host")?.shadowRoot?.getElementById("refresh-projects"));
+   await host.locator("#refresh-projects").click();
+   await integrated.waitForFunction(title=>[...document.querySelector("#reel-editor-host").shadowRoot.querySelectorAll("#projects li strong")].some(x=>x.textContent===title),privacyTitle);
+   await openFlow(privacyTitle);
+  };
   await reopenMixed();
   await host.locator("#depth-prepare").click();await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("status")?.textContent==="Tiefenkarten lokal vorbereitet."&&!s.getElementById("depth-prepare").disabled;},{},{timeout:150000});
   assert.match(await host.locator("#depth-report").textContent(),/1 berechnet/);
