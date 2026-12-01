@@ -27,10 +27,10 @@ import {exportDiagnostic} from "./engine/diagnostics.js";
 const uid=()=>crypto.randomUUID(),size=n=>new Intl.NumberFormat("de-DE",{maximumFractionDigits:2}).format(n/1048576)+" MiB";
 export async function start({root=document,packVersion=document.querySelector('meta[name="reel-app-pack"]')?.content}={}){
  const $=id=>root.getElementById(id);
- let current=null,busy=false,controller=null,downloadUrl=null,drafts=[],draftRevision=null,sceneId=null,dragged=null,draftDepth=new Map(),scrubTimer=null,scrubbing=false,scrubWanted=0,selection=new Set(),selectionProject=null,positioning=false,presets=[],depthGuidance=null,advancedMode=sessionStorage.getItem("reel-advanced")==="1",previewSeen=false,previewProject=null,trimPreviewUrl=null,trimPreviewToken=0;
+ let current=null,busy=false,controller=null,downloadUrl=null,drafts=[],draftRevision=null,sceneId=null,dragged=null,draftDepth=new Map(),scrubTimer=null,scrubbing=false,scrubWanted=0,selection=new Set(),selectionProject=null,positioning=false,presets=[],depthGuidance=null,advancedMode=(()=>{try{return sessionStorage.getItem("reel-advanced")==="1"}catch{return false}})(),previewSeen=false,previewProject=null,trimPreviewUrl=null,trimPreviewToken=0;
  const kinds=["results","standings","coverage","quality","flows"],catalogs=Object.fromEntries(kinds.map(k=>[k,loadDataCatalog(k)])),catalogStates=Object.fromEntries(kinds.map(k=>[k,"Lokaler Stand"]));let dataBusy=false;
  const status=s=>$("status").textContent=s;
- function setAdvanced(value){advancedMode=!!value;sessionStorage.setItem("reel-advanced",advancedMode?"1":"0");if($("editor"))$("editor").dataset.advanced=advancedMode?"true":"false";if($("advanced-toggle"))$("advanced-toggle").textContent=advancedMode?"Standardansicht":"Erweiterte Einstellungen";}
+ function setAdvanced(value){advancedMode=!!value;try{sessionStorage.setItem("reel-advanced",advancedMode?"1":"0")}catch{}if($("editor"))$("editor").dataset.advanced=advancedMode?"true":"false";if($("advanced-toggle"))$("advanced-toggle").textContent=advancedMode?"Standardansicht":"Erweiterte Einstellungen";}
  function jump(target){const el=typeof target==="string"?$(target):target;if(!el)return;el.scrollIntoView({block:"start",behavior:"smooth"});if(el.matches("input,select,textarea,button"))el.focus({preventScroll:true});}
  function openSceneEditor(id,mode="scene"){if(busy)return;sceneSettings(id);controls();jump(mode==="trim"?$("scene-video-settings"):mode==="text"?$("text-form"):$("scene-form"));}
  function clipClock(frame){const seconds=Math.max(0,frame/30),m=Math.floor(seconds/60),s=seconds-m*60;return m+":"+s.toLocaleString("de-DE",{minimumIntegerDigits:2,minimumFractionDigits:s%1?1:0,maximumFractionDigits:1});}
@@ -520,7 +520,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  function clearTrimPreview(){trimPreviewToken++;if(trimPreviewUrl)URL.revokeObjectURL(trimPreviewUrl);trimPreviewUrl=null;const video=$("scene-trim-preview");video.pause();video.removeAttribute("src");video.load();}
  async function loadTrimPreview(s,m){
   clearTrimPreview();if(!s?.trim||!m?.id||!current)return;const token=trimPreviewToken,projectId=current.project.projectId,revision=current.revision;
-  try{const blob=await getOriginal(projectId,m.id,revision);if(token!==trimPreviewToken||sceneId!==s.id)return;trimPreviewUrl=URL.createObjectURL(blob);const video=$("scene-trim-preview");video.src=trimPreviewUrl;video.onloadedmetadata=()=>{if(token===trimPreviewToken)video.currentTime=Math.min(video.duration||Infinity,s.trim.startFrame/30);};}
+  try{const blob=await getOriginal(projectId,m.id,revision);if(token!==trimPreviewToken||sceneId!==s.id)return;trimPreviewUrl=URL.createObjectURL(blob);const video=$("scene-trim-preview");video.onerror=()=>{if(token===trimPreviewToken)$("scene-source-duration").textContent="Videolänge: "+(m.sourceFrames/30).toLocaleString("de-DE",{maximumFractionDigits:1})+" s · Direkte Vorschau in diesem Browser nicht verfügbar.";};video.src=trimPreviewUrl;video.onloadedmetadata=()=>{if(token===trimPreviewToken)video.currentTime=Math.min(video.duration||Infinity,s.trim.startFrame/30);};}
   catch{if(token===trimPreviewToken)$("scene-source-duration").textContent+=" · Vorschau nicht verfügbar";}
  }
  function trimSeconds(frame){return (frame/30).toLocaleString("de-DE",{minimumFractionDigits:1,maximumFractionDigits:1})+" s";}
@@ -571,7 +571,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  function render(){
   positioning=false;positionMarker();if(selectionProject!==current?.project.projectId){selection.clear();selectionProject=current?.project.projectId;}selection=new Set([...selection].filter(id=>current?.project.scenes.some(s=>s.id===id&&!s.locked)));renderHistory();
   clearDrafts();$("draft-seconds").value="";$("crop-report").textContent="";$("depth-report").textContent="";hideDepth();
-  $("editor").hidden=!current;if(!current){clearOutput();sceneId=null;$("scene-form").hidden=true;$("text-form").hidden=true;return;}const p=current.project,t=compileTimeline(p);if(previewProject!==p.projectId){previewProject=p.projectId;previewSeen=false;}setAdvanced(advancedMode);resetPreview(t);dataDisplay({teams:true});
+  $("editor").hidden=!current;if(!current){clearOutput();clearTrimPreview();sceneId=null;$("scene-form").hidden=true;$("text-form").hidden=true;return;}const p=current.project,t=compileTimeline(p);if(previewProject!==p.projectId){previewProject=p.projectId;previewSeen=false;}setAdvanced(advancedMode);resetPreview(t);dataDisplay({teams:true});
   $("editor").dataset.content=p.template.id==="data-motion"?"data":"media";
   const dataSection=$("production-data"),mediaSection=$("production-media"),draftPanel=$("draft-title").closest(".draft-panel");
   if(dataSection.dataset.projectId!==p.projectId){dataSection.open=p.template.id==="data-motion";dataSection.dataset.projectId=p.projectId;}
