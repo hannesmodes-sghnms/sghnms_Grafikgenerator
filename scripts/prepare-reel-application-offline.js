@@ -19,15 +19,21 @@ export const APPLICATION_ASSETS=Object.freeze([
 ]);
 const CLUB_LOGO_ASSET=/^assets\/club-logos\/(?:overrides|raw)\/[A-Za-z0-9._-]+$/;
 async function applicationAssets(dir){
- const raw=JSON.parse(await fs.readFile(path.resolve(dir,"../data/club-logos.json"),"utf8")),clubs={},teams={};
- for(const [clubId,c] of Object.entries(raw?.clubs??{})){
-  const asset=typeof c?.asset==="string"&&CLUB_LOGO_ASSET.test(c.asset)?c.asset:null,names=Array.isArray(c?.names)?c.names.filter(n=>typeof n==="string"&&n.trim()).slice(0,20):[];
-  if(asset)clubs[clubId]={clubId,asset,names};
+ const sourcePath=path.resolve(dir,"../data/club-logos.json"),manifestPath=path.resolve(dir,"../assets/club-logos/index.json");
+ let manifest;
+ try{
+  const raw=JSON.parse(await fs.readFile(sourcePath,"utf8")),clubs={},teams={};
+  for(const [clubId,c] of Object.entries(raw?.clubs??{})){
+   const asset=typeof c?.asset==="string"&&CLUB_LOGO_ASSET.test(c.asset)?c.asset:null,names=Array.isArray(c?.names)?c.names.filter(n=>typeof n==="string"&&n.trim()).slice(0,20):[];
+   if(asset)clubs[clubId]={clubId,asset,names};
+  }
+  for(const [teamId,clubId] of Object.entries(raw?.teams??{}))if(clubs[clubId]&&/^\d{1,20}$/.test(teamId))teams[teamId]=clubId;
+  manifest={clubs,teams};await fs.mkdir(path.dirname(manifestPath),{recursive:true});await fs.writeFile(manifestPath,JSON.stringify(manifest));
+ }catch(error){
+  if(error?.code!=="ENOENT")throw error;
+  manifest=JSON.parse(await fs.readFile(manifestPath,"utf8"));
  }
- for(const [teamId,clubId] of Object.entries(raw?.teams??{}))if(clubs[clubId]&&/^\d{1,20}$/.test(teamId))teams[teamId]=clubId;
- const manifest={clubs,teams},manifestPath=path.resolve(dir,"../assets/club-logos/index.json");
- await fs.mkdir(path.dirname(manifestPath),{recursive:true});await fs.writeFile(manifestPath,JSON.stringify(manifest));
- const logos=Object.values(clubs).map(c=>"../"+c.asset);
+ const logos=Object.values(manifest?.clubs??{}).map(c=>c?.asset).filter(asset=>typeof asset==="string"&&CLUB_LOGO_ASSET.test(asset)).map(asset=>"../"+asset);
  return [...new Set([...APPLICATION_ASSETS,...logos])];
 }
 export async function prepareReelApplicationOffline(dist){
