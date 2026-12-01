@@ -14,7 +14,10 @@ self.onmessage=async({data})=>{
     const {device,width,height,pixels}=data,modelTarget=data.modelTarget??518,quality=data.quality??"high";
     if(!["wasm","webgpu"].includes(device)||!Number.isInteger(width)||!Number.isInteger(height)||pixels.byteLength!==width*height*4||![322,420,518].includes(modelTarget)||!["economy","balanced","high"].includes(quality))throw Error("Invalid request");
     const start=performance.now();
-    const ort=await import(new URL("runtime/ort.webgpu.bundle.min.mjs",root).href);
+    // Keep the app's single-threaded CPU path independent of the experimental JSEP runtime.
+    const bundle=device==="wasm"?"ort.wasm.bundle.min.mjs":"ort.webgpu.bundle.min.mjs";
+    status("Lade lokale "+(device==="wasm"?"WASM-only":"WebGPU/JSEP")+"-Runtime …");
+    const ort=await import(new URL("runtime/"+bundle,root).href);
     ort.env.wasm.wasmPaths=new URL("runtime/",root).href;
     ort.env.wasm.numThreads=1;
     ort.env.wasm.proxy=false;
