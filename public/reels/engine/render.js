@@ -79,10 +79,11 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
  if(fonts.has("Edo"))await loadEdo();if(fonts.has("Bebas Neue"))await loadBebas();
  const decodeLogo=async src=>{if(!src)return null;const image=new Image();image.src=src;await image.decode();return image;};
  const logo=await decodeLogo(p.branding?.logo?new URL("../../assets/club-logos/overrides/1yrb3n9.png",import.meta.url).href:null),opponentLogo=await decodeLogo(p.branding?.opponentLogo),sponsorLogo=await decodeLogo(p.branding?.sponsorLogo);
- const hasData=p.scenes.some(s=>s.enabled&&s.dataView),dataBackgrounds=hasData?await Promise.all([
+ const hasData=p.scenes.some(s=>s.enabled&&s.dataView),needsBrandBackground=hasData||!!p.bookends?.intro||!!p.bookends?.outro,dataBackgrounds=needsBrandBackground?await Promise.all([
   decodeLogo(new URL("../../assets/canva/slide-bg.png",import.meta.url).href),
   decodeLogo(new URL("../../assets/sghnms_images/sghnms_bg.png",import.meta.url).href)
  ]):[];active(signal);
+ const drawBrandBackground=()=>{ctx.fillStyle="#001f44";ctx.fillRect(0,0,1080,1920);for(const image of dataBackgrounds){if(!image?.naturalWidth)continue;const z=Math.max(1080/image.naturalWidth,1920/image.naturalHeight),w=image.naturalWidth*z,h=image.naturalHeight*z;ctx.drawImage(image,(1080-w)/2,(1920-h)/2,w,h);}ctx.fillStyle="rgba(0,20,50,.12)";ctx.fillRect(0,0,1080,1920);};
  const layouts=new WeakMap(),layoutFor=o=>{if(!layouts.has(o))layouts.set(o,textLayout(ctx,o));return layouts.get(o);};
  const cardOverlays=new Map();for(const k of ["intro","outro"]){const card=p.bookends?.[k];if(card&&!cardOverlays.has(card.text)){const o={text:card.text,font:"Bebas Neue",size:.095,x:.5,y:.5,fill:"#FFFFFF",stroke:"#20385B",wrap:true};cardOverlays.set(card.text,o);layoutFor(o);}}
  const warnings=new Set();for(const s of p.scenes.filter(s=>s.enabled))for(const id of s.mediaRefs){const m=media.get(id);if(m.width<540||m.height<540)warnings.add("Szene "+s.id+": geringe Quellauflösung");}for(const s of p.scenes.filter(s=>s.enabled))for(const o of s.textOverlays)for(const w of layoutFor(o).warnings)warnings.add("Szene "+s.id+": "+w);for(const o of p.cover.overlays??[])for(const w of layoutFor(o).warnings)warnings.add("Cover: "+w);
@@ -225,7 +226,7 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
    }
    ctx.restore();transitionFrames++;
   }else if(transitionImage)clearTransition();
-  timings.transitionMs+=performance.now()-tick;tick=performance.now();brand();const card=titleCardState(p.bookends,frame,timeline.totalFrames);if(card){ctx.save();ctx.globalAlpha=card.alpha;ctx.fillStyle=SG_COLORS.navy;ctx.fillRect(0,0,1080,1920);ctx.fillStyle=SG_COLORS.red;ctx.fillRect(108,700,864,12);const o=cardOverlays.get(card.text);drawText(ctx,o,0,1,{staticFrame:true,layout:layoutFor(o)});ctx.restore();}timings.brandMs+=performance.now()-tick;
+  timings.transitionMs+=performance.now()-tick;tick=performance.now();brand();const card=titleCardState(p.bookends,frame,timeline.totalFrames);if(card){ctx.save();ctx.globalAlpha=card.alpha;drawBrandBackground();ctx.fillStyle="#bf0b0f";ctx.fillRect(108,700,864,12);const o=cardOverlays.get(card.text);drawText(ctx,o,0,1,{staticFrame:true,layout:layoutFor(o)});ctx.restore();}timings.brandMs+=performance.now()-tick;
   if(phase>0&&s.transitionOut.type==="motion-blur"){const commitStart=performance.now();ctx.putImageData(ctx.getImageData(0,0,canvas.width,canvas.height),0,0);timings.transitionMs+=performance.now()-commitStart;}
   assertCanvas();drawnFrames++;return at;
  },drawCoverDesign(){assertCanvas();if(p.cover.type==="designed")for(const o of p.cover.overlays)drawText(ctx,o,0,1,{staticFrame:true,layout:layoutFor(o)});assertCanvas();},warnings:()=>[...warnings],metrics:()=>({drawnFrames,videoFrames,transitionFrames,parallaxFrames,rendererTiming:Object.fromEntries(Object.entries(timings).map(([k,v])=>[k,k==="sceneOpens"?v:Math.round(v)]))}),async dispose(){disposed=true;clearTransition();for(const image of [logo,opponentLogo,sponsorLogo,...dataBackgrounds])image?.removeAttribute("src");try{await closeResident();}finally{creativeRaster=null;}}};
