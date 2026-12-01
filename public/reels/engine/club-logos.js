@@ -1,4 +1,4 @@
-const INDEX_URL=new URL("../../data/club-logos.json",import.meta.url);
+const INDEX_URL=new URL("../../assets/club-logos/index.json",import.meta.url);
 const ASSET=/^assets\/club-logos\/(?:overrides|raw)\/[A-Za-z0-9._-]+$/;
 const CLUB=/^[A-Za-z0-9_-]+$/;
 let loading=null;
