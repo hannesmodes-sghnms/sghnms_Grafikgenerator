@@ -28,20 +28,54 @@ export function flowFacts(flow){
  return {maxDeficit:deficit,leadChanges,comeback:deficit>=3&&final.own>final.other};
 }
 
-// Editorial clock: pause on real ten-minute score snapshots, never interpolate goals.
+// Editorial count-up: time flows continuously, with short readable holds at
+// ten-minute marks, halftime/final score and verified lead changes.
+const distinctGoals=flow=>{
+ const out=[];for(const g of flow.goals){if(out.at(-1)?.seconds===g.seconds)out[out.length-1]=g;else out.push(g);}return out;
+};
+const scoreAt=(flow,seconds)=>{const last=flow.goals.filter(g=>g.seconds<=seconds).at(-1);return {own:last?.own??0,other:last?.other??0};};
 export function flowCheckpoints(flow){
  const times=[];for(let s=600;s<flow.seconds;s+=600)times.push(s);times.push(flow.seconds);
- return times.map(seconds=>{const last=flow.goals.filter(g=>g.seconds<=seconds).at(-1);return {seconds,own:last?.own??0,other:last?.other??0,label:seconds===flow.seconds?"ENDSTAND":seconds===1800&&flow.seconds===3600?"HALBZEIT":Math.floor(seconds/60)+". MINUTE"};});
+ return times.map(seconds=>{const score=scoreAt(flow,seconds);return {seconds,...score,label:seconds===flow.seconds?"ENDSTAND":seconds===1800&&flow.seconds===3600?"HALBZEIT":Math.floor(seconds/60)+". MINUTE",kind:seconds===flow.seconds?"final":seconds===1800&&flow.seconds===3600?"halftime":"time"};});
+}
+export function flowLeadChanges(flow){
+ let lastLeader=0;const out=[];
+ for(const g of distinctGoals(flow)){const sign=Math.sign(g.own-g.other);if(sign){if(lastLeader&&sign!==lastLeader)out.push({...g,label:"FÜHRUNGSWECHSEL",kind:"lead-change"});lastLeader=sign;}}
+ return out;
+}
+export function flowStops(flow){
+ const map=new Map();
+ const add=s=>{const old=map.get(s.seconds),kinds=new Set([...(old?.kinds??[]),s.kind]);map.set(s.seconds,{seconds:s.seconds,own:s.own,other:s.other,kinds:[...kinds],label:s.kind==="final"?"ENDSTAND":s.kind==="halftime"?"HALBZEIT":s.kind==="lead-change"?(old?.label&&old.kind!=="lead-change"?old.label+" · FÜHRUNGSWECHSEL":"FÜHRUNGSWECHSEL"):old?.label??s.label,kind:s.kind==="final"||old?.kind==="final"?"final":s.kind==="halftime"||old?.kind==="halftime"?"halftime":s.kind});};
+ for(const s of flowCheckpoints(flow))add(s);for(const s of flowLeadChanges(flow))add(s);
+ return [...map.values()].sort((a,b)=>a.seconds-b.seconds);
+}
+function editorialSchedule(flow){
+ const stops=flowStops(flow),finalHold=.14,others=stops.filter(s=>s.kind!=="final"),each=others.length?Math.min(.045,.28/others.length):0,totalHold=each*others.length+finalHold,travel=Math.max(.5,1-totalHold);
+ let phase=0,previous=0;const timeline=[];
+ for(const stop of stops){
+  const move=travel*(stop.seconds-previous)/flow.seconds,start=phase,end=start+move,hold=stop.kind==="final"?finalHold:each;
+  timeline.push({...stop,start,end,stop:end+hold});phase=end+hold;previous=stop.seconds;
+ }
+ return {timeline,travel,finalPhase:phase};
+}
+function phaseForSecond(flow,schedule,seconds){
+ let previous=0;
+ for(const stop of schedule.timeline){
+  if(seconds<=stop.seconds){const span=Math.max(1,stop.seconds-previous);return stop.start+(stop.end-stop.start)*(seconds-previous)/span;}
+  previous=stop.seconds;
+ }
+ return 1;
 }
 export function editorialFlowAt(flow,phase){
- const checkpoints=flowCheckpoints(flow),t=Math.max(0,Math.min(1,phase));
- // Allocate 36% of the animation to readable stationary checkpoints; final score gets 16%.
- const hold=.36/Math.max(1,checkpoints.length-1),travel=checkpoints.length===1?.84:.48;let cursor=0,previous=0,active=null,seconds=0;
- for(const c of checkpoints){const move=travel*(c.seconds-previous)/flow.seconds,end=cursor+move,stop=end+(c.seconds===flow.seconds ? .16 : hold);
-  if(t<end){seconds=Math.floor(previous+(c.seconds-previous)*(t-cursor)/Math.max(move,1e-9));break;}
-  if(t<=stop||c.seconds===flow.seconds){seconds=c.seconds;active=c;break;}
-  cursor=stop;previous=c.seconds;
+ const t=Math.max(0,Math.min(1,phase)),schedule=editorialSchedule(flow);let seconds=0,active=null,previous=0;
+ for(const stop of schedule.timeline){
+  if(t<stop.end){seconds=Math.floor(previous+(stop.seconds-previous)*(t-stop.start)/Math.max(stop.end-stop.start,1e-9));break;}
+  if(t<=stop.stop||stop.kind==="final"&&t>=stop.end){seconds=stop.seconds;active=stop;break;}
+  previous=stop.seconds;
  }
- const goals=flow.goals.filter(g=>g.seconds<=seconds),last=goals.at(-1);
- return {seconds,own:last?.own??0,other:last?.other??0,goals,progress:seconds/flow.seconds,checkpoints,active};
+ if(t>=schedule.finalPhase)seconds=flow.seconds;
+ const goals=flow.goals.filter(g=>g.seconds<=seconds),last=goals.at(-1),before=goals.length>1?goals[goals.length-2]:null;
+ const eventPhase=last?phaseForSecond(flow,schedule,last.seconds):-1,age=t-eventPhase,pulse=age>=0&&age<.028?1-age/.028:0;
+ const scorer=last?(last.own>(before?.own??0)?"own":"other"):null;
+ return {seconds,own:last?.own??0,other:last?.other??0,goals,progress:seconds/flow.seconds,stops:schedule.timeline,active,pulse,scorer};
 }
