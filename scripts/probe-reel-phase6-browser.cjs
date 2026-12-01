@@ -32,6 +32,7 @@ async function main(){
  report.browser=browser.version(); checkpoint();
  try {
   const ctx=await browser.newContext({viewport:{width:1280,height:900},acceptDownloads:true,serviceWorkers:"block"});
+await ctx.addInitScript(()=>{try{sessionStorage.setItem("sghnms-reel-workspace-mode","full");}catch{}});
   const p=await ctx.newPage(), requests=[], errors=[], external=[], nonRead=[];
   p.setDefaultTimeout(45000);
   p.on("pageerror",e=>errors.push(String(e.message||e)));
