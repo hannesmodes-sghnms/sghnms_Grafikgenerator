@@ -556,7 +556,7 @@ async function main(){
   const readFlowProject=()=>p.evaluate(async()=>{const api=await import("/reels/storage/projects.js");const row=(await api.listProjects()).find(x=>x.title==="Verified Flow CI");return api.getProject(row.projectId);});
   const flowSaved=await readFlowProject();assert.equal(flowSaved.project.scenes[0].dataView.type,"match-flow");assert.equal(flowSaved.project.dataSnapshot.flow.goals.length,3);assert.ok(!JSON.stringify(flowSaved).includes("not stored"));
   assert.match(await p.locator("#flow-quality").textContent(),/Endstand und Spieluhr geprüft/);assert.equal(await p.locator("#flow-add").isDisabled(),true);
-  await p.locator("#scenes li").first().locator("button.scene-primary").click();await p.locator("#scene-frames").fill("30");await p.locator("#scene-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Szeneneinstellungen gespeichert."&&!document.getElementById("scene-save").disabled);
+  await p.locator("#scenes li").first().locator("button.scene-primary").click();await p.locator("#scene-data-seconds").fill("1");await p.locator("#scene-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Szeneneinstellungen gespeichert."&&!document.getElementById("scene-save").disabled);
   await dataExport("verified-flow",30,0);
   assert.equal(requests.filter(u=>u.includes("/match-analytics/")).length,0);console.log("VERIFIED_FLOW_RESULT",JSON.stringify({explicit:true,events:3,quality:true,aggregateOnly:true,noDetailRequest:true,fullDecode:true,frames:30}));
 
