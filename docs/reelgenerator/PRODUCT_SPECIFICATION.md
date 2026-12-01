@@ -186,6 +186,7 @@ Desktop: Vorschau, Szeneninspektor und Timeline parallel. Mobil: angepasste Pane
 | DATA-12 | Themenvorschläge anzeigen; Entwurf erst nach manueller Auswahl, Veröffentlichung immer manuell. |
 | DATA-13 | Sportliche Relevanz und ausgewogene Mannschaftsrotation für redaktionelle Vorschläge berücksichtigen. |
 | DATA-14 | Standardworkflow für ein einzelnes Ergebnis-Reel: Zeitraum und Mannschaft wählen → konkretes Spiel aus allen passenden Ergebnissen wählen → Ergebnis-Count-up wählen → Dauer in Sekunden festlegen → Szene hinzufügen. Das technisch notwendige Einfrieren des Datenstands erfolgt automatisch pro Szene und ist kein redaktioneller Arbeitsschritt. Sichtbare Dauerangaben im normalen Datenworkflow erfolgen in Sekunden, nicht in Frames. |
+| DATA-15 | Redaktionelle Empfehlungen müssen vor der Übernahme eine editierbare Szenendauer in Sekunden anbieten und danach im normalen Szeneneditor weiterhin zeitlich bearbeitbar sein. Bei Storys mit Gegnerbezug werden vorhandene lokale Vereinslogos standardmäßig in das Reel-Design eingebunden. Spielverläufe priorisieren lesbare Haltezeiten für echte Schlüsselmomente (z. B. maximaler Rückstand, Führungswechsel, Halbzeit, Endstand) und blenden technische Validierungs-/Provenienztexte aus der redaktionellen Darstellung aus. |
 
 Zuschauerstatistiken sind nicht Bestandteil des vereinbarten Zielumfangs. Keine generative KI zur Story-Erkennung erforderlich.
 
