@@ -551,11 +551,11 @@ async function main(){
   await p.locator("#new-title").fill("Verified Flow CI");await p.locator("#template").selectOption("data-motion");await p.locator("#create-project").click();await p.waitForFunction(()=>document.getElementById("project-title").textContent==="Verified Flow CI"&&!document.getElementById("files").disabled);
   await p.locator("#data-refresh").click();await p.waitForFunction(()=>document.getElementById("data-source").textContent.startsWith("Aktuell geladen")&&!document.getElementById("data-refresh").disabled);
   await p.locator("#data-group").selectOption("");await p.locator("#data-period").selectOption("free");await p.locator("#data-from").fill("");await p.locator("#data-to").fill("");
-  await p.locator("#flow-match").selectOption("1");assert.equal(await p.locator("#scenes li").count(),0);
-  await p.locator("#flow-add").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Verifizierten Torverlauf übernommen."&&!document.getElementById("files").disabled);
+  await p.locator("#result-countup-match").selectOption("1");assert.equal(await p.locator("#scenes li").count(),0);
+  await p.locator("#result-countup-add").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Spiel-CountUp mit echten Torzeiten und Zeitmarken hinzugefügt."&&!document.getElementById("files").disabled);
   const readFlowProject=()=>p.evaluate(async()=>{const api=await import("/reels/storage/projects.js");const row=(await api.listProjects()).find(x=>x.title==="Verified Flow CI");return api.getProject(row.projectId);});
-  const flowSaved=await readFlowProject();assert.equal(flowSaved.project.scenes[0].dataView.type,"match-flow");assert.equal(flowSaved.project.dataSnapshot.flow.goals.length,3);assert.ok(!JSON.stringify(flowSaved).includes("not stored"));
-  assert.match(await p.locator("#flow-quality").textContent(),/Endstand und Spieluhr geprüft/);assert.equal(await p.locator("#flow-add").isDisabled(),true);
+  const flowSaved=await readFlowProject();assert.equal(flowSaved.project.scenes[0].dataView.type,"match-flow");assert.equal(flowSaved.project.scenes[0].dataView.snapshot.flow.goals.length,3);assert.ok(!JSON.stringify(flowSaved).includes("not stored"));
+  assert.match(await p.locator("#result-countup-source").textContent(),/Verifizierte Torfolge verfügbar/);assert.equal(await p.locator("#flow-add").count(),0);
   await p.locator("#scenes li").first().locator("button.scene-primary").click();
   await p.locator("#scene-data-seconds").fill("1");
   await p.locator("#scene-save").click();
