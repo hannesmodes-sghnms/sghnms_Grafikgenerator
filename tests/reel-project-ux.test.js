@@ -21,16 +21,19 @@ test("projects can be deleted from the project list and from the open project",(
 });
 
 
-test("result count-up is selected directly from the current filters without exposing snapshot mechanics",()=>{
- assert.match(html,/id="result-countup"[^>]*>[\s\S]*id="result-countup-match"[\s\S]*Score Count-up[\s\S]*id="result-countup-seconds"/);
+test("one Spiel-CountUp automatically chooses a verified flow or an honest result animation",()=>{
+ assert.match(html,/id="result-countup"[^>]*>[\\s\\S]*id="result-countup-match"[\\s\\S]*id="result-countup-source"[\\s\\S]*id="result-countup-seconds"/);
  assert.match(html,/id="result-countup-seconds"[^>]*value="6"/);
+ assert.doesNotMatch(html,/id="flow-match"|id="flow-add"|id="result-countup-view"/);
  assert.match(html,/<div class="actions advanced-only"><button id="data-freeze"/);
  assert.match(html,/<fieldset class="advanced-only"><legend>Weitere Datenvisualisierungen/);
- const dataPanel=html.slice(html.indexOf('id="production-data"'),html.indexOf('<div class="history-quick"'));assert.doesNotMatch(dataPanel,/Dauer \(Frames, 30 = 1 s\)/);
- assert.match(app,/function resultRows\(\).*selectData\(catalogs\.results,dataFilter\(\)\)/s);
- assert.match(app,/const snapshot=normalizeDataSnapshot\(\{\.\.\.full,rows:\[row\]\}\)/);
- assert.match(app,/dataView=\{type:"result",key:matchId,snapshot/);
- assert.match(app,/secondsToFrames\(\$\("result-countup-seconds"\)\.value,"Dauer"\)/);
+ const dataPanel=html.slice(html.indexOf('id="production-data"'),html.indexOf('<div class="history-quick"'));
+ assert.doesNotMatch(dataPanel,/Dauer \\(Frames, 30 = 1 s\\)/);
+ assert.match(app,/function resultRows\\(\\).*selectData\\(catalogs\\.results,dataFilter\\(\\)\\)/s);
+ assert.match(app,/const official=normalizeDataSnapshot\\(\\{\\.\\.\\.full,rows:\\[row\\]\\}\\)/);
+ assert.match(app,/planMatchCountup\\(official,verified/);
+ assert.match(app,/verified=await fetchVerifiedFlow\\(row\\)/);
+ assert.match(app,/secondsToFrames\\(plan\\.durationSeconds,"Dauer"\\)/);
 });
 
 test("visible data-reel duration inputs use seconds while the renderer keeps frame timing internally",()=>{
@@ -44,13 +47,13 @@ test("visible data-reel duration inputs use seconds while the renderer keeps fra
 });
 
 
-test("verified match flow is available to every team and validates details on adoption",()=>{
- assert.match(html,/<legend>Verifizierte Torverläufe<\/legend>/);
- assert.doesNotMatch(html,/Verifizierte Torverläufe · Erwachsene/);
- assert.doesNotMatch(html,/Seniorenspiel auswählen/);
- assert.match(html,/Für alle Mannschaften verfügbar/);
- assert.match(app,/import \{fetchVerifiedFlow\} from "\.\/engine\/flow-client\.js"/);
- assert.match(app,/const rows=resultRows\(\),cached=new Map\(\)/);
- assert.match(app,/snapshot=item\.snapshot\?\?await fetchVerifiedFlow\(row\)/);
+test("verified match flows work for all teams through the same CountUp entry",()=>{
+ assert.match(html,/Wenn verifizierte Tore verfügbar sind/);
+ assert.match(html,/ohne erfundene Spieluhr oder Torfolge/);
+ assert.doesNotMatch(html,/<legend>Verifizierte Torverläufe<\\/legend>/);
+ assert.match(app,/import \\{fetchVerifiedFlow\\} from "\\.\\/engine\\/flow-client\\.js"/);
+ assert.match(app,/const rows=resultRows\\(\\),cached=new Map\\(\\)/);
+ assert.match(app,/verified=candidate\\?\\.snapshot\\?\\?null/);
+ assert.match(app,/verified=await fetchVerifiedFlow\\(row\\)/);
  assert.doesNotMatch(app,/Bitte verifiziertes Seniorenspiel auswählen/);
 });
