@@ -44,7 +44,7 @@ test("duplicate rankings, fictitious calendar dates and future observations fail
  const impossible=structuredClone(correct);impossible.phases[key][0].date="2026-12-01";
  assert.throws(()=>normalizeLeagueArchive(impossible),/Ungültige belegte/);
  const future=structuredClone(correct);future.phases[key][0].observedAt="2026-12-03T18:00:00Z";future.phases[key][0].date="2026-12-03";
- assert.throws(()=>adaptCatalog("standings",live,future),/./);
+ const accepted=adaptCatalog("standings",live,future);assert.ok(accepted.rows[0].leagueSnapshots.every(s=>s.date<="2026-12-02"),"future published tables are excluded from frozen history");
 });
 test("source gaps remain gaps, steps occur only at observed dates, and closing hold uses the full period",()=>{
  const archive=mergeLeagueArchive(leagueArchiveFromPayload(oldest),[leagueArchiveFromPayload(live)]);
