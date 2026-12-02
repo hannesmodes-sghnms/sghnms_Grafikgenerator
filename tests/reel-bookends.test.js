@@ -47,15 +47,37 @@ test("bookend intervals honor 90s total and preserve older stored short title ca
  assert.equal(compileTimeline(createProject({projectId:"blank"})).totalFrames,0);
  assert.equal(FPS,30);
 });
-test("Edo headline, SG logo and red title rail are aligned in both layouts",()=>{
- for(const kind of ["intro","outro"]){
-  const calls=[],ctx={font:"",globalAlpha:1,save(){},restore(){},fillRect(...a){calls.push(["rect",...a]);},fillText(v,...a){calls.push(["fill",v,this.font,...a]);},strokeText(v,...a){calls.push(["stroke",v,this.font,...a]);},drawImage(){calls.push(["logo"])},measureText(v){return {width:v.length*(Number(this.font.match(/(\\d+)px/)?.[1])||60)*.55}}};
-  drawBookendScene(ctx,{kind,text:kind==="intro"?"MJC 2 GEGEN DITHMARSCHEN SÜD":"DANKE FÜRS ZUSCHAUEN",phase:.5,logo:{naturalWidth:300,naturalHeight:300}});
-  assert.ok(calls.some(v=>v[0]==="stroke"&&v[2].includes("SGHNMS Edo")),kind+" must use Edo");
-  assert.ok(calls.some(v=>v[0]==="logo"),kind+" must retain the SG logo");
-  assert.ok(calls.some(v=>v[0]==="rect"&&v[1]===120&&v[2]===640&&v[3]===13&&v[4]===600),"red rail must align with title panel");
-  assert.ok(calls.some(v=>v[0]==="fill"&&v[1]==="SG HANDBALL NEUMÜNSTER"),"consistent header");
- }
+function bookendCanvasProbe(calls){
+ return {font:"",globalAlpha:1,save(){},restore(){},
+  fillRect(...a){calls.push(["rect",...a]);},
+  fillText(v,...a){calls.push(["fill",v,this.font,...a]);},
+  strokeText(v,...a){calls.push(["stroke",v,this.font,...a]);},
+  drawImage(){calls.push(["logo"]);},
+  measureText(v){return {width:v.length*(Number(this.font.match(/(\d+)px/)?.[1])||60)*.55};}
+ };
+}
+test("intro draws only the editable Edo headline over the original SG background, without a blue panel or fixed captions",()=>{
+ const calls=[],ctx=bookendCanvasProbe(calls),customTitle="TORFESTIVAL IN DER PESTALOZZISCHULE";
+ drawBookendScene(ctx,{kind:"intro",text:customTitle,phase:.5,logo:{naturalWidth:300,naturalHeight:300}});
+ const rects=calls.filter(v=>v[0]==="rect"),copy=calls.filter(v=>v[0]==="fill").map(v=>v[1]);
+ assert.deepEqual(rects,[["rect",120,433,650,9]],"intro keeps the existing red brand line but never paints a title panel or rail");
+ assert.ok(calls.some(v=>v[0]==="logo"),"SG logo remains visible");
+ assert.ok(copy.includes("SG HANDBALL NEUMÜNSTER"),"existing SG header remains visible");
+ assert.ok(!copy.some(v=>["SPIELTAG · SGHNMS","HANDBALL AUS NEUMÜNSTER","HANDBALL · SGHNMS"].includes(v)),"intro has no uneditable secondary captions");
+ const headline=calls.filter(v=>v[0]==="stroke"&&v[2].includes("SGHNMS Edo"));
+ assert.ok(headline.length,"headline must use the Edo font");
+ assert.equal(headline.map(v=>v[1]).join(" "),customTitle,"intro must render the user-selected headline");
+ assert.ok(headline.every(v=>v[3]===120),"headline aligns to the SG grid directly on the existing background");
+});
+test("outro keeps its previous title panel, rail and existing editorial captions",()=>{
+ const calls=[],ctx=bookendCanvasProbe(calls);
+ drawBookendScene(ctx,{kind:"outro",text:"DANKE FÜRS ZUSCHAUEN",phase:.5,logo:{naturalWidth:300,naturalHeight:300}});
+ assert.ok(calls.some(v=>v[0]==="rect"&&v[1]===120&&v[2]===640&&v[3]===840&&v[4]===600),"outro retains the panel");
+ assert.ok(calls.some(v=>v[0]==="rect"&&v[1]===120&&v[2]===640&&v[3]===13&&v[4]===600),"outro retains the red panel rail");
+ assert.ok(calls.some(v=>v[0]==="logo"),"outro retains SG logo");
+ assert.ok(calls.some(v=>v[0]==="fill"&&v[1]==="HANDBALL · SGHNMS"),"outro label stays unchanged");
+ assert.ok(calls.some(v=>v[0]==="fill"&&v[1]==="HANDBALL AUS NEUMÜNSTER"),"outro footer stays unchanged");
+ assert.ok(calls.some(v=>v[0]==="stroke"&&v[2].includes("SGHNMS Edo")),"outro still uses Edo");
 });
 test("UI expresses intro/outro durations in seconds rather than frames",async()=>{
  const html=await fs.readFile(new URL("../public/reels/index.html",import.meta.url),"utf8");
