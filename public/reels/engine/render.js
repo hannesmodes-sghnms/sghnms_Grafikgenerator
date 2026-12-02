@@ -227,7 +227,7 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
   if(r.background){ctx.drawImage(r.background,0,0,1080,1920);ctx.fillStyle="rgba(0,0,0,.25)";ctx.fillRect(0,0,1080,1920);}
   const transform=sceneTransform(s,at.phase,p.globalMotionIntensity);
   timings.paint2dMs+=performance.now()-tick;tick=performance.now();
-  if(r.dataModel)drawDataScene(ctx,r.dataModel,s.durationFrames===1?1:at.phase,{backgrounds:dataBackgrounds,backgroundPrepared:true,logos:r.dataLogos,durationSeconds:s.durationFrames/FPS});
+  if(r.dataModel)drawDataScene(ctx,r.dataModel,s.durationFrames===1?1:at.phase,{backgrounds:dataBackgrounds,backgroundPrepared:true,logos:r.dataLogos,durationSeconds:s.durationFrames/FPS,textStyles:s.dataTexts??{}});
   else if(r.parallax){r.parallax.draw(motionPhase(at.phase,s.motion.curve),s.motion.direction,s.motion.intensity*p.globalMotionIntensity*100,true,{focusX:s.layout.focusX,focusY:s.layout.focusY},(s.motion.depthIntensity??s.motion.intensity)*p.globalMotionIntensity*100);ctx.drawImage(r.glCanvas,0,0,1080,1920);parallaxFrames++;}
   else if(s.layout.type==="collage")animatedCollageRects(r.images.length,s,at.phase,p.globalMotionIntensity).forEach((box,i)=>paint(r.images[i],box,{mode:"cover",...transform}));
   else if(s.layout.composition||s.layout.mask||s.layout.motionBlur){
