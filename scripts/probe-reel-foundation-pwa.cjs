@@ -327,7 +327,7 @@ async function main(){
   console.log("SG_WRAPPED_OFFLINE_RESULT",JSON.stringify({explicit:true,chapters:3,partial:true,undo:true,redo:true,fullDecode:true,frames:30,originHits:0}));
   await host.locator('#projects li:has(> strong:text-is("Flow Offline CI"))').getByRole("button",{name:"Öffnen"}).click();
   await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("project-title").textContent==="Flow Offline CI"&&!s.getElementById("export-avc").disabled;});
-  assert.match(await host.locator("#flow-quality").textContent(),/3 Tore · Endstand und Spieluhr geprüft/);
+  assert.match(await host.locator("#flow-quality").textContent(),/1 vorverifizierte veröffentlichte Spielverläufe/);
   assert.equal(await host.locator("#flow-add").count(),0);
   assert.match(await host.locator("#scenes li").first().textContent(),/ZU KURZ FÜR EXPORT/);
   // A saved one-second flow must be rejected offline, not exported as a flicker.
