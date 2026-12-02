@@ -27,15 +27,24 @@ export function flowFacts(flow){
  return {maxDeficit:deficit,leadChanges,comeback:deficit>=3&&final.own>final.other};
 }
 
-// Keep every verified goal in the continuously running counter. Only editorial
-// key moments pause the game clock and add highlighted captions.
+// Keep every verified goal in the continuously running counter. The default
+// visualization pauses only at fixed game-clock checkpoints, not inferred stories.
 const distinctGoals=flow=>{
  const out=[];for(const g of flow.goals){if(out.at(-1)?.seconds===g.seconds)out[out.length-1]=g;else out.push(g);}return out;
 };
 const scoreAt=(flow,seconds)=>{const last=flow.goals.filter(g=>g.seconds<=seconds).at(-1);return {own:last?.own??0,other:last?.other??0};};
 export function flowCheckpoints(flow){
- const halftime=flow.seconds/2,times=new Set();for(let s=600;s<flow.seconds;s+=600)times.add(s);if(Number.isInteger(halftime)&&halftime>0&&halftime<flow.seconds)times.add(halftime);times.add(flow.seconds);
- return [...times].sort((a,b)=>a-b).map(seconds=>{const score=scoreAt(flow,seconds),half=seconds===halftime;return {seconds,...score,label:seconds===flow.seconds?"ENDSTAND":half?"HALBZEIT · "+Math.floor(seconds/60)+". MINUTE":Math.floor(seconds/60)+". MINUTE",kind:seconds===flow.seconds?"final":half?"halftime":"time"};});
+ const halftime=Math.floor(flow.seconds/2);
+ // Fixed checkpoints at 10/20/30/40/50 minutes only. Halftime wins a
+ // collision with a time checkpoint; the final wins over any other marker.
+ const times=[600,1200,1800,2400,3000].filter(s=>s<flow.seconds);
+ if(halftime>0&&halftime<flow.seconds)times.push(halftime);
+ times.push(flow.seconds);
+ return [...new Set(times)].sort((a,b)=>a-b).map(seconds=>{
+  const score=scoreAt(flow,seconds),kind=seconds===flow.seconds?"final":seconds===halftime?"halftime":"time";
+  const label=kind==="final"?"ENDSTAND":kind==="halftime"?"HALBZEIT":Math.floor(seconds/60)+". MINUTE";
+  return {seconds,...score,label,kind};
+ });
 }
 export function flowLeadChanges(flow){
  let lastLeader=0;const out=[];
@@ -57,26 +66,9 @@ export function flowEqualizers(flow){
  }
  return out;
 }
-const PRIORITY={"final":5,"halftime":4,"deficit":3,"equalizer":2,"lead-change":1};
-export function flowKeyMoments(flow){
- const moments=new Map();
- const add=s=>{
-  const previous=moments.get(s.seconds);
-  if(!previous||PRIORITY[s.kind]>PRIORITY[previous.kind])moments.set(s.seconds,{seconds:s.seconds,own:s.own,other:s.other,label:s.label,kind:s.kind});
- };
- for(const point of flowCheckpoints(flow))if(point.kind==="halftime"||point.kind==="final")add(point);
- for(const point of flowLeadChanges(flow))add(point);
- const deficit=flowDeficitMoment(flow);if(deficit)add(deficit);
- for(const point of flowEqualizers(flow))add(point);
- let result=[...moments.values()].sort((a,b)=>a.seconds-b.seconds);
- if(result.length>30){
-  // Never squeeze dozens of key moments below reading time. Keep the final,
-  // halftime, and strongest stories; choose remaining moments chronologically.
-  const ranked=[...result].sort((a,b)=>PRIORITY[b.kind]-PRIORITY[a.kind]||b.seconds-a.seconds).slice(0,30);
-  result=ranked.sort((a,b)=>a.seconds-b.seconds);
- }
- return result;
-}
+// The standard reel is a neutral moving result card. Narrative functions above
+// remain available as evidence for a future, separately designed editorial reel.
+export const flowKeyMoments=flow=>flowCheckpoints(flow);
 export const flowStops=flow=>flowKeyMoments(flow);
 // Running stretches are long enough to show score count-ups. Stops are the
 // readable visual highlights, not a series of jump-cut scoreboards.
@@ -86,8 +78,13 @@ function flowSegments(flow){
  return moments.map(moment=>{
   const count=unique.filter(g=>g.seconds>previous&&g.seconds<=moment.seconds).length;
   previous=moment.seconds;
-  return {...moment,travelSeconds:Math.max(.9,Math.min(3.2,count*.28)),holdSeconds:moment.kind==="final"?3.5:moment.kind==="halftime"?2.8:3};
+  return {...moment,travelSeconds:Math.max(1.25,Math.min(3.4,count*.2)),holdSeconds:moment.kind==="final"?3.5:moment.kind==="halftime"?2.4:2.2};
  });
+}
+export function minimumReadableFlowSeconds(flow){
+ const segments=flowSegments(flow);
+ const raw=segments.reduce((total,s)=>total+(s.kind==="final"?3:s.kind==="halftime"?2.2:1.9)+Math.max(.8,s.travelSeconds*.55),0);
+ return Math.min(90,Math.ceil(raw*2)/2);
 }
 export function recommendedFlowSeconds(flow){
  const raw=flowSegments(flow).reduce((sum,m)=>sum+m.travelSeconds+m.holdSeconds,0);
