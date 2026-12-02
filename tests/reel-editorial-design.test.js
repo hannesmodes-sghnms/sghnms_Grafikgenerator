@@ -35,6 +35,7 @@ test("opponent-related data reels use the local club-logo index",()=>{
  assert.match(renderer,/function matchupLogos\(y=850,size=300\)/);
  assert.doesNotMatch(renderer,/rgba\(255,255,255,\.96\)/);
  assert.match(render,/cropAlpha:true/);
+ assert.match(render,/removeOpaqueWhiteEdge:true/);
  for(const type of ["match-flow","result","opponent-check","upcoming-opponent"])assert.ok(renderer.includes(type));
 });
 
