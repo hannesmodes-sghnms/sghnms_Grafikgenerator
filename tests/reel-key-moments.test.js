@@ -21,17 +21,33 @@ test("key moments exclude all ordinary periodic score markers",()=>{
  assert.ok(key.some(x=>x.kind==="halftime"));
  assert.deepEqual(flowStops(flow),key);
 });
-test("recommended duration gives each selected key moment three seconds",()=>{
- const key=flowKeyMoments(flow),duration=recommendedFlowSeconds(flow);
- assert.equal(duration,key.length*3);
+test("score continues through all real goals and pauses with text only on key moments",()=>{
+ const key=flowKeyMoments(flow),duration=recommendedFlowSeconds(flow),initial=editorialFlowAt(flow,0,duration);
+ assert.ok(duration>=key.length*3,"travel time is added to readable holds");
+ assert.equal(initial.own,0);
+ assert.equal(initial.other,0);
+ assert.equal(initial.active,null,"counter starts without key-moment text");
+ assert.equal(initial.stops.length,key.length);
  for(let i=0;i<key.length;i++){
-  const phase=(i+.5)/key.length,shown=editorialFlowAt(flow,phase,duration);
-  assert.equal(shown.seconds,key[i].seconds);
-  assert.equal(shown.own,key[i].own);
-  assert.equal(shown.other,key[i].other);
-  assert.equal(shown.active.kind,key[i].kind);
+  const stop=initial.stops[i];
+  const traveling=editorialFlowAt(flow,(stop.start+stop.arrival)/2,duration);
+  assert.equal(traveling.active,null,"ordinary scores must not show a caption");
+  assert.ok(traveling.seconds>=stop.previous&&traveling.seconds<=stop.seconds);
+  const holding=editorialFlowAt(flow,(stop.arrival+stop.end)/2,duration);
+  assert.equal(holding.seconds,key[i].seconds);
+  assert.equal(holding.own,key[i].own);
+  assert.equal(holding.other,key[i].other);
+  assert.equal(holding.active.kind,key[i].kind);
+  assert.ok((stop.end-stop.arrival)*duration>=2.7,"default hold must be readable");
  }
- assert.equal(editorialFlowAt(flow,1,duration).active.kind,"final");
+ const from=initial.stops[0],mid=editorialFlowAt(flow,from.start+(from.arrival-from.start)*.65,duration);
+ assert.equal(mid.own,0);
+ assert.ok(mid.other>=1&&mid.other<=3,"travel shows real intermediate score rather than a jump cut");
+ const final=editorialFlowAt(flow,1,duration);
+ assert.equal(final.active.kind,"final");
+ assert.equal(final.seconds,flow.seconds);
+ assert.equal(final.own,5);
+ assert.equal(final.other,4);
 });
 test("production uses untouched logo image and editable data captions",async()=>{
  const render=await fs.readFile(new URL("../public/reels/engine/render.js",import.meta.url),"utf8");
