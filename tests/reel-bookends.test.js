@@ -64,5 +64,9 @@ test("UI expresses intro/outro durations in seconds rather than frames",async()=
  for(const old of ["intro-frames","outro-frames"])assert.ok(!html.includes('id="'+old+'"'));
  assert.ok(html.includes('Intro-Dauer (Sekunden)')&&html.includes('Outro-Dauer (Sekunden)'));
  assert.ok(app.includes('secondsToFrames($(k+"-seconds").value'));
+ assert.ok(app.includes('String((p.bookends?.[k]?.frames??(k==="intro"?60:75))/FPS)'),"new projects must display valid 2.0s/2.5s defaults, not NaN");
+ assert.ok(!html.includes('id="intro-seconds" type="number" min="0.2" max="6" step="0.1" value="2" required'));
+ assert.ok(!html.includes('id="outro-seconds" type="number" min="0.2" max="6" step="0.1" value="2.5" required'));
+ assert.ok(html.includes('id="intro-enabled"')&&html.includes('id="outro-enabled"'),"both bookends remain independently optional");
  assert.ok(app.includes('if(p.bookends?.intro)item(')&&app.includes('if(p.bookends?.outro)item('));
 });
