@@ -1,7 +1,6 @@
 import {readMatches,readFlow} from "../../reel-poc/data/data-core.js";
 import {adaptCatalog,freezeData,normalizeDataSnapshot} from "./data-catalog.js";
 import {normalizeFrozenFlow} from "./match-flow.js";
-import {teamGroup} from "./data-periods.js";
 const ROOT="/sghnms_analytics/data/";
 async function readJson(path,fetcher){
  const r=await fetcher(ROOT+path,{cache:"no-store",credentials:"omit",redirect:"error",signal:AbortSignal.timeout(15000)});
@@ -12,7 +11,7 @@ async function readJson(path,fetcher){
 const goodClock=q=>q?.analyticsEligible===true&&q.eventScoreMatchesOfficial===true&&q.durationMatchesExpected===true&&Number.isSafeInteger(q.expectedDurationSeconds)&&q.expectedDurationSeconds>0&&q.expectedDurationSeconds===q.eventDurationSeconds&&["verified","warning"].includes(q.status);
 export async function fetchVerifiedFlow(selected,{online=navigator.onLine,fetcher=fetch}={}){
  if(!online)throw Error("Neue Torverläufe benötigen eine Online-Prüfung. Gespeicherte Projekte bleiben offline nutzbar.");
- if(!selected||!/^\d{1,20}$/.test(selected.id)||!teamGroup(selected.team,"senior"))throw Error("Nur Seniorenspiele sind für Torverläufe freigegeben.");
+ if(!selected||!/^\d{1,20}$/.test(selected.id))throw Error("Ungültige Spielauswahl für den Torverlauf.");
  // Fresh index, never a cached or user-supplied permission. Check exact
  // aggregate identity and current quality before requesting a detail URL.
  const raw=await readJson("matches.json",fetcher),catalog=adaptCatalog("results",raw),row=catalog.rows.find(r=>r.id===selected.id);
