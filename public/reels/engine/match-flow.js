@@ -78,15 +78,19 @@ function flowSegments(flow){
  return moments.map(moment=>{
   const count=unique.filter(g=>g.seconds>previous&&g.seconds<=moment.seconds).length;
   previous=moment.seconds;
-  return {...moment,travelSeconds:Math.max(1.25,Math.min(3.4,count*.2)),holdSeconds:moment.kind==="final"?3.5:moment.kind==="halftime"?2.4:2.2};
+  // A dense score interval must receive time *between* checkpoints, too.
+  // Allow at least 120 ms per distinct goal timestamp; sparse intervals
+  // still need sufficient time for the game clock to visibly advance.
+  const minTravelSeconds=Math.max(.85,count*.12);
+  const travelSeconds=Math.max(minTravelSeconds,Math.max(1.25,Math.min(3.4,count*.2)));
+  const minHoldSeconds=moment.kind==="final"?3:moment.kind==="halftime"?2.2:2;
+  const holdSeconds=moment.kind==="final"?3.5:moment.kind==="halftime"?2.4:2.2;
+  return {...moment,minTravelSeconds,travelSeconds,minHoldSeconds,holdSeconds};
  });
 }
 export function minimumReadableFlowSeconds(flow){
- const segments=flowSegments(flow);
- const raw=segments.reduce((total,s)=>total+(s.kind==="final"?3:s.kind==="halftime"?2.2:1.9)+Math.max(.8,s.travelSeconds*.55),0);
- // Prevent manually shortened high-scoring games from collapsing the running
- // goal sequence, even if the static marker holds would still fit.
- return Math.min(90,Math.ceil(Math.max(raw,recommendedFlowSeconds(flow)*.8)*2)/2);
+ const raw=flowSegments(flow).reduce((sum,m)=>sum+m.minTravelSeconds+m.minHoldSeconds,0);
+ return Math.min(90,Math.max(3,Math.ceil(raw*2)/2));
 }
 export function recommendedFlowSeconds(flow){
  const raw=flowSegments(flow).reduce((sum,m)=>sum+m.travelSeconds+m.holdSeconds,0);
@@ -94,16 +98,24 @@ export function recommendedFlowSeconds(flow){
 }
 function editorialSchedule(flow,durationSeconds){
  const segments=flowSegments(flow),duration=Math.max(.1,Number(durationSeconds)||recommendedFlowSeconds(flow));
- const originalTravel=segments.reduce((n,s)=>n+s.travelSeconds,0),originalHold=segments.reduce((n,s)=>n+s.holdSeconds,0);
- const total=originalTravel+originalHold;
- // On manually shortened scenes the stops remain more important than transit.
- const holdBudget=duration>=total?originalHold+(duration-total)*.65:duration*.76;
- const travelBudget=duration-holdBudget;
+ const idealTravel=segments.reduce((n,s)=>n+s.travelSeconds,0),idealHold=segments.reduce((n,s)=>n+s.holdSeconds,0);
+ const idealTotal=idealTravel+idealHold;
+ const minTotal=segments.reduce((n,s)=>n+s.minTravelSeconds+s.minHoldSeconds,0);
+ // At the minimum duration BOTH the running goals AND the red markers retain
+ // their own floor. Do not spend 76% of a short clip on holds while rushing
+ // through dozens of goals in the remaining 24%.
+ const ratio=Math.max(0,Math.min(1,(duration-minTotal)/Math.max(1e-8,idealTotal-minTotal)));
+ // Only invalid under-minimum previews are compressed; export rejects these.
+ const squeeze=duration<minTotal?duration/minTotal:1;
+ const extra=Math.max(0,duration-idealTotal);
  const timeline=[];let elapsed=0,previous=0;
- for(const s of segments){
-  const move=s.travelSeconds/originalTravel*travelBudget,hold=s.holdSeconds/originalHold*holdBudget;
+ for(const stop of segments){
+  const move=(stop.minTravelSeconds+(stop.travelSeconds-stop.minTravelSeconds)*ratio)*squeeze+
+   extra*.85*stop.travelSeconds/idealTravel;
+  const hold=(stop.minHoldSeconds+(stop.holdSeconds-stop.minHoldSeconds)*ratio)*squeeze+
+   extra*.15*stop.holdSeconds/idealHold;
   const start=elapsed/duration,arrival=(elapsed+move)/duration,end=(elapsed+move+hold)/duration;
-  timeline.push({...s,previous,start,arrival,end});elapsed+=move+hold;previous=s.seconds;
+  timeline.push({...stop,previous,start,arrival,end});elapsed+=move+hold;previous=stop.seconds;
  }
  return timeline;
 }
