@@ -358,7 +358,11 @@ async function main(){
   assert.equal(hits.length,before);
   console.log("VERIFIED_FLOW_OFFLINE_RESULT",JSON.stringify({reopen:true,rejectsUnreadable:true,fullDecode:true,frames:flowFrames,originHits:0}));
   // Preserve the verified flow and add a table and an official result from separate frozen sources.
-  integrated.once("dialog",d=>d.accept());await host.locator("#data-detach").click();await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("status").textContent==="Datenszenen unabhängig eingefroren."&&!s.getElementById("files").disabled;});
+  // Unified CountUp freezes the verified source inside the scene already.
+  // No shared data state exists yet; a standings snapshot can be frozen next.
+  const standaloneFlow=await integrated.evaluate(async base=>{const api=await import(base+"/reels/storage/projects.js");const row=(await api.listProjects()).find(x=>x.title==="Flow Offline CI");return (await api.getProject(row.projectId)).project;},prefix);
+  assert.equal(standaloneFlow.dataSnapshot,null);
+  assert.equal(standaloneFlow.scenes[0].dataView.snapshot.flow.goals.length,3);
   await host.locator("#data-kind").selectOption("standings");await host.locator("#data-group").selectOption("");await host.locator("#data-team").selectOption("");
   integrated.once("dialog",d=>d.accept());await host.locator("#data-freeze").click();await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("status").textContent==="Datenstand im Projekt eingefroren."&&!s.getElementById("data-scene-add").disabled;});
   await host.locator("#data-scene-view").selectOption("standings-line");await host.locator("#data-scene-key").selectOption("86805:1");await host.locator("#data-scene-frames").fill("1");await host.locator("#data-scene-add").click();await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("status").textContent==="Datenszene hinzugefügt."&&s.querySelectorAll("#scenes li").length===2&&!s.getElementById("files").disabled;});
