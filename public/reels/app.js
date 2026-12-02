@@ -528,7 +528,7 @@ function dataControls(){
   const bookends={};
   for(const k of ["intro","outro"]){
    if(!$(k+"-enabled").checked)continue;
-   const text=$(k+"-text").value.trim()||(k==="intro"?"SPIELTAG":"SG HANDBALL NEUMÜNSTER");
+   const text=$(k+"-text").value.trim()||(k==="intro"?"SPIELTAG":"BIS ZUM NÄCHSTEN SPIEL");
    const frames=secondsToFrames($(k+"-seconds").value,k==="intro"?"Intro-Dauer":"Outro-Dauer");
    if(frames<6||frames>180)throw Error((k==="intro"?"Intro":"Outro")+" muss zwischen 0,2 und 6 Sekunden dauern.");
    bookends[k]={text,frames};
@@ -683,7 +683,7 @@ function dataControls(){
   $("duration").textContent="· "+(t.totalFrames/30).toLocaleString("de-DE")+" s";
   for(const k of ["intro","outro"]){
    $(k+"-enabled").checked=!!p.bookends?.[k];
-   $(k+"-text").value=p.bookends?.[k]?.text??(k==="intro"?"SPIELTAG":"SG HANDBALL NEUMÜNSTER");
+   $(k+"-text").value=p.bookends?.[k]?.text??(k==="intro"?"SPIELTAG":"BIS ZUM NÄCHSTEN SPIEL");
    $(k+"-seconds").value=String(p.bookends?.[k]?.frames/FPS??(k==="intro"?2:2.5));
   }
   $("brand-logo").checked=p.branding?.logo??false;$("brand-team").value=p.branding?.team??"";for(const k of ["opponent","sponsor"]){$("brand-"+k+"-file").value="";$("brand-"+k+"-remove").checked=false;$("brand-"+k+"-state").textContent=p.branding?.[k+"Logo"]?"Lokales Logo gespeichert.":"Kein Logo gespeichert.";}for(const k of ["claim","sponsor","opponent"])$("brand-"+k).value=p.branding?.[k]??"";$("brand-x").value=p.branding?.x??72/1080;$("brand-y").value=p.branding?.y??260/1920;$("brand-scale").value=p.branding?.scale??1;$("brand-background").value=p.branding?(p.branding.background??"#20385b"):"#001f44";$("brand-accent").value=p.branding?(p.branding.accent??"#cf3d48"):"#bf0b0f";$("export-quality").value=p.output.quality;$("export-codec").value=p.output.codecPreference;
