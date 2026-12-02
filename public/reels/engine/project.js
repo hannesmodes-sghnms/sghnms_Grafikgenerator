@@ -37,8 +37,23 @@ function readOverlays(input){
  unique(overlays.map(o=>o.id),"overlay ID");
  return overlays;
 }
+// Local editorial overrides for system-generated data captions. A missing text
+// keeps its dynamic value (scores, times and opponent names are not frozen).
+function readDataTexts(input){
+ if(input===undefined)return {};
+ const raw=object(input,Array.from({length:80},(_,i)=>"text-"+(i+1)).concat(["club","headline","matchup","score","clock","moment"]),"data texts");
+ const out={};
+ for(const [key,value] of Object.entries(raw)){
+  const item=object(value,["text","font","size"],"data text override");
+  const font=choice(item.font,["Edo","Bebas Neue"],"data text font");
+  const size=number(item.size,12,350,"data text size");
+  const override={font,size,...(item.text===undefined?{}:{text:text(item.text,500,"data text",true)})};
+  out[key]=override;
+ }
+ return out;
+}
 function readScene(raw,media,snapshot){
- const s=object(raw,["id","durationFrames","enabled","locked","mediaRefs","layout","motion","transitionOut","trim","originalAudioEnabled","audioSettings","soundEffect","textOverlays","manualOverrides","dataView"],"scene");
+ const s=object(raw,["id","durationFrames","enabled","locked","mediaRefs","layout","motion","transitionOut","trim","originalAudioEnabled","audioSettings","soundEffect","textOverlays","manualOverrides","dataView","dataTexts"],"scene");
  const refs=unique(array(s.mediaRefs,4,"media references").map(x=>id(x,"media reference")),"scene media reference");
  const dataView=s.dataView===undefined?null:normalizeDataView(s.dataView,snapshot);
  if(dataView?refs.length!==0:!refs.length||refs.some(x=>!media.has(x)))fail("Missing or incompatible scene media reference");
@@ -71,8 +86,10 @@ function readScene(raw,media,snapshot){
  if(s.audioSettings!==undefined){if(!video)fail("Image cannot have audio settings");const a=object(s.audioSettings,["volume","fadeInFrames","fadeOutFrames"],"audio settings");audioSettings={volume:number(a.volume,0,1,"audio volume"),fadeInFrames:integer(a.fadeInFrames,0,30,"audio fade in"),fadeOutFrames:integer(a.fadeOutFrames,0,30,"audio fade out")};if(JSON.stringify(audioSettings)===JSON.stringify(DEFAULT_AUDIO))audioSettings=null;}
  let soundEffect=null;if(s.soundEffect!==undefined){const a=object(s.soundEffect,["type","volume","duck"],"sound effect");const type=choice(a.type,["click","swoosh"],"sound effect type");soundEffect={type,volume:number(a.volume,0,1,"effect volume"),duck:number(a.duck,0,1,"effect ducking")};}
  const overlays=readOverlays(s.textOverlays);
+  const dataTexts=dataView?readDataTexts(s.dataTexts):{};
+  if(!dataView&&s.dataTexts!==undefined)fail("Only data scenes accept data text overrides");
  const overrides=unique(array(s.manualOverrides,8,"manual overrides").map(x=>choice(x,["duration","media","layout","motion","transition","trim","audio","text"],"manual override")),"override");
- return {id:id(s.id,"scene ID"),durationFrames,enabled:bool(s.enabled,"enabled"),locked:bool(s.locked,"locked"),mediaRefs:refs,...(dataView?{dataView}:{}),layout:{type:layoutType,focusX:number(layout.focusX,0,1,"focus x"),focusY:number(layout.focusY,0,1,"focus y"),...(zoom===1?{}:{zoom}),...(background==="sg"?{}:{background}),...(composition==="full"?{}:{composition}),...(mask==="none"?{}:{mask}),...(motionBlur?{motionBlur}:{})},motion:{type:motionType,direction,intensity,...(motionType==="parallax"&&depthIntensity!==intensity?{depthIntensity}:{}),...(curve==="smooth"?{}:{curve})},transitionOut:{type:transitionType},trim,originalAudioEnabled,...(audioSettings?{audioSettings}:{}),...(soundEffect?{soundEffect}:{}),textOverlays:overlays,manualOverrides:overrides};
+ return {id:id(s.id,"scene ID"),durationFrames,enabled:bool(s.enabled,"enabled"),locked:bool(s.locked,"locked"),mediaRefs:refs,...(dataView?{dataView}:{}),layout:{type:layoutType,focusX:number(layout.focusX,0,1,"focus x"),focusY:number(layout.focusY,0,1,"focus y"),...(zoom===1?{}:{zoom}),...(background==="sg"?{}:{background}),...(composition==="full"?{}:{composition}),...(mask==="none"?{}:{mask}),...(motionBlur?{motionBlur}:{})},motion:{type:motionType,direction,intensity,...(motionType==="parallax"&&depthIntensity!==intensity?{depthIntensity}:{}),...(curve==="smooth"?{}:{curve})},transitionOut:{type:transitionType},trim,originalAudioEnabled,...(audioSettings?{audioSettings}:{}),...(soundEffect?{soundEffect}:{}),textOverlays:overlays,...(Object.keys(dataTexts).length?{dataTexts}:{}),manualOverrides:overrides};
 }
 // Only small, locally generated PNG logo derivatives. No SVG, remote URL,
 // project media reference or original file is embedded here.
