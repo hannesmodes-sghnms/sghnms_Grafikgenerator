@@ -109,8 +109,8 @@ export function prepareDataView(snapshot,raw){
  }
  const rows=snapshot.rows,base={view,title:sceneTitle(view),scope:snapshot.filter.scope,source:snapshot.source,generatedAt:snapshot.generatedAt,filter:snapshot.filter};
  if(snapshot.kind==="standings"){
-  const standing=rows.find(r=>r.key===view.key),points=standing.dateHistory.map(p=>({...p,day:calendarDay(p.date)})),tracks=leagueTracks(standing.leagueSnapshots??[]);
-  const firstDay=Math.min(points[0].day,...tracks.flatMap(t=>t.points.slice(0,1).map(p=>p.day)));
+  const standing=rows.find(r=>r.key===view.key),points=standing.dateHistory.map(p=>({...p,day:calendarDay(p.date)})),firstDay=points[0].day,lastDay=points.at(-1).day;
+  const tracks=leagueTracks(standing.leagueSnapshots??[]).map(t=>({...t,points:t.points.filter(p=>p.day>=firstDay&&p.day<=lastDay)})).filter(t=>t.points.length);
   return {...base,standing:{...standing,points,tracks,firstDay,lastDay:points.at(-1).day,teamCount:Math.max(...points.map(p=>p.teamCount)),historyAvailable:tracks.length>=2}};
  }
  if(view.type==="opponent-check"){
