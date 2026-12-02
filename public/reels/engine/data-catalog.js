@@ -4,6 +4,7 @@ import {resultCatalog,cacheCatalog,restoreCatalog} from "../../reel-poc/data/dat
 import {normalizeFrozenFlow} from "./match-flow.js";
 import {GROUPS,teamGroup} from "./data-periods.js";
 import {readStandings} from "../../reel-poc/data/standings-core.js";
+import {leagueArchiveFromPayload,mergeLeagueArchive,normalizeLeagueArchive} from "./league-history.js";
 export const DATA_VERSION=1,DATA_LIMIT=500000;
 export const DATA_FILES=Object.freeze({results:"matches.json",standings:"standings.json"});
 const fail=m=>{throw Error(m);};
@@ -30,6 +31,19 @@ function withDateHistories(normalized,rows,generatedAt){
  const sources=new Map(rows.map(p=>[p.key,p.dateHistory]));
  return normalized.map(p=>{const points=readDateHistory(sources.get(p.key),p,generatedAt);return points?{...p,dateHistory:points}:p;});
 }
+function withLeagueSnapshots(normalized,rows,generatedAt){
+ const sources=new Map(rows.map(p=>[p.key,p.leagueSnapshots]));
+ return normalized.map(p=>{
+  const raw=sources.get(p.key);
+  if(raw===undefined)return p; // older frozen projects remain valid
+  const samples=normalizeLeagueArchive({schema:1,phases:{[p.key]:raw}}).phases[p.key],last=samples.at(-1);
+  if(samples.some(s=>Date.parse(s.observedAt)>Date.parse(generatedAt)))fail("Tabellenbeobachtung liegt nach eingefrorenem Datenstand.");
+  // A full current league table must agree with the official SG table rank.
+  const current=last?.date===berlinDataDay(generatedAt)?last.teams.find(t=>t[0]===p.teamId):null;
+  if(current&&(current[2]!==p.current.position||current[3]!==p.current.points))fail("Konflikt zwischen Ligaarchiv und aktuellem Tabellenstand.");
+  return {...p,leagueSnapshots:samples};
+ });
+}
 const plain=(v,keys)=>v&&typeof v==="object"&&!Array.isArray(v)&&Object.getPrototypeOf(v)===Object.prototype&&Object.keys(v).every(k=>keys.includes(k));
 function checkRows(kind,generatedAt,rows){
  if(!kindOK(kind)||!timestamp(generatedAt)||!Array.isArray(rows)||!rows.length)fail("Ungültiger oder leerer Datenstand.");
@@ -50,13 +64,13 @@ function checkRows(kind,generatedAt,rows){
  const payload={generatedAt,teams:rows.map(p=>({teamId:p.teamId,team:{label:p.team},phases:[{phaseId:p.phaseId,phaseName:p.phaseName,competition:p.competition,competitionScope:"league",statsRelevant:true,teamCount:p.teamCount,currentRound:p.current?.round,current:p.current,history:p.points}]}))};
  const normalized=readStandings(payload);
  if(normalized.rejected||normalized.phases.length!==rows.length)fail("Ungültige lokale Tabellenhistorie.");
- return withDateHistories(normalized.phases,rows,generatedAt);
+ return withLeagueSnapshots(withDateHistories(normalized.phases,rows,generatedAt),rows,generatedAt);
 }
 export function normalizeCatalog(raw){
  if(!plain(raw,["schema","kind","generatedAt","rows"])||raw.schema!==DATA_VERSION)fail("Ungültige Katalogversion.");
  return {schema:DATA_VERSION,kind:raw.kind,generatedAt:raw.generatedAt,rows:checkRows(raw.kind,raw.generatedAt,raw.rows)};
 }
-export function adaptCatalog(kind,payload){
+export function adaptCatalog(kind,payload,archive=null){
  if(!kindOK(kind)||!timestamp(payload?.generatedAt))fail("Ungültiger Datenstand.");
  if(kind==="results"){
   if(!Array.isArray(payload.matches)||payload.matches.length>20000)fail("Ungültiger Ergebnisexport.");
@@ -72,7 +86,13 @@ export function adaptCatalog(kind,payload){
  const c=readStandings(payload);
  if(c.rejected)fail("Widersprüchliche Ligaphasen.");
  const dated=payload.teams.flatMap(t=>(t.phases??[]).map(p=>({key:String(t.teamId)+":"+String(p.phaseId),dateHistory:p.dateHistory})));
- return normalizeCatalog({schema:DATA_VERSION,kind,generatedAt:c.generatedAt,rows:withDateHistories(c.phases,dated,c.generatedAt)});
+ let withDated=withDateHistories(c.phases,dated,c.generatedAt);
+ // The complete table at the current published timestamp is an actual
+ // observation; older dates come only from the public revision archive.
+ let source;
+ try{source=mergeLeagueArchive(archive??{schema:1,phases:{}},[leagueArchiveFromPayload(payload)]);}catch{source=null;}
+ if(source)withDated=withDated.map(row=>({...row,leagueSnapshots:(source.phases[row.key]??[]).filter(s=>Date.parse(s.observedAt)<=Date.parse(c.generatedAt))}));
+ return normalizeCatalog({schema:DATA_VERSION,kind,generatedAt:c.generatedAt,rows:withDated});
 }
 export function normalizeFilter(kind,raw={}){
  if(!plain(raw,["scope","teamId","from","to","group","last"]))fail("Ungültiger Datenfilter.");
