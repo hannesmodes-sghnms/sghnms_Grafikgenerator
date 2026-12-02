@@ -19,7 +19,11 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
  let textIndex=0;
  function text(value,x,y,size=54,color=WHITE,width=936,align="left",key=null){
   const selectedKey=key??"text-"+(++textIndex),field=textStyles[selectedKey]??(selectedKey.startsWith("moment-")?textStyles.moment:null)??{},label=Object.hasOwn(field,"text")?field.text:String(value),font=field.font??"Bebas Neue",fontSize=field.size??size;
-  if(font==="Edo"){drawEdo(ctx,label,x,y,fontSize,width);return;}
+  if(font==="Edo"){
+   ctx.font='400 '+fontSize+'px "SGHNMS Edo"';ctx.fillStyle=WHITE;ctx.strokeStyle="#000000";
+   ctx.textAlign=align;ctx.textBaseline="middle";ctx.lineWidth=Math.max(2,fontSize*.065);ctx.lineJoin="round";
+   ctx.strokeText(label,x,y,width);ctx.fillText(label,x,y,width);return;
+  }
   ctx.font='700 '+fontSize+'px "SGHNMS Bebas"';ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline="middle";ctx.fillText(label,x,y,width);
  }
  function rect(x,y,w,h,color){if(w<=0||h<=0)return;ctx.fillStyle=color;ctx.fillRect(x,y,w,h);}
