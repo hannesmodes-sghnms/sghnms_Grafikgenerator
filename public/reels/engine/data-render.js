@@ -18,7 +18,7 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
  }
  let textIndex=0;
  function text(value,x,y,size=54,color=WHITE,width=936,align="left",key=null){
-  const field=textStyles[key??"text-"+(++textIndex)]??{},label=Object.hasOwn(field,"text")?field.text:String(value),font=field.font??"Bebas Neue",fontSize=field.size??size;
+  const selectedKey=key??"text-"+(++textIndex),field=textStyles[selectedKey]??(selectedKey.startsWith("moment-")?textStyles.moment:null)??{},label=Object.hasOwn(field,"text")?field.text:String(value),font=field.font??"Bebas Neue",fontSize=field.size??size;
   if(font==="Edo"){drawEdo(ctx,label,x,y,fontSize,width);return;}
   ctx.font='700 '+fontSize+'px "SGHNMS Bebas"';ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline="middle";ctx.fillText(label,x,y,width);
  }
@@ -57,7 +57,7 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
   matchupLogos(825,300);
   text(n(own)+" : "+n(other),540,1110,232,WHITE,650,"center","score");
   if(clock)text(clock,540,1260,74,MUTED,430,"center","clock");
-  if(status){const y=clock?1360:1305;rect(110,y,860,132,active?RED:"rgba(255,255,255,.14)");text(status,540,y+66,active?60:54,WHITE,800,"center","moment");}
+  if(status){const y=clock?1360:1305;rect(110,y,860,132,active?RED:"rgba(255,255,255,.14)");text(status,540,y+66,active?60:54,WHITE,800,"center",type==="match-flow"&&state.active?"moment-"+state.active.seconds:"moment");}
  }
  const label=model.upcoming?.team??(model.manual?(model.manual.original?"REDAKTIONELLE ÜBERSCHREIBUNG":"MANUELLE ANGABE"):model.pair?.team??model.standing?.team??model.match?.team??(model.filter.teamId?(model.bars?.[0]?.label??model.points?.[0]?.label??model.steps?.at(-1)?.bars?.[0]?.label??"MANNSCHAFT"):(GROUPS[model.filter.group]??"GESAMTE SG"))),team=model.upcoming?.team??model.pair?.team??model.match?.team??model.standing?.team??label,opponent=model.upcoming?.opponent??model.pair?.opponent??model.match?.opponent??"",opponentRelated=["upcoming-opponent","match-flow","opponent-check","result"].includes(type)&&!!opponent;
  text("SG HANDBALL NEUMÜNSTER",72,220,42,MUTED,816,"left","club");rect(72,266,816,10,RED);
