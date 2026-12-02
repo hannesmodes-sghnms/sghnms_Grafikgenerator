@@ -38,4 +38,5 @@ const comeback={seconds:3600,goals:[
 const deficit=flowDeficitMoment(comeback);assert.equal(deficit?.label,"3 TORE RÜCKSTAND");assert.equal(deficit?.seconds,1000);
 let deficitFrames=0;for(let i=0;i<=300;i++)if(editorialFlowAt(comeback,i/300,10).active?.kind==="deficit")deficitFrames++;
 assert.ok(deficitFrames>=25,"Maximum deficit needs a readable key-moment hold");
+const youthHalf=flowCheckpoints({seconds:3000,goals:[]}).find(x=>x.kind==="halftime");assert.equal(youthHalf?.seconds,1500);assert.equal(youthHalf?.label,"HALBZEIT · 25. MINUTE");
 assert.equal(flowCheckpoints({seconds:90,goals:[]}).length,1);console.log("EDITORIAL_FLOW_PASS");
