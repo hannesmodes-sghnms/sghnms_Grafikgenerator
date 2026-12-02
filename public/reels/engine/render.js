@@ -78,10 +78,28 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
  const assertCanvas=()=>{if(ctx.isContextLost?.()||canvas.width!==1080*scale||canvas.height!==1920*scale)throw Error("Canvas-Kontext verloren oder Größe verändert. Vorschau erneut öffnen; bei wiederholtem Fehler Browser neu starten.");};assertCanvas();
  const fonts=new Set([...p.scenes.filter(s=>s.enabled).flatMap(s=>s.textOverlays.map(o=>o.font)),...(p.cover.overlays??[]).map(o=>o.font)]);if(p.branding||p.bookends||p.scenes.some(s=>s.enabled&&s.dataView))fonts.add("Bebas Neue");if(p.scenes.some(s=>s.enabled&&s.dataView))fonts.add("Edo");
  if(fonts.has("Edo"))await loadEdo();if(fonts.has("Bebas Neue"))await loadBebas();
- const decodeLogo=async(src,{cropAlpha=false}={})=>{if(!src)return null;const image=new Image();image.src=src;await image.decode();if(cropAlpha&&image.naturalWidth&&image.naturalHeight){const temp=document.createElement("canvas");temp.width=image.naturalWidth;temp.height=image.naturalHeight;const x=temp.getContext("2d",{willReadFrequently:true});x.drawImage(image,0,0);const data=x.getImageData(0,0,temp.width,temp.height).data;let minX=temp.width,minY=temp.height,maxX=-1,maxY=-1;for(let y=0;y<temp.height;y++)for(let q=0;q<temp.width;q++)if(data[(y*temp.width+q)*4+3]>8){if(q<minX)minX=q;if(q>maxX)maxX=q;if(y<minY)minY=y;if(y>maxY)maxY=y;}if(maxX>=minX&&maxY>=minY)image.__contentBox={x:minX,y:minY,w:maxX-minX+1,h:maxY-minY+1};temp.width=1;temp.height=1;}return image;};
+ const decodeLogo=async(src,{cropAlpha=false,removeOpaqueWhiteEdge=false}={})=>{
+  if(!src)return null;let image=new Image();image.src=src;await image.decode();
+  if((cropAlpha||removeOpaqueWhiteEdge)&&image.naturalWidth&&image.naturalHeight){
+   const temp=document.createElement("canvas");temp.width=image.naturalWidth;temp.height=image.naturalHeight;const x=temp.getContext("2d",{willReadFrequently:true});x.drawImage(image,0,0);
+   let pixels=x.getImageData(0,0,temp.width,temp.height),data=pixels.data;
+   if(removeOpaqueWhiteEdge){
+    let hasTransparency=false;for(let i=3;i<data.length;i+=4)if(data[i]<250){hasTransparency=true;break;}
+    if(!hasTransparency){
+     const w=temp.width,h=temp.height,seen=new Uint8Array(w*h),queue=new Int32Array(w*h),white=i=>data[i*4]>=238&&data[i*4+1]>=238&&data[i*4+2]>=238, push=p=>{if(p<0||p>=seen.length||seen[p]||!white(p))return;seen[p]=1;queue[tail++]=p;};let head=0,tail=0;
+     for(let q=0;q<w;q++){push(q);push((h-1)*w+q);}for(let y=1;y<h-1;y++){push(y*w);push(y*w+w-1);}
+     while(head<tail){const p=queue[head++],px=p%w,py=Math.floor(p/w);if(px)push(p-1);if(px<w-1)push(p+1);if(py)push(p-w);if(py<h-1)push(p+w);}
+     if(tail){for(let p=0;p<seen.length;p++)if(seen[p])data[p*4+3]=0;x.putImageData(pixels,0,0);const cleaned=new Image();cleaned.src=temp.toDataURL("image/png");await cleaned.decode();image=cleaned;pixels=x.getImageData(0,0,temp.width,temp.height);data=pixels.data;}
+    }
+   }
+   if(cropAlpha){let minX=temp.width,minY=temp.height,maxX=-1,maxY=-1;for(let y=0;y<temp.height;y++)for(let q=0;q<temp.width;q++)if(data[(y*temp.width+q)*4+3]>8){if(q<minX)minX=q;if(q>maxX)maxX=q;if(y<minY)minY=y;if(y>maxY)maxY=y;}if(maxX>=minX&&maxY>=minY)image.__contentBox={x:minX,y:minY,w:maxX-minX+1,h:maxY-minY+1};}
+   temp.width=1;temp.height=1;
+  }
+  return image;
+ };
  const logo=await decodeLogo(p.branding?.logo?new URL("../../assets/club-logos/overrides/1yrb3n9.png",import.meta.url).href:null),opponentLogo=await decodeLogo(p.branding?.opponentLogo),sponsorLogo=await decodeLogo(p.branding?.sponsorLogo);
  const hasData=p.scenes.some(s=>s.enabled&&s.dataView),clubLogoIndex=hasData?await loadClubLogoIndex().catch(()=>null):null,dataSgLogo=hasData?await decodeLogo(new URL("../../assets/club-logos/overrides/1yrb3n9.png",import.meta.url).href,{cropAlpha:true}):null,dataLogoImages=new Map();
- const dataOpponentLogo=async model=>{const identity=opponentIdentity(model),src=identity?clubLogoUrl(clubLogoIndex,identity):null;if(!src)return null;if(!dataLogoImages.has(src))dataLogoImages.set(src,decodeLogo(src,{cropAlpha:true}).catch(()=>null));return dataLogoImages.get(src);};
+ const dataOpponentLogo=async model=>{const identity=opponentIdentity(model),src=identity?clubLogoUrl(clubLogoIndex,identity):null;if(!src)return null;if(!dataLogoImages.has(src))dataLogoImages.set(src,decodeLogo(src,{cropAlpha:true,removeOpaqueWhiteEdge:true}).catch(()=>null));return dataLogoImages.get(src);};
  const needsBrandBackground=p.scenes.some(s=>s.enabled&&(s.layout.background??"sg")==="sg")||!!p.bookends?.intro||!!p.bookends?.outro,dataBackgrounds=needsBrandBackground?await Promise.all([
   decodeLogo(new URL("../../assets/canva/slide-bg.png",import.meta.url).href),
   decodeLogo(new URL("../../assets/sghnms_images/sghnms_bg.png",import.meta.url).href)
