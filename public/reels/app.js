@@ -13,7 +13,7 @@ import {sceneNeedsDepth,depthDimensions} from "./engine/depth-artifact.js";
 import {assessDepthArtifact,recommendDepthFrames,recommend2DMotion,guidanceText} from "./engine/depth-guidance.js";
 import {depthQualityLabel} from "./engine/depth-quality.js";
 import {makePreset,applyPreset} from "./engine/presets.js";
-import {DATA_VIEWS,dataViewOptions,dataViewKeys,MANUAL_METRICS,manualOriginal,createManualView,dataViewUsesSnapshot,dataViewSnapshot,detachDataViews} from "./engine/data-motion.js";
+import {DATA_VIEWS,dataViewOptions,dataViewKeys,MANUAL_METRICS,manualOriginal,createManualView,dataViewUsesSnapshot,dataViewSnapshot,detachDataViews,prepareDataView,recommendedStandingSeconds} from "./engine/data-motion.js";
 import {flowFacts,recommendedFlowSeconds,minimumReadableFlowSeconds,flowKeyMoments} from "./engine/match-flow.js";
 import {planMatchCountup} from "./engine/match-countup.js";
 import {flowSnapshotsForSelection} from "./engine/flow-catalog.js";
@@ -231,6 +231,9 @@ export async function start({root=document,packVersion=document.querySelector('m
  function syncAdvancedMatchCountup(){
   const snap=current?.project.dataSnapshot,flow=snap?.flow;
   if($("data-scene-view").value==="result"&&flow?.matchId===$("data-scene-key").value)$("data-scene-frames").value=String(recommendedFlowSeconds(flow));
+   if($("data-scene-view").value==="standings-line"&&snap){
+    try{const model=prepareDataView(snap,{type:"standings-line",key:$("data-scene-key").value});$("data-scene-frames").value=String(recommendedStandingSeconds(model.standing));}catch{}
+   }
  }
  $("data-scene-view").onchange=()=>{viewSelect("data-scene");syncAdvancedMatchCountup();};
  $("data-scene-key").onchange=syncAdvancedMatchCountup;
@@ -433,9 +436,13 @@ function dataControls(){
   $("scene-save").textContent=s.trim?"Ausschnitt speichern":s.dataView?"Datenszene speichern":"Szene speichern";
   $("scene-frames").value=s.durationFrames;$("scene-frames").max=s.trim?Math.min(MAX_FRAMES,m.sourceFrames-s.trim.startFrame):MAX_FRAMES;if(s.dataView)$("scene-data-seconds").value=String(s.durationFrames/FPS);
   const flow=s.dataView?.type==="match-flow"?(s.dataView.snapshot?.flow??current.project.dataSnapshot?.flow):null;
-  const suggested=flow&&flow.matchId===s.dataView.key?recommendedFlowSeconds(flow):null;
+  let standing=null;
+   if(s.dataView?.type==="standings-line"){
+    try{standing=prepareDataView(dataViewSnapshot(s.dataView,current.project.dataSnapshot),s.dataView).standing;}catch{}
+   }
+   const suggested=flow&&flow.matchId===s.dataView.key?recommendedFlowSeconds(flow):standing?recommendedStandingSeconds(standing):null;
   $("scene-flow-timing-hint").hidden=suggested===null;$("scene-flow-timing-apply").hidden=suggested===null;
-  $("scene-flow-timing-hint").textContent=suggested===null?"":"Neutraler Spielverlauf: "+flowKeyMomentCount(flow)+" feste Zeitmarker, CountUp dazwischen. Empfehlung: "+suggested.toLocaleString("de-DE")+" s (Minimum für lesbaren Export: "+minimumReadableFlowSeconds(flow).toLocaleString("de-DE")+" s)."+(s.durationFrames/FPS<minimumReadableFlowSeconds(flow)?" Achtung: Diese Szene ist zu kurz und kann so nicht exportiert werden.":"");
+  $("scene-flow-timing-hint").textContent=suggested===null?"":standing?"Tabellenverlauf mit belegten Rangwechseln, kurzen Haltepunkten und abschließender Gesamtansicht. Empfohlen: "+suggested.toLocaleString("de-DE")+" s."+(s.durationFrames/FPS<suggested?" Bei kürzerer Dauer sind Änderungen schwerer lesbar.":""):"Neutraler Spielverlauf: "+flowKeyMomentCount(flow)+" feste Zeitmarker, CountUp dazwischen. Empfehlung: "+suggested.toLocaleString("de-DE")+" s (Minimum für lesbaren Export: "+minimumReadableFlowSeconds(flow).toLocaleString("de-DE")+" s)."+(s.durationFrames/FPS<minimumReadableFlowSeconds(flow)?" Achtung: Diese Szene ist zu kurz und kann so nicht exportiert werden.":"");
   $("scene-flow-timing-apply").onclick=()=>{$("scene-data-seconds").value=String(suggested);status("Dauerempfehlung eingetragen. Mit „Datenszene speichern“ übernehmen.");};
 
   $("scene-video-settings").hidden=!s.trim;
@@ -474,6 +481,7 @@ function dataControls(){
   const moments=flow?.matchId===scene.dataView.key?flowKeyMoments(flow):[];
   const fields=scene.dataView.type==="match-flow"
    ?dataTextFields.concat(moments.map(m=>["moment-"+m.seconds,m.kind==="time"?"Zeitmarke · "+m.label:m.kind==="halftime"?"Halbzeit · "+Math.floor(m.seconds/60)+". Minute":"Endstand",60]))
+   :scene.dataView.type==="standings-line"?dataTextFields.concat([["standing-team","SG-Mannschaft",48],["standing-league","Liga / Staffel",42],["standing-rank-label","Tabellenplatz Label",42],["standing-rank","Tabellenplatz",124],["standing-points","Punkte",66],["standing-final","Finale: Platzierung",49],["standing-status","Beobachtungsdatum",37]])
    :dataTextFields.concat(Array.from({length:60},(_,i)=>["text-"+(i+1),"Weiterer automatisch generierter Text "+(i+1),54]));
   for(const [key,label] of fields)option(select,key,label);
   select.value=fields[0][0];fillDataText();
