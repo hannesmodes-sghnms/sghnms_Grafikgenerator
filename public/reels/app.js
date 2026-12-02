@@ -14,7 +14,7 @@ import {assessDepthArtifact,recommendDepthFrames,recommend2DMotion,guidanceText}
 import {depthQualityLabel} from "./engine/depth-quality.js";
 import {makePreset,applyPreset} from "./engine/presets.js";
 import {DATA_VIEWS,dataViewOptions,dataViewKeys,MANUAL_METRICS,manualOriginal,createManualView,dataViewUsesSnapshot,dataViewSnapshot,detachDataViews} from "./engine/data-motion.js";
-import {flowFacts,recommendedFlowSeconds,flowKeyMoments} from "./engine/match-flow.js";
+import {flowFacts,recommendedFlowSeconds,minimumReadableFlowSeconds,flowKeyMoments} from "./engine/match-flow.js";
 import {flowSnapshotsForSelection} from "./engine/flow-catalog.js";
 import {fetchVerifiedFlow} from "./engine/flow-client.js";
 import {GROUPS,periodBounds} from "./engine/data-periods.js";
@@ -227,9 +227,18 @@ export async function start({root=document,packVersion=document.querySelector('m
   $("manual-metric").value="";manualControls("manual");status("Manuelle Statistik hinzugefügt.");
  });
  const dataSceneView=prefix=>({type:$(prefix+"-view").value,key:$(prefix+"-key").value,...($(prefix+"-headline").value.trim()?{headline:$(prefix+"-headline").value.trim()}:{})});
- $("data-scene-view").onchange=()=>viewSelect("data-scene");
+ $("data-scene-view").onchange=()=>{
+   viewSelect("data-scene");
+   if($("data-scene-view").value==="match-flow"&&current?.project.dataSnapshot?.flow)$("data-scene-frames").value=String(recommendedFlowSeconds(current.project.dataSnapshot.flow));
+  };
  $("scene-data-view").onchange=()=>{$("scene-data-headline").value="";viewSelect("scene-data");};$("scene-data-key").onchange=()=>{$("scene-data-headline").value="";};
- $("data-scene-add").onclick=()=>task(async()=>{if(!current.project.dataSnapshot)throw Error("Bitte zuerst einen Datenstand einfrieren.");const durationFrames=secondsToFrames($("data-scene-frames").value,"Dauer");await save(appendScene(current.project,createDataScene({sceneId:uid(),dataView:dataSceneView("data-scene"),durationFrames})));status("Datenszene hinzugefügt.");});
+ $("data-scene-add").onclick=()=>task(async()=>{
+   if(!current.project.dataSnapshot)throw Error("Bitte zuerst einen Datenstand einfrieren.");
+   const view=dataSceneView("data-scene"),durationFrames=secondsToFrames($("data-scene-frames").value,"Dauer");
+   const flow=view.type==="match-flow"?current.project.dataSnapshot.flow:null;
+   if(flow&&flow.matchId===view.key&&durationFrames/FPS<minimumReadableFlowSeconds(flow))throw Error("Spielverlauf benötigt mindestens "+minimumReadableFlowSeconds(flow).toLocaleString("de-DE")+" s. Empfohlen sind "+recommendedFlowSeconds(flow).toLocaleString("de-DE")+" s. Bitte die Szenendauer erhöhen.");
+   await save(appendScene(current.project,createDataScene({sceneId:uid(),dataView:view,durationFrames})));status("Datenszene hinzugefügt.");
+  });
  $("result-countup-match").onchange=dataControls;
  $("result-countup-add").onclick=()=>task(async()=>{
   if(dataKind()!=="results"||!catalogs.results)throw Error("Bitte offizielle Ergebnisse auswählen.");
@@ -259,9 +268,9 @@ export async function start({root=document,packVersion=document.querySelector('m
  $("flow-add").onclick=()=>task(async()=>{
   if(dataBusy||current.project.scenes.some(protectsData))throw Error("Datenszenen schützen den vorhandenen Datenstand.");
   const item=flowCandidates.find(x=>x.row.id===$("flow-match").value);if(!item)throw Error("Bitte ein Spiel auswählen.");
-  const row=item.row,snapshot=item.snapshot??await fetchVerifiedFlow(row),facts=flowFacts(snapshot.flow);
+  const row=item.row,snapshot=item.snapshot??await fetchVerifiedFlow(row);
   if(current.project.dataSnapshot&&!confirm("Vorhandenen Datenstand durch dieses geprüfte Spiel ersetzen?"))return;
-  const view={type:"match-flow",key:row.id,...(facts.comeback?{headline:"Aufholjagd nach "+facts.maxDeficit+" Toren Rückstand"}:{})};
+  const view={type:"match-flow",key:row.id};
   await save(appendScene({...current.project,dataSnapshot:snapshot},createDataScene({sceneId:uid(),dataView:view,durationFrames:secondsToFrames(recommendedFlowSeconds(snapshot.flow),"Dauer")})));
   status("Verifizierten Torverlauf übernommen.");
  });
@@ -419,7 +428,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   const flow=s.dataView?.type==="match-flow"?(s.dataView.snapshot?.flow??current.project.dataSnapshot?.flow):null;
   const suggested=flow&&flow.matchId===s.dataView.key?recommendedFlowSeconds(flow):null;
   $("scene-flow-timing-hint").hidden=suggested===null;$("scene-flow-timing-apply").hidden=suggested===null;
-  $("scene-flow-timing-hint").textContent=suggested===null?"":"Empfehlung für "+flowKeyMomentCount(flow)+" Highlights mit laufendem Ergebniszähler: "+suggested.toLocaleString("de-DE")+" Sekunden. Key Moments halten dabei etwa drei Sekunden an.";
+  $("scene-flow-timing-hint").textContent=suggested===null?"":"Neutraler Spielverlauf: "+flowKeyMomentCount(flow)+" feste Zeitmarker, CountUp dazwischen. Empfehlung: "+suggested.toLocaleString("de-DE")+" s (Minimum für lesbaren Export: "+minimumReadableFlowSeconds(flow).toLocaleString("de-DE")+" s)."+(s.durationFrames/FPS<minimumReadableFlowSeconds(flow)?" Achtung: Diese Szene ist zu kurz und kann so nicht exportiert werden.":"");
   $("scene-flow-timing-apply").onclick=()=>{$("scene-data-seconds").value=String(suggested);status("Dauerempfehlung eingetragen. Mit „Datenszene speichern“ übernehmen.");};
 
   $("scene-video-settings").hidden=!s.trim;
@@ -450,14 +459,14 @@ export async function start({root=document,packVersion=document.querySelector('m
  }
 
 
- const dataTextFields=[["club","Vereinszeile",42],["headline","Überschrift",100],["matchup","Mannschaft / Gegner",46],["score","Spielstand",232],["clock","Spieluhr",74],["moment","Key Moment",60]];
+ const dataTextFields=[["club","Vereinszeile",42],["headline","Überschrift",100],["matchup","Mannschaft / Gegner",46],["score","Spielstand",232],["clock","Spieluhr",74],["moment","Zeitmarker (gemeinsamer Stil)",60]];
  const flowKeyMomentCount=flow=>flowKeyMoments(flow).length;
  function populateDataText(scene){
   const select=$("data-text-select");select.replaceChildren();
   const flow=scene.dataView.snapshot?.flow??current.project.dataSnapshot?.flow;
   const moments=flow?.matchId===scene.dataView.key?flowKeyMoments(flow):[];
   const fields=scene.dataView.type==="match-flow"
-   ?dataTextFields.concat(moments.map(m=>["moment-"+m.seconds,Math.floor(m.seconds/60)+". Minute · "+m.label,60]))
+   ?dataTextFields.concat(moments.map(m=>["moment-"+m.seconds,m.kind==="time"?"Zeitmarke · "+m.label:m.kind==="halftime"?"Halbzeit · "+Math.floor(m.seconds/60)+". Minute":"Endstand",60]))
    :dataTextFields.concat(Array.from({length:60},(_,i)=>["text-"+(i+1),"Weiterer automatisch generierter Text "+(i+1),54]));
   for(const [key,label] of fields)option(select,key,label);
   select.value=fields[0][0];fillDataText();
@@ -678,7 +687,8 @@ export async function start({root=document,packVersion=document.querySelector('m
     action("Szene entfernen",{type:"remove"},"Szene entfernt. Originalmedium bleibt erhalten.","danger"));
    const names=s.dataView?DATA_VIEWS[s.dataView.type]:s.mediaRefs.map(id=>{const n=p.media.findIndex(m=>m.id===id);return (p.media[n].kind==="image"?"Foto ":"Video ")+(n+1);}).join(", ");
    const seconds=(s.durationFrames/30).toLocaleString("de-DE",{maximumFractionDigits:1}),clip=s.trim?" · Ausschnitt "+clipClock(s.trim.startFrame)+"–"+clipClock(s.trim.endFrameExclusive)+" · "+(s.originalAudioEnabled?"mit Ton":"ohne Ton"):"";
-   const li=item($("scenes"),"Szene "+(i+1)+(s.enabled?"":" · deaktiviert")+(s.locked?" · gesperrt":""),names+" · "+seconds+" s"+clip,actions);
+    const flow=s.dataView?.type==="match-flow"?(s.dataView.snapshot?.flow??p.dataSnapshot?.flow):null,flowShort=s.enabled&&!!flow&&flow.matchId===s.dataView?.key&&s.durationFrames/FPS<minimumReadableFlowSeconds(flow);
+   const li=item($("scenes"),"Szene "+(i+1)+(s.enabled?"":" · deaktiviert")+(s.locked?" · gesperrt":""),names+" · "+seconds+" s"+(flowShort?" · ZU KURZ FÜR EXPORT":"")+clip,actions);
    const pick=document.createElement("label"),check=document.createElement("input");pick.className="audio-toggle batch-picker";check.type="checkbox";check.className="batch-select";check.checked=selection.has(s.id);check.disabled=busy||s.locked;check.dataset.locked=String(s.locked);check.onchange=()=>{if(check.checked)selection.add(s.id);else selection.delete(s.id);controls();};pick.append(check,document.createTextNode("Szene "+(i+1)+" auswählen"));li.prepend(pick);
    const grip=document.createElement("span");grip.className="scene-grip";grip.textContent="↕ Ziehen zum Sortieren";grip.draggable=true;grip.title="Alternativ Nach oben / Nach unten verwenden";li.prepend(grip);
    grip.ondragstart=e=>{if(busy){e.preventDefault();return;}dragged={id:s.id,revision:current.revision};e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",s.id);$("scenes").classList.add("scene-drag-active");};
@@ -788,7 +798,11 @@ export async function start({root=document,packVersion=document.querySelector('m
  function filename(ext){const base=$("export-name").value.trim().replace(/\.(mp4|png|zip)$/i,"").replace(/[^a-zA-Z0-9_äöüÄÖÜß .-]/g,"_").replace(/^[. ]+|[. ]+$/g,"").slice(0,100);return (base||"sghnms-reel-"+current.project.template.id+"-"+new Date().toISOString().slice(0,10))+"."+ext;}
  function download(blob,name){if(downloadUrl)URL.revokeObjectURL(downloadUrl);downloadUrl=URL.createObjectURL(blob);const a=$("export-download");a.href=downloadUrl;a.download=name;a.textContent=name+" herunterladen";a.hidden=false;}
  $("export-cover").onclick=()=>rendering(async signal=>{clearOutput();const {exportCover}=await import("./engine/export.js");const blob=await exportCover({...await snapshot(signal),signal});if(signal.aborted)throw new DOMException("Abgebrochen","AbortError");download(blob,filename("png"));status("PNG-Cover bereit.");});
- async function video(kind,bundle=false){await rendering(async signal=>{clearOutput();const started=performance.now(),run={kind,status:"preparing",stage:"capability",quality:current.project.output.quality},totalFrames=compileTimeline(current.project).totalFrames;try{
+ async function video(kind,bundle=false){await rendering(async signal=>{
+   clearOutput();
+   const short=current.project.scenes.find(s=>{if(!s.enabled||s.dataView?.type!=="match-flow")return false;const flow=s.dataView.snapshot?.flow??current.project.dataSnapshot?.flow;return flow?.matchId===s.dataView.key&&s.durationFrames/FPS<minimumReadableFlowSeconds(flow);});
+   if(short){const flow=short.dataView.snapshot?.flow??current.project.dataSnapshot?.flow;throw Error("Spielverlauf-Szene ist zu kurz ("+(short.durationFrames/FPS).toLocaleString("de-DE")+" s, mindestens "+minimumReadableFlowSeconds(flow).toLocaleString("de-DE")+" s). Bitte „Visualisierung bearbeiten“ und „Empfohlene Dauer übernehmen“ verwenden, dann die Datenszene speichern.");}
+   const started=performance.now(),run={kind,status:"preparing",stage:"capability",quality:current.project.output.quality},totalFrames=compileTimeline(current.project).totalFrames;try{
   const {exportVideo,checkExportSupport,supportProblem}=await import("./engine/export.js");let tick=performance.now();run.capability=await checkExportSupport(current.project,kind);run.capabilityMs=Math.round(performance.now()-tick);if(signal.aborted)throw new DOMException("Abgebrochen","AbortError");const problem=supportProblem(run.capability);if(problem)throw Error(problem);
   run.stage="depth";tick=performance.now();const options=await snapshot(signal);run.depthPreparationMs=Math.round(performance.now()-tick);run.stage="render";const blob=await exportVideo({...options,kind,signal,run,progress:(n,ms)=>{const total=totalFrames,remain=n?Math.max(0,(ms/n)*(total-n)/1000):0;status("Render "+n+" / "+total+" · "+Math.round(n/total*100)+" % · ca. "+Math.round(remain)+" s verbleibend");}});
   if(signal.aborted)throw new DOMException("Abgebrochen","AbortError");if(bundle){run.stage="bundle";status("PNG-Cover und ZIP werden erstellt …");const {exportCover}=await import("./engine/export.js"),cover=await exportCover({...await snapshot(signal),signal});const name=filename("zip"),base=name.slice(0,-4),zip=await makeZip([{name:base+".mp4",blob},{name:base+".png",blob:cover}]);if(signal.aborted)throw new DOMException("Abgebrochen","AbortError");download(zip,name);run.bundle={bytes:zip.size,entries:2};}else download(blob,filename("mp4"));$("design-warnings").textContent=run.warnings?.join(" · ")||"Keine Text- oder Auflösungswarnungen erkannt.";run.stage="complete";status(bundle?"MP4 und PNG als ZIP bereit.":"MP4 validiert und bereit.");

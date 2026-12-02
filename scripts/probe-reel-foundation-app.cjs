@@ -556,9 +556,32 @@ async function main(){
   const readFlowProject=()=>p.evaluate(async()=>{const api=await import("/reels/storage/projects.js");const row=(await api.listProjects()).find(x=>x.title==="Verified Flow CI");return api.getProject(row.projectId);});
   const flowSaved=await readFlowProject();assert.equal(flowSaved.project.scenes[0].dataView.type,"match-flow");assert.equal(flowSaved.project.dataSnapshot.flow.goals.length,3);assert.ok(!JSON.stringify(flowSaved).includes("not stored"));
   assert.match(await p.locator("#flow-quality").textContent(),/Endstand und Spieluhr geprüft/);assert.equal(await p.locator("#flow-add").isDisabled(),true);
-  await p.locator("#scenes li").first().locator("button.scene-primary").click();await p.locator("#scene-data-seconds").fill("1");await p.locator("#scene-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Szeneneinstellungen gespeichert."&&!document.getElementById("scene-save").disabled);
-  await dataExport("verified-flow",30,0);
-  assert.equal(requests.filter(u=>u.includes("/match-analytics/")).length,0);console.log("VERIFIED_FLOW_RESULT",JSON.stringify({explicit:true,events:3,quality:true,aggregateOnly:true,noDetailRequest:true,fullDecode:true,frames:30}));
+  await p.locator("#scenes li").first().locator("button.scene-primary").click();
+  await p.locator("#scene-data-seconds").fill("1");
+  await p.locator("#scene-save").click();
+  await p.waitForFunction(()=>document.getElementById("status").textContent==="Szeneneinstellungen gespeichert."&&!document.getElementById("scene-save").disabled);
+  // A deliberately shortened one-second match-flow must be rejected instead
+  // of exporting an unreadable sequence. An old download must be cleared.
+  assert.match(await p.locator("#scenes li").first().textContent(),/ZU KURZ FÜR EXPORT/);
+  await p.locator("#export-avc").click();
+  await p.waitForFunction(()=>document.getElementById("status").textContent.includes("Spielverlauf-Szene ist zu kurz")&&!document.getElementById("export-avc").disabled);
+  assert.equal(await p.locator("#export-download").isVisible(),false);
+  // The editor must restore valid timing, and expose individually editable
+  // 10-minute checkpoints before exporting the verified result.
+  await p.locator("#scenes li").first().locator("button.scene-primary").click();
+  assert.match(await p.locator("#scene-flow-timing-hint").textContent(),/Neutraler Spielverlauf.*Empfehlung/);
+  assert.ok((await p.locator("#data-text-select option").allTextContents()).some(v=>v.includes("Zeitmarke · 10. MINUTE")));
+  await p.locator("#scene-flow-timing-apply").click();
+  const duration=Number(await p.locator("#scene-data-seconds").inputValue());
+  assert.ok(duration>=15,"recommended scene duration must be readable");
+  await p.locator("#scene-save").click();
+  await p.waitForFunction(()=>document.getElementById("status").textContent==="Szeneneinstellungen gespeichert."&&!document.getElementById("scene-save").disabled);
+  const recommended=await readFlowProject(),frames=recommended.project.scenes[0].durationFrames;
+  assert.equal(frames,Math.round(duration*30));
+  assert.ok(!/ZU KURZ FÜR EXPORT/.test(await p.locator("#scenes li").first().textContent()));
+  await dataExport("verified-flow",frames,0);
+  assert.equal(requests.filter(u=>u.includes("/match-analytics/")).length,0);
+  console.log("VERIFIED_FLOW_RESULT",JSON.stringify({explicit:true,events:3,quality:true,aggregateOnly:true,noDetailRequest:true,rejectsUnreadable:true,recommendedSeconds:duration,fullDecode:true,frames}));
 
 
 

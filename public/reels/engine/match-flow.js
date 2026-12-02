@@ -27,15 +27,24 @@ export function flowFacts(flow){
  return {maxDeficit:deficit,leadChanges,comeback:deficit>=3&&final.own>final.other};
 }
 
-// Keep every verified goal in the continuously running counter. Only editorial
-// key moments pause the game clock and add highlighted captions.
+// Keep every verified goal in the continuously running counter. The default
+// visualization pauses only at fixed game-clock checkpoints, not inferred stories.
 const distinctGoals=flow=>{
  const out=[];for(const g of flow.goals){if(out.at(-1)?.seconds===g.seconds)out[out.length-1]=g;else out.push(g);}return out;
 };
 const scoreAt=(flow,seconds)=>{const last=flow.goals.filter(g=>g.seconds<=seconds).at(-1);return {own:last?.own??0,other:last?.other??0};};
 export function flowCheckpoints(flow){
- const halftime=flow.seconds/2,times=new Set();for(let s=600;s<flow.seconds;s+=600)times.add(s);if(Number.isInteger(halftime)&&halftime>0&&halftime<flow.seconds)times.add(halftime);times.add(flow.seconds);
- return [...times].sort((a,b)=>a-b).map(seconds=>{const score=scoreAt(flow,seconds),half=seconds===halftime;return {seconds,...score,label:seconds===flow.seconds?"ENDSTAND":half?"HALBZEIT · "+Math.floor(seconds/60)+". MINUTE":Math.floor(seconds/60)+". MINUTE",kind:seconds===flow.seconds?"final":half?"halftime":"time"};});
+ const halftime=Math.floor(flow.seconds/2);
+ // Fixed checkpoints at 10/20/30/40/50 minutes only. Halftime wins a
+ // collision with a time checkpoint; the final wins over any other marker.
+ const times=[600,1200,1800,2400,3000].filter(s=>s<flow.seconds);
+ if(halftime>0&&halftime<flow.seconds)times.push(halftime);
+ times.push(flow.seconds);
+ return [...new Set(times)].sort((a,b)=>a-b).map(seconds=>{
+  const score=scoreAt(flow,seconds),kind=seconds===flow.seconds?"final":seconds===halftime?"halftime":"time";
+  const label=kind==="final"?"ENDSTAND":kind==="halftime"?"HALBZEIT":Math.floor(seconds/60)+". MINUTE";
+  return {seconds,...score,label,kind};
+ });
 }
 export function flowLeadChanges(flow){
  let lastLeader=0;const out=[];
@@ -57,26 +66,9 @@ export function flowEqualizers(flow){
  }
  return out;
 }
-const PRIORITY={"final":5,"halftime":4,"deficit":3,"equalizer":2,"lead-change":1};
-export function flowKeyMoments(flow){
- const moments=new Map();
- const add=s=>{
-  const previous=moments.get(s.seconds);
-  if(!previous||PRIORITY[s.kind]>PRIORITY[previous.kind])moments.set(s.seconds,{seconds:s.seconds,own:s.own,other:s.other,label:s.label,kind:s.kind});
- };
- for(const point of flowCheckpoints(flow))if(point.kind==="halftime"||point.kind==="final")add(point);
- for(const point of flowLeadChanges(flow))add(point);
- const deficit=flowDeficitMoment(flow);if(deficit)add(deficit);
- for(const point of flowEqualizers(flow))add(point);
- let result=[...moments.values()].sort((a,b)=>a.seconds-b.seconds);
- if(result.length>30){
-  // Never squeeze dozens of key moments below reading time. Keep the final,
-  // halftime, and strongest stories; choose remaining moments chronologically.
-  const ranked=[...result].sort((a,b)=>PRIORITY[b.kind]-PRIORITY[a.kind]||b.seconds-a.seconds).slice(0,30);
-  result=ranked.sort((a,b)=>a.seconds-b.seconds);
- }
- return result;
-}
+// The standard reel is a neutral moving result card. Narrative functions above
+// remain available as evidence for a future, separately designed editorial reel.
+export const flowKeyMoments=flow=>flowCheckpoints(flow);
 export const flowStops=flow=>flowKeyMoments(flow);
 // Running stretches are long enough to show score count-ups. Stops are the
 // readable visual highlights, not a series of jump-cut scoreboards.
@@ -86,8 +78,19 @@ function flowSegments(flow){
  return moments.map(moment=>{
   const count=unique.filter(g=>g.seconds>previous&&g.seconds<=moment.seconds).length;
   previous=moment.seconds;
-  return {...moment,travelSeconds:Math.max(.9,Math.min(3.2,count*.28)),holdSeconds:moment.kind==="final"?3.5:moment.kind==="halftime"?2.8:3};
+  // A dense score interval must receive time *between* checkpoints, too.
+  // Allow at least 120 ms per distinct goal timestamp; sparse intervals
+  // still need sufficient time for the game clock to visibly advance.
+  const minTravelSeconds=Math.max(.85,count*.12);
+  const travelSeconds=Math.max(minTravelSeconds,Math.max(1.25,Math.min(3.4,count*.2)));
+  const minHoldSeconds=moment.kind==="final"?3:moment.kind==="halftime"?2.2:2;
+  const holdSeconds=moment.kind==="final"?3.5:moment.kind==="halftime"?2.4:2.2;
+  return {...moment,minTravelSeconds,travelSeconds,minHoldSeconds,holdSeconds};
  });
+}
+export function minimumReadableFlowSeconds(flow){
+ const raw=flowSegments(flow).reduce((sum,m)=>sum+m.minTravelSeconds+m.minHoldSeconds,0);
+ return Math.min(90,Math.max(3,Math.ceil(raw*2)/2));
 }
 export function recommendedFlowSeconds(flow){
  const raw=flowSegments(flow).reduce((sum,m)=>sum+m.travelSeconds+m.holdSeconds,0);
@@ -95,16 +98,24 @@ export function recommendedFlowSeconds(flow){
 }
 function editorialSchedule(flow,durationSeconds){
  const segments=flowSegments(flow),duration=Math.max(.1,Number(durationSeconds)||recommendedFlowSeconds(flow));
- const originalTravel=segments.reduce((n,s)=>n+s.travelSeconds,0),originalHold=segments.reduce((n,s)=>n+s.holdSeconds,0);
- const total=originalTravel+originalHold;
- // On manually shortened scenes the stops remain more important than transit.
- const holdBudget=duration>=total?originalHold+(duration-total)*.65:duration*.76;
- const travelBudget=duration-holdBudget;
+ const idealTravel=segments.reduce((n,s)=>n+s.travelSeconds,0),idealHold=segments.reduce((n,s)=>n+s.holdSeconds,0);
+ const idealTotal=idealTravel+idealHold;
+ const minTotal=segments.reduce((n,s)=>n+s.minTravelSeconds+s.minHoldSeconds,0);
+ // At the minimum duration BOTH the running goals AND the red markers retain
+ // their own floor. Do not spend 76% of a short clip on holds while rushing
+ // through dozens of goals in the remaining 24%.
+ const ratio=Math.max(0,Math.min(1,(duration-minTotal)/Math.max(1e-8,idealTotal-minTotal)));
+ // Only invalid under-minimum previews are compressed; export rejects these.
+ const squeeze=duration<minTotal?duration/minTotal:1;
+ const extra=Math.max(0,duration-idealTotal);
  const timeline=[];let elapsed=0,previous=0;
- for(const s of segments){
-  const move=s.travelSeconds/originalTravel*travelBudget,hold=s.holdSeconds/originalHold*holdBudget;
+ for(const stop of segments){
+  const move=(stop.minTravelSeconds+(stop.travelSeconds-stop.minTravelSeconds)*ratio)*squeeze+
+   extra*.85*stop.travelSeconds/idealTravel;
+  const hold=(stop.minHoldSeconds+(stop.holdSeconds-stop.minHoldSeconds)*ratio)*squeeze+
+   extra*.15*stop.holdSeconds/idealHold;
   const start=elapsed/duration,arrival=(elapsed+move)/duration,end=(elapsed+move+hold)/duration;
-  timeline.push({...s,previous,start,arrival,end});elapsed+=move+hold;previous=s.seconds;
+  timeline.push({...stop,previous,start,arrival,end});elapsed+=move+hold;previous=stop.seconds;
  }
  return timeline;
 }
