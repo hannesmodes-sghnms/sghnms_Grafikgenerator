@@ -1,6 +1,7 @@
 import test from "node:test";import assert from "node:assert/strict";
 import {adaptCatalog,freezeData,normalizeDataSnapshot} from "../public/reels/engine/data-catalog.js";
 import {storySuggestions,adoptStory} from "../public/reels/engine/story.js";
+import {recommendedFlowSeconds} from "../public/reels/engine/match-flow.js";
 import {prepareDataView,dataViewAt} from "../public/reels/engine/data-motion.js";
 const generatedAt="2026-11-29T12:00:00Z";
 const match=(id,date,own,other,opponent=99,team=86805)=>({id,date,ownTeamId:String(team),ownTeam:{label:team===86805?"HERREN 1":"HERREN 2",ageGroup:"senior"},home:{id:team,name:"SG"},away:{id:opponent,name:"Gegner"},result:{home:own,away:other},status:{finished:true,live:false},competitionScope:"league",statsRelevant:true});
@@ -25,6 +26,8 @@ test("comebacks and draw recoveries require matching canonical event evidence",(
  assert.ok(!storySuggestions(catalog).some(s=>["comeback","draw-recovery","lead-changes"].includes(s.rule)));
  const stories=storySuggestions(catalog,{},[],[win,draw,win]);const w=stories.find(s=>s.rule==="comeback"),d=stories.find(s=>s.rule==="draw-recovery");
  assert.match(w.headline,/Aufholjagd nach 3 Toren Rückstand/);assert.match(d.headline,/Aufholjagd zum Remis nach 3 Toren Rückstand/);
+ assert.equal(w.recommendedSeconds,recommendedFlowSeconds(win.flow),"explicit editorial recommendation must use the same legible count-up as the neutral visualization");
+ assert.equal(d.recommendedSeconds,recommendedFlowSeconds(draw.flow));
  assert.deepEqual(adoptStory(catalog,{},[],w.id,[win]).snapshot,win);
  assert.throws(()=>adoptStory(catalog,{},[],w.id,[]));
  assert.ok(!storySuggestions(catalog,{from:"2026-11-02"},[],[win]).some(s=>s.rule==="comeback"));
