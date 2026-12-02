@@ -57,6 +57,13 @@ test("goal density extends running time without adding editorial stops",()=>{
  assert.ok(recommendedFlowSeconds(packed)>recommendedFlowSeconds(sparse),"high-scoring matches require more travel time");
  assert.deepEqual(flowStops(packed).map(s=>s.seconds),[600,1200,1500,1800,2400,3000]);
  assert.ok(minimumReadableFlowSeconds(packed)<recommendedFlowSeconds(packed));
+ const minimum=minimumReadableFlowSeconds(packed),schedule=editorialFlowAt(packed,0,minimum).stops;
+ for(const stop of schedule){
+  const count=packed.goals.filter(g=>g.seconds>stop.previous&&g.seconds<=stop.seconds).length;
+  const travel=(stop.arrival-stop.start)*minimum,hold=(stop.end-stop.arrival)*minimum;
+  assert.ok(travel>=Math.max(.85,count*.12)-.02,"even at minimum duration, packed score count-up must remain visible");
+  assert.ok(hold>=(stop.kind==="final"?3:stop.kind==="halftime"?2.2:2)-.02,"checkpoint holds retain individual reading floors");
+ }
 });
 test("production uses untouched logo image and editable data captions",async()=>{
  const render=await fs.readFile(new URL("../public/reels/engine/render.js",import.meta.url),"utf8");
