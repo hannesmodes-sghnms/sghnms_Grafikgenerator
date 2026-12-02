@@ -393,7 +393,7 @@ async function main(){
 
  {
  // Exercise both new profiles through actual draft generation and renderer,
- // then export a short 60-frame Product Showcase with optional title cards.
+ // then export a Product Showcase with independent intro/outro scenes.
  const red=Buffer.from(motionPhotos[0],"base64"),blue=Buffer.from(motionPhotos[1],"base64");
  const waitReady=()=>p.waitForFunction(()=>!document.getElementById("files").disabled);
  for(const id of ["editorial","product-showcase"]){
@@ -405,20 +405,30 @@ async function main(){
   await p.locator("#draft-seconds").fill("2");await p.locator("#draft-generate").click();await p.waitForFunction(()=>!document.getElementById("draft-apply").disabled);await p.locator("#draft-show").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Entwurf: erstes Bild angezeigt."&&!document.getElementById("draft-apply").disabled);
   await p.locator("#draft-apply").click();await p.waitForFunction(()=>document.querySelectorAll("#scenes li").length===2&&!document.getElementById("files").disabled);
   const initial=await read();assert.equal(initial.project.scenes[0].layout.composition,id==="editorial"?"editorial":"product");
-  const sample=async frame=>{await p.locator("#preview-frame").fill(String(frame));await p.locator("#preview-show").click();await p.waitForFunction(f=>document.getElementById("status").textContent==="Vorschau bereit."&&!document.getElementById("preview-show").disabled&&document.getElementById("frame-label").textContent==="Frame "+(f+1)+" / 60",frame);
+  const sample=async frame=>{const total=Number(await p.locator("#preview-frame").getAttribute("max"))+1;await p.locator("#preview-frame").fill(String(frame));await p.locator("#preview-show").click();await p.waitForFunction(({frame,total})=>document.getElementById("status").textContent==="Vorschau bereit."&&!document.getElementById("preview-show").disabled&&document.getElementById("frame-label").textContent==="Frame "+(frame+1)+" / "+total,{frame,total});
    const report=await p.locator("#preview").evaluate(c=>{const x=c.getContext("2d"),lost=x.isContextLost?.()??false,im=x.getImageData(20,20,521,1481);return {width:c.width,height:c.height,lost,pixels:[[20,20],[540,960],[120,400],[540,1500]].map(([a,b])=>{const i=((b-20)*im.width+a-20)*4;return Array.from(im.data.slice(i,i+4));})};});
    assert.equal(report.width,1080,JSON.stringify(report));assert.equal(report.height,1920,JSON.stringify(report));assert.equal(report.lost,false,JSON.stringify(report));assert.ok(report.pixels.every(x=>x[3]===255),JSON.stringify({id,frame,...report}));return report.pixels;};
   const first=await sample(0),later=await sample(15);assert.deepEqual(first[0],id==="editorial"?[241,238,232,255]:[237,241,245,255]);assert.deepEqual(later[0],first[0],JSON.stringify({id,first,later}));assert.ok(later[1][0]>170&&later[1][1]<60,JSON.stringify(later));if(id==="editorial")assert.notDeepEqual(first[1],later[1]);
   await p.locator("#scenes li").first().locator("button.scene-primary").click();await p.locator("#scene-mask").selectOption("ellipse");await p.locator("#scene-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Szeneneinstellungen gespeichert."&&!document.getElementById("files").disabled);assert.equal((await read()).project.scenes[0].layout.mask,"ellipse");
   const masked=await sample(15);assert.notDeepEqual(masked[2],later[1]);assert.ok(masked[1][0]>170&&masked[1][1]<60);
   if(id==="product-showcase"){
-   await p.locator("#intro-enabled").check();await p.locator("#intro-text").fill("SG HANDBALL");await p.locator("#intro-frames").fill("8");await p.locator("#outro-enabled").check();await p.locator("#outro-text").fill("DANKE");await p.locator("#outro-frames").fill("8");await p.locator("#bookends-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Intro und Outro gespeichert."&&!document.getElementById("files").disabled);
-   const intro=await sample(0),end=await sample(59),middle=await sample(15),duringTransition=await sample(25);assert.ok(duringTransition.every(x=>x[3]===255));assert.equal(intro[0][3],255);assert.deepEqual(end[0],intro[0],JSON.stringify({intro,end}));assert.deepEqual(middle[0],[237,241,245,255],JSON.stringify({intro,end,middle}));assert.notDeepEqual(intro[0],middle[0],"SG title-card background must differ from product stage");
-   const saved=await read();assert.equal(saved.project.scenes.reduce((n,s)=>n+s.durationFrames,0),60);assert.equal(saved.project.scenes[0].transitionOut.type,"motion-blur");assert.deepEqual(saved.project.media,initial.project.media);
-   await p.locator("#export-avc").click();await p.waitForFunction(()=>!document.getElementById("export-avc").disabled,{},{timeout:180000});const run=JSON.parse(await p.locator("#export-report").textContent());assert.equal(run.status,"deterministic-output",run.error);assert.equal(run.track.packetCount,60);assert.ok(run.transitionFrames>0);
+   await p.locator("#intro-enabled").check();await p.locator("#intro-text").fill("SG HANDBALL");await p.locator("#intro-seconds").fill("0.4");
+   await p.locator("#outro-enabled").check();await p.locator("#outro-text").fill("DANKE");await p.locator("#outro-seconds").fill("0.4");
+   await p.locator("#bookends-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Intro und Outro als eigene Szenen gespeichert."&&!document.getElementById("files").disabled);
+   // 12 intro frames + 60 original frames + 12 outro frames = 84.
+   const intro=await sample(6),end=await sample(77),middle=await sample(27),duringTransition=await sample(37);
+   assert.ok(duringTransition.every(x=>x[3]===255));
+   assert.equal(intro[0][3],255);assert.deepEqual(end[0],intro[0],JSON.stringify({intro,end}));
+   assert.deepEqual(middle[0],[237,241,245,255],JSON.stringify({intro,end,middle}));
+   assert.notDeepEqual(intro[0],middle[0],"SG intro is its own card, not part of product stage");
+   const saved=await read(),{compileTimeline}=await import("../public/reels/engine/timeline.js").catch(()=>({compileTimeline:null}));
+   assert.equal(saved.project.scenes.reduce((n,s)=>n+s.durationFrames,0),60);
+   assert.equal(saved.project.bookends.intro.frames,12);assert.equal(saved.project.bookends.outro.frames,12);
+   assert.equal(saved.project.scenes[0].transitionOut.type,"motion-blur");assert.deepEqual(saved.project.media,initial.project.media);
+   await p.locator("#export-avc").click();await p.waitForFunction(()=>!document.getElementById("export-avc").disabled,{},{timeout:180000});const run=JSON.parse(await p.locator("#export-report").textContent());assert.equal(run.status,"deterministic-output",run.error);assert.equal(run.track.packetCount,84);assert.ok(run.transitionFrames>0);
    const dl=p.waitForEvent("download");await p.locator("#export-download").click();const f=path.join(tmp,"creative.mp4");await(await dl).saveAs(f);execFileSync("ffmpeg",["-v","error","-i",f,"-f","null","-"]);
    await p.reload();await p.locator("#projects li").filter({hasText:"Creative product-showcase"}).getByRole("button",{name:"Öffnen"}).click();await p.waitForFunction(()=>document.getElementById("project-title").textContent==="Creative product-showcase"&&!document.getElementById("files").disabled);assert.deepEqual(await read(),saved);
-   console.log("CREATIVE_REEL_RESULT",JSON.stringify({templates:2,mask:true,animatedReveal:true,bookends:true,motionBlurTransitionFrames:run.transitionFrames,opaqueBackground:true,opaqueTransition:true,frames:60,fullDecode:true,reopen:true}));
+   console.log("CREATIVE_REEL_RESULT",JSON.stringify({templates:2,mask:true,animatedReveal:true,bookends:true,motionBlurTransitionFrames:run.transitionFrames,opaqueBackground:true,opaqueTransition:true,frames:84,fullDecode:true,reopen:true}));
   }
  }
  }
