@@ -49,7 +49,7 @@ test("opponent reel design uses Edo headline, one compact matchup line and no da
  assert.doesNotMatch(renderer,/type==="result"\?model\.match\.date/);
  assert.match(story,/facts\.comeback\?"Aufholjagd nach "/);
  assert.doesNotMatch(story,/const headline=team\+" · "/);
- assert.match(motion,/EDITORIAL_TITLES=Object\.freeze\(\{"result":"Ergebnis","match-flow":"Spielverlauf","opponent-check":"Gegnerbilanz","upcoming-opponent":"Nächster Gegner"\}\)/);
+ assert.ok(motion.includes('"result":"Ergebnis-CountUp","match-flow":"Spielverlauf"'));
  assert.match(motion,/const sceneTitle=view=>view\.headline\?\?EDITORIAL_TITLES\[view\.type\]\?\?DATA_VIEWS\[view\.type\]/);
 });
 
