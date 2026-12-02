@@ -441,6 +441,15 @@ async function main(){
   await p.reload();await p.locator("#new-title").fill("Preset Target CI");await p.locator("#production-tools").evaluate(e=>e.open=true);await p.locator("#template").selectOption("documentary");await p.locator("#create-project").click();await p.waitForFunction(()=>document.getElementById("project-title").textContent==="Preset Target CI"&&!document.getElementById("files").disabled);
   await p.locator("#preset-select").selectOption(presetId);await p.locator("#preset-apply").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Preset übernommen."&&!document.getElementById("files").disabled);
   assert.equal(await p.locator("#draft-template").inputValue(),"product-showcase");assert.equal(await p.locator("#brand-claim").inputValue(),"SG HANDBALL");assert.equal(await p.locator("#brand-sponsor").inputValue(),"Partner");assert.equal(await p.locator("#media li").count(),0);
+   // Presets intentionally preserve the new intro/outro scene settings.
+   assert.equal(await p.locator("#intro-enabled").isChecked(),true);assert.equal(await p.locator("#outro-enabled").isChecked(),true);
+   assert.equal(await p.locator("#intro-seconds").inputValue(),"0.4");assert.equal(await p.locator("#outro-seconds").inputValue(),"0.4");
+   // The remaining preset regression exercises content-scene-only tooling,
+   // so explicitly turn bookends off rather than counting them as photos.
+   await p.locator("#intro-enabled").uncheck();await p.locator("#outro-enabled").uncheck();
+   await p.locator("#bookends-save").click();
+   await p.waitForFunction(()=>document.getElementById("status").textContent==="Intro und Outro als eigene Szenen gespeichert."&&!document.getElementById("files").disabled);
+   assert.equal(await p.locator("#scenes li").count(),0);
   await p.locator("#files").setInputFiles([{name:"a.png",mimeType:"image/png",buffer:png},{name:"b.png",mimeType:"image/png",buffer:png}]);await p.waitForFunction(()=>document.querySelectorAll("#media li").length===2&&!document.getElementById("files").disabled);
   await p.locator("#draft-seconds").fill("2");await p.locator("#draft-generate").click();await p.waitForFunction(()=>!document.getElementById("draft-apply").disabled);await p.locator("#draft-apply").click();await p.waitForFunction(()=>document.querySelectorAll("#scenes li").length===2&&!document.getElementById("files").disabled);assert.equal(await p.locator("#preset-apply").isDisabled(),true);
   await p.locator("#scenes li").first().getByRole("button",{name:"Sperren",exact:true}).click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Szenensperre gespeichert."&&!document.getElementById("files").disabled);
