@@ -684,7 +684,7 @@ function dataControls(){
   for(const k of ["intro","outro"]){
    $(k+"-enabled").checked=!!p.bookends?.[k];
    $(k+"-text").value=p.bookends?.[k]?.text??(k==="intro"?"SPIELTAG":"BIS ZUM NÄCHSTEN SPIEL");
-   $(k+"-seconds").value=String(p.bookends?.[k]?.frames/FPS??(k==="intro"?2:2.5));
+   $(k+"-seconds").value=String((p.bookends?.[k]?.frames??(k==="intro"?60:75))/FPS);
   }
   $("brand-logo").checked=p.branding?.logo??false;$("brand-team").value=p.branding?.team??"";for(const k of ["opponent","sponsor"]){$("brand-"+k+"-file").value="";$("brand-"+k+"-remove").checked=false;$("brand-"+k+"-state").textContent=p.branding?.[k+"Logo"]?"Lokales Logo gespeichert.":"Kein Logo gespeichert.";}for(const k of ["claim","sponsor","opponent"])$("brand-"+k).value=p.branding?.[k]??"";$("brand-x").value=p.branding?.x??72/1080;$("brand-y").value=p.branding?.y??260/1920;$("brand-scale").value=p.branding?.scale??1;$("brand-background").value=p.branding?(p.branding.background??"#20385b"):"#001f44";$("brand-accent").value=p.branding?(p.branding.accent??"#cf3d48"):"#bf0b0f";$("export-quality").value=p.output.quality;$("export-codec").value=p.output.codecPreference;
   $("export-hevc").textContent=p.output.codecPreference==="hevc"?"MP4 H.265 (bevorzugt)":"MP4 H.265 (Alternative)";$("export-avc").textContent=p.output.codecPreference==="avc"?"MP4 H.264 (bevorzugt)":"MP4 H.264 (Alternative)";
