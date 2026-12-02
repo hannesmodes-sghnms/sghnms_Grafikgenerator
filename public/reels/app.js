@@ -454,14 +454,20 @@ export async function start({root=document,packVersion=document.querySelector('m
  const flowKeyMomentCount=flow=>flowKeyMoments(flow).length;
  function populateDataText(scene){
   const select=$("data-text-select");select.replaceChildren();
-  const fields=scene.dataView.type==="match-flow"?dataTextFields:dataTextFields.concat(Array.from({length:60},(_,i)=>["text-"+(i+1),"Weiterer automatisch generierter Text "+(i+1),54]));
+  const flow=scene.dataView.snapshot?.flow??current.project.dataSnapshot?.flow;
+  const moments=flow?.matchId===scene.dataView.key?flowKeyMoments(flow):[];
+  const fields=scene.dataView.type==="match-flow"
+   ?dataTextFields.concat(moments.map(m=>["moment-"+m.seconds,Math.floor(m.seconds/60)+". Minute · "+m.label,60]))
+   :dataTextFields.concat(Array.from({length:60},(_,i)=>["text-"+(i+1),"Weiterer automatisch generierter Text "+(i+1),54]));
   for(const [key,label] of fields)option(select,key,label);
   select.value=fields[0][0];fillDataText();
  }
  function fillDataText(){
-  const scene=current?.project.scenes.find(s=>s.id===sceneId),key=$("data-text-select").value,override=scene?.dataTexts?.[key],defaultSize=dataTextFields.find(row=>row[0]===key)?.[2]??54;
+  const scene=current?.project.scenes.find(s=>s.id===sceneId),key=$("data-text-select").value,
+   direct=scene?.dataTexts?.[key],override=direct??(key.startsWith("moment-")?scene?.dataTexts?.moment:null),
+   defaultSize=dataTextFields.find(row=>row[0]===key)?.[2]??(key.startsWith("moment-")?60:54);
   $("data-text-value").value=override?.text??"";$("data-text-font").value=override?.font??(key==="headline"?"Edo":"Bebas Neue");
-  $("data-text-size").value=override?.size??defaultSize;$("data-text-reset").disabled=!override||busy;
+  $("data-text-size").value=override?.size??defaultSize;$("data-text-reset").disabled=!direct||busy;
  }
  $("data-text-select").onchange=fillDataText;
  $("data-text-form").onsubmit=e=>{e.preventDefault();task(async()=>{
