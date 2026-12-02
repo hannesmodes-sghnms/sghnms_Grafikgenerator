@@ -20,7 +20,11 @@ test("explicit flow verifies fresh result, clock and eligibility, freezes only a
  assert.deepEqual(decodeProject(encodeProject(p)),p);const model=prepareDataView(snap,p.scenes[0].dataView);assert.equal(dataViewAt(model,1).own,4);assert.equal(dataViewAt(model,1).other,3);
  assert.ok(dataViewOptions(snap).some(o=>o.type==="match-flow"));assert.throws(()=>normalizeDataView({type:"match-flow",key:"1"},freezeData(adaptCatalog("results",raw))));
 });
-test("youth and adult teams share the same verified aggregate flow path",async()=>{\n const youth={...m,ownTeam:{label:"MJC 2",ageGroup:"youth"}},yraw={generatedAt,matches:[youth]},yrow=adaptCatalog("results",yraw).rows[0],ydetail={...detail,match:youth};\n const r=reader(yraw,ydetail),snap=await fetchVerifiedFlow(yrow,{online:true,fetcher:r.fetcher});assert.equal(r.requests.length,2);assert.equal(snap.rows[0].team,"MJC 2");assert.equal(snap.flow.goals.length,7);assert.ok(!JSON.stringify(snap).includes("player"));\n});\ntest("no detail request for changed results, unverified flags or duration discrepancy",async()=>{
+test("youth and adult teams share the same verified aggregate flow path",async()=>{
+ const youth={...m,ownTeam:{label:"MJC 2",ageGroup:"youth"}},yraw={generatedAt,matches:[youth]},yrow=adaptCatalog("results",yraw).rows[0],ydetail={...detail,match:youth};
+ const r=reader(yraw,ydetail),snap=await fetchVerifiedFlow(yrow,{online:true,fetcher:r.fetcher});assert.equal(r.requests.length,2);assert.equal(snap.rows[0].team,"MJC 2");assert.equal(snap.flow.goals.length,7);assert.ok(!JSON.stringify(snap).includes("player"));
+});
+test("no detail request for changed results, unverified flags or duration discrepancy",async()=>{
  for(const bad of [{...m,result:{home:3,away:5}},{...m,quality:{...quality,analyticsEligible:false}},{...m,quality:{...quality,eventScoreMatchesOfficial:false}},{...m,quality:{...quality,durationMatchesExpected:false,eventDurationSeconds:4200}},{...m,analyticsPath:"match-analytics/2.json"}]){
   const r=reader({...raw,matches:[bad]});await assert.rejects(fetchVerifiedFlow(row,{online:true,fetcher:r.fetcher}));assert.equal(r.requests.length,1);
  }
