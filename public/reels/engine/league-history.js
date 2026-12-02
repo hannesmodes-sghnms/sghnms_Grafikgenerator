@@ -58,7 +58,7 @@ export function leagueArchiveFromPayload(payload){
  for(const t of payload.teams){
   if(!idOK(String(t?.teamId??"")))continue;
   for(const p of t.phases??[]){
-   if(p?.competitionScope!=="league"||p.statsRelevant!==true||!idOK(String(p.phaseId??""))||!Array.isArray(p.table))continue;
+   if(p?.competitionScope&&p.competitionScope!=="league"||p?.statsRelevant===false||!idOK(String(p.phaseId??""))||!Array.isArray(p.table))continue;
    const teams=p.table.map(e=>[
     String(e?.team?.id??""),
     String(e?.team?.club?.id??""),
