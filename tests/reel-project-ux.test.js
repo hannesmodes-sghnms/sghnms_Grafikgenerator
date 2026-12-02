@@ -42,3 +42,15 @@ test("visible data-reel duration inputs use seconds while the renderer keeps fra
  assert.match(app,/secondsToFrames\(\$\("manual-frames"\)\.value/);
  assert.match(app,/secondsToFrames\(\$\("data-scene-frames"\)\.value/);
 });
+
+
+test("verified match flow is available to every team and validates details on adoption",()=>{
+ assert.match(html,/<legend>Verifizierte Torverläufe<\/legend>/);
+ assert.doesNotMatch(html,/Verifizierte Torverläufe · Erwachsene/);
+ assert.doesNotMatch(html,/Seniorenspiel auswählen/);
+ assert.match(html,/Für alle Mannschaften verfügbar/);
+ assert.match(app,/import \{fetchVerifiedFlow\} from "\.\/engine\/flow-client\.js"/);
+ assert.match(app,/const rows=resultRows\(\),cached=new Map\(\)/);
+ assert.match(app,/snapshot=item\.snapshot\?\?await fetchVerifiedFlow\(row\)/);
+ assert.doesNotMatch(app,/Bitte verifiziertes Seniorenspiel auswählen/);
+});
