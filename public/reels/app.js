@@ -726,6 +726,7 @@ function dataControls(){
    li.ondragleave=()=>li.classList.remove("scene-drop");
    li.ondrop=e=>{if(!dragged||busy)return;e.preventDefault();$("scenes").classList.remove("scene-drag-active");li.classList.remove("scene-drop");const d=dragged;dragged=null;if(d.revision!==current.revision||d.id===s.id)return;void task(()=>mutateScene(d.id,{type:"move-to",targetId:s.id},"Szene verschoben."));};
   });
+  if(p.bookends?.outro)item($("scenes"),"Outro",p.bookends.outro.text+" · "+(p.bookends.outro.frames/FPS).toLocaleString("de-DE")+" s · SG-Layout mit Edo",[button("Outro bearbeiten",()=>{jump("bookends-form");$("outro-text").focus({preventScroll:true});})]);
   sceneSettings(sceneId);
  }
  async function save(p,newMedia=new Map(),newDepth=new Map()){current=await saveProject(p,{expectedRevision:current.revision,newMedia,newDepth});previewSeen=false;previewStage=false;render();await refresh();}
