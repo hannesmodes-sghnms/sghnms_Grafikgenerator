@@ -1,7 +1,8 @@
 import test from "node:test";import assert from "node:assert/strict";
 import {adaptCatalog,normalizeDataSnapshot,freezeData} from "../public/reels/engine/data-catalog.js";
 import {fetchVerifiedFlow} from "../public/reels/engine/flow-client.js";
-import {flowAt,flowFacts} from "../public/reels/engine/match-flow.js";
+import {flowAt,flowFacts,recommendedFlowSeconds} from "../public/reels/engine/match-flow.js";
+import {assertRenderable} from "../public/reels/engine/render.js";
 import {dataViewOptions,prepareDataView,dataViewAt,normalizeDataView} from "../public/reels/engine/data-motion.js";
 import {createProject,createDataScene,normalizeProject,encodeProject,decodeProject} from "../public/reels/engine/project.js";
 const generatedAt="2026-11-29T12:00:00Z",detailAt="2026-11-29T12:00:01Z",quality={status:"verified",analyticsEligible:true,eventScoreMatchesOfficial:true,durationMatchesExpected:true,expectedDurationSeconds:3600,eventDurationSeconds:3600};
@@ -17,7 +18,11 @@ test("explicit flow verifies fresh result, clock and eligibility, freezes only a
  assert.deepEqual(flowFacts(snap.flow),{maxDeficit:3,leadChanges:1,comeback:true});assert.deepEqual(flowAt(snap.flow,0),{seconds:0,own:0,other:0,goals:[],progress:0});
  assert.equal(flowAt(snap.flow,.05).other,3);assert.equal(flowAt(snap.flow,1).own,4);
  const p=normalizeProject({...createProject({projectId:"p",templateId:"data-motion"}),dataSnapshot:snap,scenes:[createDataScene({sceneId:"s",durationFrames:30,dataView:{type:"match-flow",key:"1"}})],cover:{type:"frame",frame:29}});
- assert.deepEqual(decodeProject(encodeProject(p)),p);const model=prepareDataView(snap,p.scenes[0].dataView);assert.equal(dataViewAt(model,1).own,4);assert.equal(dataViewAt(model,1).other,3);
+ assert.deepEqual(decodeProject(encodeProject(p)),p);
+ assert.throws(()=>assertRenderable(p,{exporting:true}),/Spielverlauf-Szene ist zu kurz/);
+ const readable=normalizeProject({...p,scenes:[{...p.scenes[0],durationFrames:Math.round(recommendedFlowSeconds(snap.flow)*30)}]});
+ assert.doesNotThrow(()=>assertRenderable(readable,{exporting:true}));
+ const model=prepareDataView(snap,p.scenes[0].dataView);assert.equal(dataViewAt(model,1).own,4);assert.equal(dataViewAt(model,1).other,3);
  assert.ok(dataViewOptions(snap).some(o=>o.type==="match-flow"));assert.throws(()=>normalizeDataView({type:"match-flow",key:"1"},freezeData(adaptCatalog("results",raw))));
 });
 test("youth and adult teams share the same verified aggregate flow path",async()=>{
