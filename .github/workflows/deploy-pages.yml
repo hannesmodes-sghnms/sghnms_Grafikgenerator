@@ -42,6 +42,11 @@ jobs:
       - name: Prepare static assets
         run: npm run prepare:static
 
+      - name: Backfill verified full-league table observations
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/update-reel-league-history.js
+
       - name: Prepare Pages artifact
         run: npm run prepare:pages
 

@@ -1,0 +1,34 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {drawDataScene} from "../public/reels/engine/data-render.js";
+import {adaptCatalog,freezeData} from "../public/reels/engine/data-catalog.js";
+import {prepareDataView} from "../public/reels/engine/data-motion.js";
+import {leagueArchiveFromPayload} from "../public/reels/engine/league-history.js";
+const now="2026-12-02T18:01:33.705Z",before="2026-10-24T14:45:38.265Z";
+const entry=(id,club,position,points,name)=>({position,points,team:{id,name,club:{id:club}}});
+const src=(generatedAt,sg,other)=>({generatedAt,teams:[{teamId:"86805",team:{label:"HERREN 1"},phases:[{
+ phaseId:"12963",phaseName:"Kreisoberliga Männer West",competition:"Kreisoberliga Männer",
+ competitionScope:"league",statsRelevant:true,teamCount:3,currentRound:2,
+ current:{round:2,position:sg,played:2,points:sg===1?4:2},
+ history:[{round:1,position:2,played:1,points:2},{round:2,position:sg,played:2,points:sg===1?4:2}],
+ dateHistory:[{date:"2026-10-24",observedAt:before,position:2,played:1,points:2,teamCount:3},{date:"2026-12-02",observedAt:now,position:sg,played:2,points:sg===1?4:2,teamCount:3}],
+ table:[entry(86805,"1yrb3n9",sg,sg===1?4:2,"SG Handball Neumünster"),entry(81720,"03erpv1",other,3,"HSG Kalkberg 06"),entry(81548,"1qiybue",3,1,"HSG Holsteinische Schweiz")]
+ }]}]});
+test("full-height standings renderer draws multiple stepped paths, moving mini-logos and real final score",()=>{
+ const archive=leagueArchiveFromPayload(src(before,2,1)),model=prepareDataView(freezeData(adaptCatalog("standings",src(now,1,2),archive)),{type:"standings-line",key:"86805:12963",headline:"HERREN 1 · Platz 2 → 1"});
+ const calls=[],props={globalAlpha:1,measureText:v=>({width:v.length*16})},ctx=new Proxy(props,{
+  get(o,k){if(k in o)return o[k];return (...args)=>{calls.push({fn:k,args,strokeStyle:o.strokeStyle,fillStyle:o.fillStyle,lineWidth:o.lineWidth});};},
+  set(o,k,v){o[k]=v;return true;}
+ });
+ const logo={naturalWidth:100,naturalHeight:100};
+ drawDataScene(ctx,model,1,{backgroundPrepared:true,logos:{sg:logo,teams:new Map([["86805",logo],["81720",logo],["81548",logo]])}});
+ assert.equal(calls.some(c=>c.fn==="bezierCurveTo"),false,"never suggest smooth intermediate ranks");
+ assert.ok(calls.some(c=>c.fn==="stroke"&&c.strokeStyle==="#bf0b0f"&&c.lineWidth===10),"SG line has prominent red width");
+ assert.ok(calls.some(c=>c.fn==="stroke"&&c.strokeStyle==="#ffffff"&&c.lineWidth===4),"competitors have muted white lines");
+ assert.equal(calls.filter(c=>c.fn==="drawImage").length,3,"one local mini-logo per team");
+ assert.ok(calls.some(c=>c.fn==="strokeText"&&c.args[0]==="TABELLENVERLAUF"),"legacy arrow headline is replaced");
+ assert.ok(calls.some(c=>c.fn==="fillText"&&String(c.args[0]).includes("VON PLATZ 2 AUF 1")),"closing summary is visible");
+ assert.ok(calls.some(c=>c.fn==="fillText"&&String(c.args[0]).includes("4 PUNKTE")),"final rank and points remain source-derived");
+ const lines=calls.filter(c=>c.fn==="lineTo"&&c.args[1]>=684&&c.args[1]<=1414);
+ assert.ok(lines.length>=5,"large 730px chart renders multiple rank steps");
+});

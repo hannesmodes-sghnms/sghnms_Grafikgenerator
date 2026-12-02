@@ -97,6 +97,15 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
  const logo=await decodeLogo(p.branding?.logo?new URL("../../assets/club-logos/overrides/1yrb3n9.png",import.meta.url).href:null),opponentLogo=await decodeLogo(p.branding?.opponentLogo),sponsorLogo=await decodeLogo(p.branding?.sponsorLogo);
  const hasData=p.scenes.some(s=>s.enabled&&s.dataView),clubLogoIndex=hasData?await loadClubLogoIndex().catch(()=>null):null,dataSgLogo=(hasData||p.bookends)?await decodeLogo(new URL("../../assets/club-logos/overrides/1yrb3n9.png",import.meta.url).href):null,dataLogoImages=new Map();
  const dataOpponentLogo=async model=>{const identity=opponentIdentity(model),src=identity?clubLogoUrl(clubLogoIndex,identity):null;if(!src)return null;/* Supplied club assets are production-ready; preserve opaque white, alpha and original canvas. */if(!dataLogoImages.has(src))dataLogoImages.set(src,decodeLogo(src).catch(()=>null));return dataLogoImages.get(src);};
+  const dataTeamLogos=async model=>{
+   const tracks=model.standing?.tracks??[],pairs=await Promise.all(tracks.map(async team=>{
+    const src=clubLogoUrl(clubLogoIndex,{teamId:team.teamId,clubId:team.clubId,name:team.name});
+    if(!src)return [team.teamId,null];
+    if(!dataLogoImages.has(src))dataLogoImages.set(src,decodeLogo(src).catch(()=>null));
+    return [team.teamId,await dataLogoImages.get(src)];
+   }));
+   return new Map(pairs.filter(([,image])=>image));
+  };
  const needsBrandBackground=p.scenes.some(s=>s.enabled&&(s.layout.background??"sg")==="sg")||!!p.bookends?.intro||!!p.bookends?.outro,dataBackgrounds=needsBrandBackground?await Promise.all([
   decodeLogo(new URL("../../assets/canva/slide-bg.png",import.meta.url).href),
   decodeLogo(new URL("../../assets/sghnms_images/sghnms_bg.png",import.meta.url).href)
@@ -145,7 +154,7 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
  async function openScene(s,localFrame){
   await closeResident();active(signal);const r={id:s.id,images:[],input:null,iterator:null,nextLocal:localFrame};resident=r;
   try{
-   if(s.dataView){r.dataModel=prepareDataView(p.dataSnapshot,s.dataView);r.dataLogos={sg:dataSgLogo,opponent:await dataOpponentLogo(r.dataModel)};return;}
+   if(s.dataView){r.dataModel=prepareDataView(p.dataSnapshot,s.dataView);r.dataLogos={sg:dataSgLogo,opponent:await dataOpponentLogo(r.dataModel),teams:await dataTeamLogos(r.dataModel)};return;}
    for(const id of s.mediaRefs){
     const m=media.get(id),blob=await loadOriginal(id);active(signal);
     if(m.kind==="image"){r.images.push(await imageProxy(blob,m));continue;}
