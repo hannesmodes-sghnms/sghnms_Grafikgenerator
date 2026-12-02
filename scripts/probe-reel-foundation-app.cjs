@@ -421,7 +421,7 @@ async function main(){
    assert.equal(intro[0][3],255);assert.deepEqual(end[0],intro[0],JSON.stringify({intro,end}));
    assert.deepEqual(middle[0],[237,241,245,255],JSON.stringify({intro,end,middle}));
    assert.notDeepEqual(intro[0],middle[0],"SG intro is its own card, not part of product stage");
-   const saved=await read(),{compileTimeline}=await import("../public/reels/engine/timeline.js").catch(()=>({compileTimeline:null}));
+   const saved=await read();
    assert.equal(saved.project.scenes.reduce((n,s)=>n+s.durationFrames,0),60);
    assert.equal(saved.project.bookends.intro.frames,12);assert.equal(saved.project.bookends.outro.frames,12);
    assert.equal(saved.project.scenes[0].transitionOut.type,"motion-blur");assert.deepEqual(saved.project.media,initial.project.media);
