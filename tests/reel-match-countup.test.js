@@ -18,7 +18,7 @@ test("one CountUp entry prioritizes real goal chronology and inherits safe durat
  assert.equal(plan.durationSeconds,recommendedFlowSeconds(verified.flow));assert.ok(plan.minimumSeconds>=minimumReadableFlowSeconds(verified.flow));
  assert.equal(plan.view.snapshot.flow.goals.length,92);assert.equal(plan.view.headline,"Torreiches Remis");
  assert.equal(prepareDataView(null,plan.view).flow.goals.length,92);
- const project=normalizeProject({...createProject({projectId:"unified",templateId:"data-motion"}),scenes:[createDataScene({sceneId:"verified",dataView:plan.view,durationFrames:Math.round(plan.durationSeconds*30)})]});
+ const project=normalizeProject({...createProject({projectId:"unified",templateId:"data-motion"}),scenes:[createDataScene({sceneId:"verified",dataView:plan.view,durationFrames:Math.round(plan.durationSeconds*30)})],cover:{type:"frame",frame:0}});
  assert.deepEqual(decodeProject(encodeProject(project)),project,"verified evidence remains frozen in a scene");
 });
 test("official-only fallback animates a result without inventing timestamps",()=>{
