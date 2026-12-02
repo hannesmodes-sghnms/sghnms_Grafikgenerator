@@ -25,13 +25,13 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
   const b=image.__contentBox??{x:0,y:0,w:image.naturalWidth,h:image.naturalHeight},z=Math.min(maxW/b.w,maxH/b.h),w=b.w*z,h=b.h*z;
   ctx.drawImage(image,b.x,b.y,b.w,b.h,cx-w/2,cy-h/2,w,h);return true;
  }
- function matchupLogos(y=975,size=340){
-  const own=transparentLogo(logos.sg,185,y,size,size),other=transparentLogo(logos.opponent,895,y,size,size);
-  if(!own)text("SG",185,y,64,WHITE,280,"center");
-  if(!other)text("GEGNER",895,y,48,WHITE,280,"center");
+ function matchupLogos(y=850,size=300){
+  const own=transparentLogo(logos.sg,260,y,size,size),other=transparentLogo(logos.opponent,820,y,Math.round(size*1.12),Math.round(size*.76));
+  if(!own)text("SG",260,y,64,WHITE,280,"center");
+  if(!other)text("GEGNER",820,y,48,WHITE,320,"center");
  }
- function opponentContext(team,opponent,y=615){
-  text(team+" gegen "+opponent,540,y,43,MUTED,920,"center");
+ function opponentContext(team,opponent,y=575){
+  text(team+" gegen "+opponent,540,y,46,MUTED,930,"center");
  }
  function cleanHeadline(raw,team){
   let value=String(raw??"").toUpperCase().trim(),prefix=(String(team??"")+" · ").toUpperCase();
@@ -47,16 +47,16 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
   lines.forEach((line,i)=>drawEdo(ctx,line,540,start+i*step,size,920));
  }
  function scoreOverview(own,other,clock,status,{active=false}={}){
-  rect(36,680,1008,690,"rgba(0,31,68,.50)");
-  matchupLogos(975,340);
-  text(n(own)+" : "+n(other),540,975,228,WHITE,410,"center");
-  if(clock)text(clock,540,1190,74,MUTED,420,"center");
-  if(status){rect(100,1380,880,142,active?RED:"rgba(255,255,255,.14)");text(status,540,1451,active?62:56,WHITE,820,"center");}
+  rect(48,640,984,860,"rgba(0,31,68,.48)");
+  matchupLogos(825,300);
+  text(n(own)+" : "+n(other),540,1110,232,WHITE,650,"center");
+  if(clock)text(clock,540,1260,74,MUTED,430,"center");
+  if(status){const y=clock?1360:1305;rect(110,y,860,132,active?RED:"rgba(255,255,255,.14)");text(status,540,y+66,active?60:54,WHITE,800,"center");}
  }
  const label=model.upcoming?.team??(model.manual?(model.manual.original?"REDAKTIONELLE ÜBERSCHREIBUNG":"MANUELLE ANGABE"):model.pair?.team??model.standing?.team??model.match?.team??(model.filter.teamId?(model.bars?.[0]?.label??model.points?.[0]?.label??model.steps?.at(-1)?.bars?.[0]?.label??"MANNSCHAFT"):(GROUPS[model.filter.group]??"GESAMTE SG"))),team=model.upcoming?.team??model.pair?.team??model.match?.team??model.standing?.team??label,opponent=model.upcoming?.opponent??model.pair?.opponent??model.match?.opponent??"",opponentRelated=["upcoming-opponent","match-flow","opponent-check","result"].includes(type)&&!!opponent;
  text("SG HANDBALL NEUMÜNSTER",72,220,42,MUTED,816);rect(72,266,816,10,RED);
  edoHeadline(cleanHeadline(model.title,team));
- if(opponentRelated)opponentContext(team,opponent,610);else text(label,72,575,48,MUTED,816);
+ if(opponentRelated)opponentContext(team,opponent,575);else text(label,72,575,48,MUTED,816);
  const period=(model.filter.from||model.filter.to?(model.filter.from||"…")+" – "+(model.filter.to||"…"):"Verfügbarer Datenstand")+(model.filter.last?" · MAX. "+model.filter.last+" SPIELE":"");
  if(type==="manual-count"){
   const m=model.manual,o=m.original,format=v=>new Intl.NumberFormat("de-DE",{maximumFractionDigits:3}).format(v);
