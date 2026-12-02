@@ -2,6 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import {flowKeyMoments,flowStops,editorialFlowAt,recommendedFlowSeconds,flowCheckpoints} from "../public/reels/engine/match-flow.js";
+import {adaptCatalog,freezeData} from "../public/reels/engine/data-catalog.js";
+import {createProject,createDataScene,normalizeProject,encodeProject,decodeProject} from "../public/reels/engine/project.js";
+import {editScene} from "../public/reels/engine/edit.js";
 
 // The same verified, timestamp-only score model is used for youth and seniors.
 const flow={seconds:2400,goals:[
@@ -63,4 +66,23 @@ test("production uses untouched logo image and editable data captions",async()=>
  assert.match(painter,/"moment"/);
  assert.match(app,/recommendedFlowSeconds\(snapshot\.flow\)/);
  for(const id of ["data-text-form","data-text-select","data-text-font","data-text-size","data-text-value"])assert.match(html,new RegExp('id="'+id+'"'));
+});
+
+test("per-event caption text, font and font size persist through project storage and editing",()=>{
+ const generatedAt="2026-11-29T12:00:00Z";
+ const rawMatch={id:1,date:"2026-11-29",ownTeamId:"86805",ownTeam:{label:"MJC 2",ageGroup:"youth"},home:{id:99,name:"Opponent"},away:{id:86805,name:"SG"},result:{home:3,away:4},status:{finished:true,live:false},competitionScope:"league",statsRelevant:true};
+ const catalog=adaptCatalog("results",{generatedAt,matches:[rawMatch]}),snap=freezeData(catalog),row=snap.rows[0];
+ const p=createProject({projectId:"caption-edit",templateId:"data-motion"});
+ const scene={...createDataScene({sceneId:"s",durationFrames:180,dataView:{type:"result",key:row.id}}),dataTexts:{"score":{font:"Edo",size:205,text:"4 : 3"},"moment-600":{font:"Bebas Neue",size:58,text:"Ausgleich!"}}};
+ const project=normalizeProject({...p,dataSnapshot:snap,scenes:[scene],cover:{type:"frame",frame:0}});
+ assert.deepEqual(decodeProject(encodeProject(project)),project);
+ assert.equal(project.scenes[0].dataTexts["moment-600"].text,"Ausgleich!");
+ const modified=editScene(project,"s",{type:"data-text",key:"moment-600",value:{font:"Edo",size:62,text:"Spiel gedreht"}});
+ assert.equal(modified.scenes[0].dataTexts["moment-600"].font,"Edo");
+ assert.equal(modified.scenes[0].dataTexts["moment-600"].size,62);
+ assert.ok(modified.scenes[0].manualOverrides.includes("text"));
+ const reset=editScene(modified,"s",{type:"data-text",key:"moment-600",value:null});
+ assert.ok(!Object.hasOwn(reset.scenes[0].dataTexts,"moment-600"));
+ assert.throws(()=>normalizeProject({...project,scenes:[{...scene,dataTexts:{"moment-invalid":{font:"Edo",size:60}}}]}));
+ assert.throws(()=>normalizeProject({...project,scenes:[{...scene,dataTexts:{clock:{font:"Edo",size:999}}}]}));
 });
