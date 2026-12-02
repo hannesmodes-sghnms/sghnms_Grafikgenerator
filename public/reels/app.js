@@ -14,7 +14,7 @@ import {assessDepthArtifact,recommendDepthFrames,recommend2DMotion,guidanceText}
 import {depthQualityLabel} from "./engine/depth-quality.js";
 import {makePreset,applyPreset} from "./engine/presets.js";
 import {DATA_VIEWS,dataViewOptions,dataViewKeys,MANUAL_METRICS,manualOriginal,createManualView,dataViewUsesSnapshot,dataViewSnapshot,detachDataViews} from "./engine/data-motion.js";
-import {flowFacts,recommendedFlowSeconds} from "./engine/match-flow.js";
+import {flowFacts,recommendedFlowSeconds,flowKeyMoments} from "./engine/match-flow.js";
 import {flowSnapshotsForSelection} from "./engine/flow-catalog.js";
 import {fetchVerifiedFlow} from "./engine/flow-client.js";
 import {GROUPS,periodBounds} from "./engine/data-periods.js";
@@ -416,6 +416,12 @@ export async function start({root=document,packVersion=document.querySelector('m
   $("scene-edit-title").textContent=s.trim?"Video "+number+" · Ausschnitt wählen":s.dataView?"Datenszene "+number+" bearbeiten":"Szene "+number+" gestalten";
   $("scene-save").textContent=s.trim?"Ausschnitt speichern":s.dataView?"Datenszene speichern":"Szene speichern";
   $("scene-frames").value=s.durationFrames;$("scene-frames").max=s.trim?Math.min(MAX_FRAMES,m.sourceFrames-s.trim.startFrame):MAX_FRAMES;if(s.dataView)$("scene-data-seconds").value=String(s.durationFrames/FPS);
+  const flow=s.dataView?.type==="match-flow"?(s.dataView.snapshot?.flow??current.project.dataSnapshot?.flow):null;
+  const suggested=flow?.matchId===s.dataView.key?recommendedFlowSeconds(flow):null;
+  $("scene-flow-timing-hint").hidden=suggested===null;$("scene-flow-timing-apply").hidden=suggested===null;
+  $("scene-flow-timing-hint").textContent=suggested===null?"":"Empfehlung für "+flowKeyMomentCount(flow)+" Highlights mit laufendem Ergebniszähler: "+suggested.toLocaleString("de-DE")+" Sekunden. Key Moments halten dabei etwa drei Sekunden an.";
+  $("scene-flow-timing-apply").onclick=()=>{$("scene-data-seconds").value=String(suggested);status("Dauerempfehlung eingetragen. Mit „Datenszene speichern“ übernehmen.");};
+
   $("scene-video-settings").hidden=!s.trim;
   $("scene-trim-start").value=s.trim?.startFrame??0;$("scene-trim-start").max=s.trim?m.sourceFrames-1:0;
   $("scene-trim-end").value=s.trim?.endFrameExclusive??1;$("scene-trim-end").max=s.trim?m.sourceFrames:1;$("scene-trim-end").min=(s.trim?.startFrame??0)+1;
@@ -445,6 +451,7 @@ export async function start({root=document,packVersion=document.querySelector('m
 
 
  const dataTextFields=[["club","Vereinszeile",42],["headline","Überschrift",100],["matchup","Mannschaft / Gegner",46],["score","Spielstand",232],["clock","Spieluhr",74],["moment","Key Moment",60]];
+ const flowKeyMomentCount=flow=>flowKeyMoments(flow).length;
  function populateDataText(scene){
   const select=$("data-text-select");select.replaceChildren();
   const fields=scene.dataView.type==="match-flow"?dataTextFields:dataTextFields.concat(Array.from({length:60},(_,i)=>["text-"+(i+1),"Weiterer automatisch generierter Text "+(i+1),54]));
@@ -656,7 +663,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   p.scenes.forEach((s,i)=>{
    const action=(label,a,message,cls="")=>button(label,()=>task(()=>mutateScene(s.id,a,message)),cls);
    const primaryLabel=s.trim?"Ausschnitt wählen":s.dataView?"Visualisierung bearbeiten":"Bild & Bewegung";
-   const actions=[button(primaryLabel,()=>openSceneEditor(s.id,s.trim?"trim":"scene"),"scene-primary"),button("Text",()=>{if(!busy){sceneSettings(s.id);$("text-select").value="new";fillText();jump("text-form");$("text-value").focus({preventScroll:true});}},"scene-text")];
+   const actions=[button(primaryLabel,()=>openSceneEditor(s.id,s.trim?"trim":"scene"),"scene-primary"),button(s.dataView?"Beschriftungen":"Text",()=>{if(!busy){sceneSettings(s.id);if(s.dataView){jump("data-text-form");$("data-text-value").focus({preventScroll:true});}else{$("text-select").value="new";fillText();jump("text-form");$("text-value").focus({preventScroll:true});}}},"scene-text")];
    if(i>0)actions.push(action("Nach oben",{type:"move",delta:-1},"Szene verschoben."));
    if(i<p.scenes.length-1)actions.push(action("Nach unten",{type:"move",delta:1},"Szene verschoben."));
    actions.push(button("Duplizieren",()=>task(()=>mutateScene(s.id,{type:"duplicate",newId:uid()},"Szene dupliziert.")),"advanced-only"),
