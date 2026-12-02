@@ -64,6 +64,13 @@ export function editScene(raw,id,action){
   case "text":{
    scenes[i]={...s,textOverlays:action.overlays,manualOverrides:[...new Set([...s.manualOverrides,"text"])]};break;
   }
+  case "data-text":{
+   if(!s.dataView)throw Error("Textfelder sind nur in Datenszenen verfügbar.");
+   const dataTexts={...(s.dataTexts??{})};
+   if(action.value===null)delete dataTexts[action.key];else dataTexts[action.key]=action.value;
+   const {dataTexts:previous,...rest}=s;
+   scenes[i]={...rest,...(Object.keys(dataTexts).length?{dataTexts}:{}),manualOverrides:[...new Set([...s.manualOverrides,"text"])]};break;
+  }
   case "remove":scenes.splice(i,1);break;
   case "toggle":scenes[i]={...s,enabled:!s.enabled};break;
   case "lock":scenes[i]={...s,locked:!s.locked};break;
