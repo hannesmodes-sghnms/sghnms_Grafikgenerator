@@ -22,11 +22,11 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
  function dot(x,y,color=RED){ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,10,0,2*Math.PI);ctx.fill();}
  function transparentLogo(image,cx,cy,maxW=230,maxH=230){
   if(!image?.naturalWidth||!image?.naturalHeight)return false;
-  const b=image.__contentBox??{x:0,y:0,w:image.naturalWidth,h:image.naturalHeight},z=Math.min(maxW/b.w,maxH/b.h),w=b.w*z,h=b.h*z;
-  ctx.drawImage(image,b.x,b.y,b.w,b.h,cx-w/2,cy-h/2,w,h);return true;
+  const z=Math.min(maxW/image.naturalWidth,maxH/image.naturalHeight),w=image.naturalWidth*z,h=image.naturalHeight*z;
+  ctx.drawImage(image,cx-w/2,cy-h/2,w,h);return true;
  }
  function matchupLogos(y=850,size=300){
-  const own=transparentLogo(logos.sg,260,y,size,size),other=transparentLogo(logos.opponent,820,y,Math.round(size*1.12),Math.round(size*.76));
+  const own=transparentLogo(logos.sg,260,y,size,size),other=transparentLogo(logos.opponent,820,y,size,size);
   if(!own)text("SG",260,y,64,WHITE,280,"center");
   if(!other)text("GEGNER",820,y,48,WHITE,320,"center");
  }
