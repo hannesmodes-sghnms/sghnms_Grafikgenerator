@@ -3,6 +3,7 @@
 import {freezeData,selectData,resultTotals,normalizeFilter,normalizeDataSnapshot,berlinDataDay} from "./data-catalog.js";
 import {selectUpcoming,createUpcomingView} from "./upcoming.js";
 import {flowFacts,recommendedFlowSeconds} from "./match-flow.js";
+import {recommendedStandingSeconds} from "./standings-timeline.js";
 const KEY="sghnms-reel-story-rotation-v1",MAX=500;
 const chronological=(a,b)=>a.date.localeCompare(b.date)||a.id.length-b.id.length||a.id.localeCompare(b.id);
 export function readRotation(storage=localStorage){
@@ -39,7 +40,9 @@ export function storySuggestions(catalog,rawFilter={},rotation=[],snapshots=[]){
    const topics=[];
    for(const phase of raw.filter(p=>p.dateHistory?.length)){
     const first=phase.dateHistory[0],last=phase.dateHistory.at(-1),change=first.position-last.position;
-    topics.push({id:teamId+":standing:"+phase.phaseId,teamId,team:phase.team,rule:"standing",priority:change!==0?70:35,headline:phase.team+" · "+(change!==0?"Platz "+first.position+" → "+last.position:"Platz "+last.position),detail:phase.phaseName+" · "+first.date+" bis "+last.date+" · veröffentlichte Tabellenstände ("+phase.dateHistory.length+" Beobachtungen).",view:{type:change!==0?"standings-line":"standings-table",key:phase.key},rows:[phase],filter:{...filter,teamId},source:catalog.generatedAt});
+    const timed={points:phase.dateHistory.map(p=>({day:Math.floor(Date.parse(p.date+"T00:00:00Z")/86400000),position:p.position})),leagueSnapshots:phase.leagueSnapshots};
+     const recommendation=recommendedStandingSeconds(timed);
+     topics.push({id:teamId+":standing:"+phase.phaseId,teamId,team:phase.team,rule:"standing",priority:change!==0?70:35,recommendedSeconds:recommendation,headline:phase.team+" · Tabellenverlauf",detail:phase.phaseName+" · "+first.date+" bis "+last.date+" · von Platz "+first.position+" auf "+last.position+" · "+phase.dateHistory.length+" veröffentlichte SG-Stände"+(phase.leagueSnapshots?.length?" · Ligavergleich aus archivierten Tabellen":" · noch kein archivierter Ligavergleich"),view:{type:"standings-line",key:phase.key},rows:[phase],filter:{...filter,teamId},source:catalog.generatedAt});
    }
    if(topics.length){topics.sort((a,b)=>b.priority-a.priority||a.id.localeCompare(b.id));const h=history.get(teamId);buckets.push({teamId,team:topics[0].team,count:h?.count??0,last:h?.last??0,topics});}
    continue;
