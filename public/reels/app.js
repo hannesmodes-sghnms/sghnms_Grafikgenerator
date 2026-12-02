@@ -232,7 +232,13 @@ export async function start({root=document,packVersion=document.querySelector('m
    if($("data-scene-view").value==="match-flow"&&current?.project.dataSnapshot?.flow)$("data-scene-frames").value=String(recommendedFlowSeconds(current.project.dataSnapshot.flow));
   };
  $("scene-data-view").onchange=()=>{$("scene-data-headline").value="";viewSelect("scene-data");};$("scene-data-key").onchange=()=>{$("scene-data-headline").value="";};
- $("data-scene-add").onclick=()=>task(async()=>{if(!current.project.dataSnapshot)throw Error("Bitte zuerst einen Datenstand einfrieren.");const durationFrames=secondsToFrames($("data-scene-frames").value,"Dauer");await save(appendScene(current.project,createDataScene({sceneId:uid(),dataView:dataSceneView("data-scene"),durationFrames})));status("Datenszene hinzugefügt.");});
+ $("data-scene-add").onclick=()=>task(async()=>{
+   if(!current.project.dataSnapshot)throw Error("Bitte zuerst einen Datenstand einfrieren.");
+   const view=dataSceneView("data-scene"),durationFrames=secondsToFrames($("data-scene-frames").value,"Dauer");
+   const flow=view.type==="match-flow"?current.project.dataSnapshot.flow:null;
+   if(flow&&flow.matchId===view.key&&durationFrames/FPS<minimumReadableFlowSeconds(flow))throw Error("Spielverlauf benötigt mindestens "+minimumReadableFlowSeconds(flow).toLocaleString("de-DE")+" s. Empfohlen sind "+recommendedFlowSeconds(flow).toLocaleString("de-DE")+" s. Bitte die Szenendauer erhöhen.");
+   await save(appendScene(current.project,createDataScene({sceneId:uid(),dataView:view,durationFrames})));status("Datenszene hinzugefügt.");
+  });
  $("result-countup-match").onchange=dataControls;
  $("result-countup-add").onclick=()=>task(async()=>{
   if(dataKind()!=="results"||!catalogs.results)throw Error("Bitte offizielle Ergebnisse auswählen.");
@@ -793,9 +799,10 @@ export async function start({root=document,packVersion=document.querySelector('m
  function download(blob,name){if(downloadUrl)URL.revokeObjectURL(downloadUrl);downloadUrl=URL.createObjectURL(blob);const a=$("export-download");a.href=downloadUrl;a.download=name;a.textContent=name+" herunterladen";a.hidden=false;}
  $("export-cover").onclick=()=>rendering(async signal=>{clearOutput();const {exportCover}=await import("./engine/export.js");const blob=await exportCover({...await snapshot(signal),signal});if(signal.aborted)throw new DOMException("Abgebrochen","AbortError");download(blob,filename("png"));status("PNG-Cover bereit.");});
  async function video(kind,bundle=false){await rendering(async signal=>{
+   clearOutput();
    const short=current.project.scenes.find(s=>{if(!s.enabled||s.dataView?.type!=="match-flow")return false;const flow=s.dataView.snapshot?.flow??current.project.dataSnapshot?.flow;return flow?.matchId===s.dataView.key&&s.durationFrames/FPS<minimumReadableFlowSeconds(flow);});
    if(short){const flow=short.dataView.snapshot?.flow??current.project.dataSnapshot?.flow;throw Error("Spielverlauf-Szene ist zu kurz ("+(short.durationFrames/FPS).toLocaleString("de-DE")+" s, mindestens "+minimumReadableFlowSeconds(flow).toLocaleString("de-DE")+" s). Bitte „Visualisierung bearbeiten“ und „Empfohlene Dauer übernehmen“ verwenden, dann die Datenszene speichern.");}
-   clearOutput();const started=performance.now(),run={kind,status:"preparing",stage:"capability",quality:current.project.output.quality},totalFrames=compileTimeline(current.project).totalFrames;try{
+   const started=performance.now(),run={kind,status:"preparing",stage:"capability",quality:current.project.output.quality},totalFrames=compileTimeline(current.project).totalFrames;try{
   const {exportVideo,checkExportSupport,supportProblem}=await import("./engine/export.js");let tick=performance.now();run.capability=await checkExportSupport(current.project,kind);run.capabilityMs=Math.round(performance.now()-tick);if(signal.aborted)throw new DOMException("Abgebrochen","AbortError");const problem=supportProblem(run.capability);if(problem)throw Error(problem);
   run.stage="depth";tick=performance.now();const options=await snapshot(signal);run.depthPreparationMs=Math.round(performance.now()-tick);run.stage="render";const blob=await exportVideo({...options,kind,signal,run,progress:(n,ms)=>{const total=totalFrames,remain=n?Math.max(0,(ms/n)*(total-n)/1000):0;status("Render "+n+" / "+total+" · "+Math.round(n/total*100)+" % · ca. "+Math.round(remain)+" s verbleibend");}});
   if(signal.aborted)throw new DOMException("Abgebrochen","AbortError");if(bundle){run.stage="bundle";status("PNG-Cover und ZIP werden erstellt …");const {exportCover}=await import("./engine/export.js"),cover=await exportCover({...await snapshot(signal),signal});const name=filename("zip"),base=name.slice(0,-4),zip=await makeZip([{name:base+".mp4",blob},{name:base+".png",blob:cover}]);if(signal.aborted)throw new DOMException("Abgebrochen","AbortError");download(zip,name);run.bundle={bytes:zip.size,entries:2};}else download(blob,filename("mp4"));$("design-warnings").textContent=run.warnings?.join(" · ")||"Keine Text- oder Auflösungswarnungen erkannt.";run.stage="complete";status(bundle?"MP4 und PNG als ZIP bereit.":"MP4 validiert und bereit.");
