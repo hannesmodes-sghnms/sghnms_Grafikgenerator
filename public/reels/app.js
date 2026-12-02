@@ -14,7 +14,7 @@ import {assessDepthArtifact,recommendDepthFrames,recommend2DMotion,guidanceText}
 import {depthQualityLabel} from "./engine/depth-quality.js";
 import {makePreset,applyPreset} from "./engine/presets.js";
 import {DATA_VIEWS,dataViewOptions,dataViewKeys,MANUAL_METRICS,manualOriginal,createManualView,dataViewUsesSnapshot,dataViewSnapshot,detachDataViews} from "./engine/data-motion.js";
-import {flowFacts} from "./engine/match-flow.js";
+import {flowFacts,recommendedFlowSeconds} from "./engine/match-flow.js";
 import {flowSnapshotsForSelection} from "./engine/flow-catalog.js";
 import {fetchVerifiedFlow} from "./engine/flow-client.js";
 import {GROUPS,periodBounds} from "./engine/data-periods.js";
@@ -262,7 +262,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   const row=item.row,snapshot=item.snapshot??await fetchVerifiedFlow(row),facts=flowFacts(snapshot.flow);
   if(current.project.dataSnapshot&&!confirm("Vorhandenen Datenstand durch dieses geprüfte Spiel ersetzen?"))return;
   const view={type:"match-flow",key:row.id,...(facts.comeback?{headline:"Aufholjagd nach "+facts.maxDeficit+" Toren Rückstand"}:{})};
-  await save(appendScene({...current.project,dataSnapshot:snapshot},createDataScene({sceneId:uid(),dataView:view,durationFrames:180})));
+  await save(appendScene({...current.project,dataSnapshot:snapshot},createDataScene({sceneId:uid(),dataView:view,durationFrames:secondsToFrames(recommendedFlowSeconds(snapshot.flow),"Dauer")})));
   status("Verifizierten Torverlauf übernommen.");
  });
  function dataControls(){
@@ -401,8 +401,8 @@ export async function start({root=document,packVersion=document.querySelector('m
  function sceneSettings(id){
   positioning=false;positionMarker();
   hideDepth();if(sceneId!==id)depthGuidance=null;sceneId=id;const s=current?.project.scenes.find(x=>x.id===id);
-  $("scene-form").hidden=!s;$("text-form").hidden=!s;if(!s){sceneId=null;clearTrimPreview();return;}$("scene-form").dataset.kind=s.trim?"video":s.dataView?"data":"photo";
-  populateText(s.textOverlays);
+  $("scene-form").hidden=!s;$("text-form").hidden=!s;$("data-text-form").hidden=!s?.dataView;if(!s){sceneId=null;clearTrimPreview();return;}$("scene-form").dataset.kind=s.trim?"video":s.dataView?"data":"photo";
+  populateText(s.textOverlays);if(s.dataView)populateDataText(s);
   const source=$("annotation-text-source");source.replaceChildren();option(source,"","Medienbeschriftung auswählen");for(const ref of s.mediaRefs){const text=mediaAnnotationText(current.project,ref);if(text)option(source,ref,text.replace(/\s+/g," ").slice(0,70));}
 
   const m=current.project.media.find(m=>m.id===s.mediaRefs[0])??{};$("scene-data-fields").hidden=!s.dataView;$("scene-photo-fields").hidden=!!s.dataView;const manual=s.dataView?.type==="manual-count";
@@ -443,6 +443,30 @@ export async function start({root=document,packVersion=document.querySelector('m
   });
  }
 
+
+ const dataTextFields=[["club","Vereinszeile",42],["headline","Überschrift",100],["matchup","Mannschaft / Gegner",46],["score","Spielstand",232],["clock","Spieluhr",74],["moment","Key Moment",60]];
+ function populateDataText(scene){
+  const select=$("data-text-select");select.replaceChildren();
+  const fields=scene.dataView.type==="match-flow"?dataTextFields:dataTextFields.concat(Array.from({length:60},(_,i)=>["text-"+(i+1),"Weiterer automatisch generierter Text "+(i+1),54]));
+  for(const [key,label] of fields)option(select,key,label);
+  select.value=fields[0][0];fillDataText();
+ }
+ function fillDataText(){
+  const scene=current?.project.scenes.find(s=>s.id===sceneId),key=$("data-text-select").value,override=scene?.dataTexts?.[key],defaultSize=dataTextFields.find(row=>row[0]===key)?.[2]??54;
+  $("data-text-value").value=override?.text??"";$("data-text-font").value=override?.font??(key==="headline"?"Edo":"Bebas Neue");
+  $("data-text-size").value=override?.size??defaultSize;$("data-text-reset").disabled=!override||busy;
+ }
+ $("data-text-select").onchange=fillDataText;
+ $("data-text-form").onsubmit=e=>{e.preventDefault();task(async()=>{
+  const scene=current.project.scenes.find(s=>s.id===sceneId);if(!scene?.dataView)throw Error("Keine Datenszene ausgewählt.");
+  const key=$("data-text-select").value,value={font:$("data-text-font").value,size:Number($("data-text-size").value)};
+  const custom=$("data-text-value").value;if(custom.trim())value.text=custom;
+  await mutateScene(scene.id,{type:"data-text",key,value},"Beschriftung gespeichert.");$("data-text-select").value=key;fillDataText();
+ });};
+ $("data-text-reset").onclick=()=>task(async()=>{
+  const scene=current.project.scenes.find(s=>s.id===sceneId),key=$("data-text-select").value;if(!scene?.dataView)return;
+  await mutateScene(scene.id,{type:"data-text",key,value:null},"Automatische Beschriftung wiederhergestellt.");$("data-text-select").value=key;fillDataText();
+ });
  $("annotation-text-source").onchange=controls;
  $("annotation-text-add").onclick=()=>task(async()=>{const s=current.project.scenes.find(s=>s.id===sceneId),ref=$("annotation-text-source").value;if(!s||s.locked||!s.mediaRefs.includes(ref)||s.textOverlays.length>=20)throw Error("Beschriftung kann nicht übernommen werden.");const text=mediaAnnotationText(current.project,ref);if(!text)throw Error("Keine Medienbeschriftung vorhanden.");const o={id:uid(),text,font:"Edo",x:.5,y:.62,size:.065,fill:"#FFFFFF",stroke:"#000000",wrap:true};await mutateScene(s.id,{type:"text",overlays:[...s.textOverlays,o]},"Medienbeschriftung als Szenentext übernommen.");$("text-select").value=o.id;fillText();});
  function populateText(overlays){
