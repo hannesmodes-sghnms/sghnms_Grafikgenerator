@@ -84,12 +84,20 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
    const temp=document.createElement("canvas");temp.width=image.naturalWidth;temp.height=image.naturalHeight;const x=temp.getContext("2d",{willReadFrequently:true});x.drawImage(image,0,0);
    let pixels=x.getImageData(0,0,temp.width,temp.height),data=pixels.data;
    if(removeOpaqueWhiteEdge){
-    const w=temp.width,h=temp.height,seen=new Uint8Array(w*h),queue=new Int32Array(w*h);
-    const background=i=>{const a=data[i*4+3];return a<40||(a>8&&data[i*4]>=238&&data[i*4+1]>=238&&data[i*4+2]>=238);};
-    let head=0,tail=0;const push=p=>{if(p<0||p>=seen.length||seen[p]||!background(p))return;seen[p]=1;queue[tail++]=p;};
-    for(let q=0;q<w;q++){push(q);push((h-1)*w+q);}for(let y=1;y<h-1;y++){push(y*w);push(y*w+w-1);}
-    while(head<tail){const p=queue[head++],px=p%w,py=Math.floor(p/w);if(px)push(p-1);if(px<w-1)push(p+1);if(py)push(p-w);if(py<h-1)push(p+w);}
-    if(tail){for(let p=0;p<seen.length;p++)if(seen[p])data[p*4+3]=0;x.putImageData(pixels,0,0);const cleaned=new Image();cleaned.src=temp.toDataURL("image/png");await cleaned.decode();image=cleaned;pixels=x.getImageData(0,0,temp.width,temp.height);data=pixels.data;}
+    const count=temp.width*temp.height;let translucent=0,nearWhite=0;
+    for(let p=0;p<count;p++){const i=p*4,a=data[i+3];if(a<245)translucent++;if(a>220&&data[i]>=238&&data[i+1]>=238&&data[i+2]>=238)nearWhite++;}
+    const opaqueWhiteBackdrop=translucent/count<.04&&nearWhite/count>.22;
+    if(opaqueWhiteBackdrop){
+     for(let p=0;p<count;p++){const i=p*4,r=data[i],g=data[i+1],b=data[i+2],a=data[i+3],lo=Math.min(r,g,b);if(a>8&&lo>=238)data[i+3]=0;else if(a>8&&lo>218)data[i+3]=Math.round(a*(238-lo)/20);}
+    }else{
+     const w=temp.width,h=temp.height,seen=new Uint8Array(w*h),queue=new Int32Array(w*h);
+     const background=i=>{const a=data[i*4+3];return a<40||(a>8&&data[i*4]>=238&&data[i*4+1]>=238&&data[i*4+2]>=238);};
+     let head=0,tail=0;const push=p=>{if(p<0||p>=seen.length||seen[p]||!background(p))return;seen[p]=1;queue[tail++]=p;};
+     for(let q=0;q<w;q++){push(q);push((h-1)*w+q);}for(let y=1;y<h-1;y++){push(y*w);push(y*w+w-1);}
+     while(head<tail){const p=queue[head++],px=p%w,py=Math.floor(p/w);if(px)push(p-1);if(px<w-1)push(p+1);if(py)push(p-w);if(py<h-1)push(p+w);}
+     for(let p=0;p<seen.length;p++)if(seen[p])data[p*4+3]=0;
+    }
+    x.putImageData(pixels,0,0);const cleaned=new Image();cleaned.src=temp.toDataURL("image/png");await cleaned.decode();image=cleaned;pixels=x.getImageData(0,0,temp.width,temp.height);data=pixels.data;
    }
    if(cropAlpha){let minX=temp.width,minY=temp.height,maxX=-1,maxY=-1;for(let y=0;y<temp.height;y++)for(let q=0;q<temp.width;q++)if(data[(y*temp.width+q)*4+3]>8){if(q<minX)minX=q;if(q>maxX)maxX=q;if(y<minY)minY=y;if(y>maxY)maxY=y;}if(maxX>=minX&&maxY>=minY)image.__contentBox={x:minX,y:minY,w:maxX-minX+1,h:maxY-minY+1};}
    temp.width=1;temp.height=1;
