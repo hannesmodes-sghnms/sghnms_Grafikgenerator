@@ -417,7 +417,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   $("scene-save").textContent=s.trim?"Ausschnitt speichern":s.dataView?"Datenszene speichern":"Szene speichern";
   $("scene-frames").value=s.durationFrames;$("scene-frames").max=s.trim?Math.min(MAX_FRAMES,m.sourceFrames-s.trim.startFrame):MAX_FRAMES;if(s.dataView)$("scene-data-seconds").value=String(s.durationFrames/FPS);
   const flow=s.dataView?.type==="match-flow"?(s.dataView.snapshot?.flow??current.project.dataSnapshot?.flow):null;
-  const suggested=flow?.matchId===s.dataView.key?recommendedFlowSeconds(flow):null;
+  const suggested=flow&&flow.matchId===s.dataView.key?recommendedFlowSeconds(flow):null;
   $("scene-flow-timing-hint").hidden=suggested===null;$("scene-flow-timing-apply").hidden=suggested===null;
   $("scene-flow-timing-hint").textContent=suggested===null?"":"Empfehlung für "+flowKeyMomentCount(flow)+" Highlights mit laufendem Ergebniszähler: "+suggested.toLocaleString("de-DE")+" Sekunden. Key Moments halten dabei etwa drei Sekunden an.";
   $("scene-flow-timing-apply").onclick=()=>{$("scene-data-seconds").value=String(suggested);status("Dauerempfehlung eingetragen. Mit „Datenszene speichern“ übernehmen.");};
