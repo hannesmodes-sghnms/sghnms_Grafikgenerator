@@ -1,7 +1,7 @@
 import {normalizeProject,FPS} from "./project.js";
 import {compileTimeline,frameAt} from "./timeline.js";
 import {loadEdo} from "../../reel-poc/shared/edo.js";
-import {drawText,textLayout,SG_COLORS,titleCardState,creativeRect,revealFraction} from "./design.js";
+import {drawText,textLayout,SG_COLORS,drawBookendScene,creativeRect,revealFraction} from "./design.js";
 import {photoSettings,adjustPixels,blurPixels,directionalBlurPixels,creativeBackground,compositeCreative} from "./photo.js";
 import {prepareDataView} from "./data-motion.js";
 import {drawDataScene} from "./data-render.js";
@@ -86,7 +86,7 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
  const scale=canvas.width/1080,proxyLimit=canvas.height;
  const ctx=canvas.getContext("2d",{alpha:false});if(!ctx)throw Error("Canvas nicht verfügbar.");
  const assertCanvas=()=>{if(ctx.isContextLost?.()||canvas.width!==1080*scale||canvas.height!==1920*scale)throw Error("Canvas-Kontext verloren oder Größe verändert. Vorschau erneut öffnen; bei wiederholtem Fehler Browser neu starten.");};assertCanvas();
- const fonts=new Set([...p.scenes.filter(s=>s.enabled).flatMap(s=>s.textOverlays.map(o=>o.font)),...(p.cover.overlays??[]).map(o=>o.font)]);if(p.branding||p.bookends||p.scenes.some(s=>s.enabled&&s.dataView))fonts.add("Bebas Neue");if(p.scenes.some(s=>s.enabled&&s.dataView))fonts.add("Edo");
+ const fonts=new Set([...p.scenes.filter(s=>s.enabled).flatMap(s=>s.textOverlays.map(o=>o.font)),...(p.cover.overlays??[]).map(o=>o.font)]);if(p.branding||p.bookends||p.scenes.some(s=>s.enabled&&s.dataView))fonts.add("Bebas Neue");if(p.scenes.some(s=>s.enabled&&s.dataView)||p.bookends)fonts.add("Edo");
  if(fonts.has("Edo"))await loadEdo();if(fonts.has("Bebas Neue"))await loadBebas();
  // Club and user-provided logo files are already prepared for production.
  // Never infer backgrounds from pixel colors: intentional white must survive.
@@ -95,7 +95,7 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
   const image=new Image();image.src=src;await image.decode();return image;
  };
  const logo=await decodeLogo(p.branding?.logo?new URL("../../assets/club-logos/overrides/1yrb3n9.png",import.meta.url).href:null),opponentLogo=await decodeLogo(p.branding?.opponentLogo),sponsorLogo=await decodeLogo(p.branding?.sponsorLogo);
- const hasData=p.scenes.some(s=>s.enabled&&s.dataView),clubLogoIndex=hasData?await loadClubLogoIndex().catch(()=>null):null,dataSgLogo=hasData?await decodeLogo(new URL("../../assets/club-logos/overrides/1yrb3n9.png",import.meta.url).href):null,dataLogoImages=new Map();
+ const hasData=p.scenes.some(s=>s.enabled&&s.dataView),clubLogoIndex=hasData?await loadClubLogoIndex().catch(()=>null):null,dataSgLogo=(hasData||p.bookends)?await decodeLogo(new URL("../../assets/club-logos/overrides/1yrb3n9.png",import.meta.url).href):null,dataLogoImages=new Map();
  const dataOpponentLogo=async model=>{const identity=opponentIdentity(model),src=identity?clubLogoUrl(clubLogoIndex,identity):null;if(!src)return null;/* Supplied club assets are production-ready; preserve opaque white, alpha and original canvas. */if(!dataLogoImages.has(src))dataLogoImages.set(src,decodeLogo(src).catch(()=>null));return dataLogoImages.get(src);};
  const needsBrandBackground=p.scenes.some(s=>s.enabled&&(s.layout.background??"sg")==="sg")||!!p.bookends?.intro||!!p.bookends?.outro,dataBackgrounds=needsBrandBackground?await Promise.all([
   decodeLogo(new URL("../../assets/canva/slide-bg.png",import.meta.url).href),
@@ -103,7 +103,6 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
  ]):[];active(signal);
  const drawBrandBackground=()=>{ctx.fillStyle="#001f44";ctx.fillRect(0,0,1080,1920);for(const image of dataBackgrounds){if(!image?.naturalWidth)continue;const z=Math.max(1080/image.naturalWidth,1920/image.naturalHeight),w=image.naturalWidth*z,h=image.naturalHeight*z;ctx.drawImage(image,(1080-w)/2,(1920-h)/2,w,h);}ctx.fillStyle="rgba(0,20,50,.12)";ctx.fillRect(0,0,1080,1920);};
  const layouts=new WeakMap(),layoutFor=o=>{if(!layouts.has(o))layouts.set(o,textLayout(ctx,o));return layouts.get(o);};
- const cardOverlays=new Map();for(const k of ["intro","outro"]){const card=p.bookends?.[k];if(card&&!cardOverlays.has(card.text)){const o={text:card.text,font:"Bebas Neue",size:.095,x:.5,y:.5,fill:"#FFFFFF",stroke:"#20385B",wrap:true};cardOverlays.set(card.text,o);layoutFor(o);}}
  const warnings=new Set();for(const s of p.scenes.filter(s=>s.enabled))for(const id of s.mediaRefs){const m=media.get(id);if(m.width<540||m.height<540)warnings.add("Szene "+s.id+": geringe Quellauflösung");}for(const s of p.scenes.filter(s=>s.enabled))for(const o of s.textOverlays)for(const w of layoutFor(o).warnings)warnings.add("Szene "+s.id+": "+w);for(const o of p.cover.overlays??[])for(const w of layoutFor(o).warnings)warnings.add("Cover: "+w);
 
  function brand(){
@@ -211,6 +210,15 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
  }
  return {timeline,async draw(frame){
   if(disposed)throw Error("Renderer geschlossen.");active(signal);assertCanvas();const at=frameAt(timeline,frame),s=scenes.get(at.sceneId);
+  if(at.bookend){
+   if(resident)await closeResident();
+   clearTransition();
+   ctx.setTransform(scale,0,0,scale,0,0);
+   ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";
+   drawBrandBackground();
+   drawBookendScene(ctx,{kind:at.bookend,text:p.bookends[at.bookend].text,phase:at.phase,logo:dataSgLogo});
+   assertCanvas();drawnFrames++;return at;
+  }
   let tick=performance.now();if(resident?.id!==s.id){clearTransition();await openScene(s,at.localFrame);timings.sceneOpenMs+=performance.now()-tick;timings.sceneOpens++;}
   tick=performance.now();const r=resident,video=r.sink?await sampleVideo(r,s,at.localFrame):null;active(signal);if(r.sink)timings.videoSampleMs+=performance.now()-tick;tick=performance.now();
   ctx.setTransform(scale,0,0,scale,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";if((s.layout.background??"sg")==="sg")drawBrandBackground();else{ctx.fillStyle="#20385b";ctx.fillRect(0,0,1080,1920);}
@@ -244,7 +252,7 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
    }
    ctx.restore();transitionFrames++;
   }else if(transitionImage)clearTransition();
-  timings.transitionMs+=performance.now()-tick;tick=performance.now();brand();const card=titleCardState(p.bookends,frame,timeline.totalFrames);if(card){ctx.save();ctx.globalAlpha=card.alpha;drawBrandBackground();ctx.fillStyle="#bf0b0f";ctx.fillRect(108,700,864,12);const o=cardOverlays.get(card.text);drawText(ctx,o,0,1,{staticFrame:true,layout:layoutFor(o)});ctx.restore();}timings.brandMs+=performance.now()-tick;
+  timings.transitionMs+=performance.now()-tick;tick=performance.now();brand();timings.brandMs+=performance.now()-tick;
   if(phase>0&&s.transitionOut.type==="motion-blur"){const commitStart=performance.now();ctx.putImageData(ctx.getImageData(0,0,canvas.width,canvas.height),0,0);timings.transitionMs+=performance.now()-commitStart;}
   assertCanvas();drawnFrames++;return at;
  },drawCoverDesign(){assertCanvas();if(p.cover.type==="designed")for(const o of p.cover.overlays)drawText(ctx,o,0,1,{staticFrame:true,layout:layoutFor(o)});assertCanvas();},warnings:()=>[...warnings],metrics:()=>({drawnFrames,videoFrames,transitionFrames,parallaxFrames,rendererTiming:Object.fromEntries(Object.entries(timings).map(([k,v])=>[k,k==="sceneOpens"?v:Math.round(v)]))}),async dispose(){disposed=true;clearTransition();const cached=await Promise.all([...dataLogoImages.values()]);for(const image of new Set([logo,opponentLogo,sponsorLogo,dataSgLogo,...dataBackgrounds,...cached]))image?.removeAttribute("src");try{await closeResident();}finally{creativeRaster=null;}}};
