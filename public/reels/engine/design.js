@@ -93,6 +93,6 @@ export function drawBookendScene(ctx,{kind,text,phase,logo=null}){
    ctx.fillText(lines[i],x+43,lineY,maxWidth);
   }
   ctx.fillStyle="#c3ccda";ctx.font='700 38px "SGHNMS Bebas"';
-  ctx.fillText(kind==="intro"?"UNSER SPIEL. UNSERE SG.":"SG HANDBALL NEUMÜNSTER",x,1372,750);
+  ctx.fillText("HANDBALL AUS NEUMÜNSTER",x,1372,750);
  }finally{ctx.restore();}
 }
