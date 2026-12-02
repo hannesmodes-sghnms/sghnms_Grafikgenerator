@@ -1,11 +1,10 @@
 // Frozen aggregate score events only. No raw detail, lineups, player names,
 // numbers or identifiers are retained. The API client checks eligibility anew.
-import {teamGroup} from "./data-periods.js";
 const int=n=>Number.isSafeInteger(n)&&n>=0;
 const stamp=s=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$/.test(s)&&Number.isFinite(Date.parse(s));
 const keys=(o,list)=>o&&Object.getPrototypeOf(o)===Object.prototype&&Object.keys(o).every(k=>list.includes(k));
 export function normalizeFrozenFlow(raw,match,indexAt){
- if(!match||!teamGroup(match.team,"senior")||!keys(raw,["schema","matchId","source","generatedAt","quality","seconds","goals"])||raw.schema!==1||raw.matchId!==match.id||raw.source!=="match-analytics/"+match.id+".json"||!stamp(raw.generatedAt)||!stamp(indexAt)||Date.parse(raw.generatedAt)<Date.parse(indexAt)||Date.parse(raw.generatedAt)-Date.parse(indexAt)>900000||!["verified","warning"].includes(raw.quality)||!int(raw.seconds)||raw.seconds<=0||raw.seconds>7200||!Array.isArray(raw.goals)||raw.goals.length>500)throw Error("Ungültiger eingefrorener Torverlauf.");
+ if(!match||!keys(raw,["schema","matchId","source","generatedAt","quality","seconds","goals"])||raw.schema!==1||raw.matchId!==match.id||raw.source!=="match-analytics/"+match.id+".json"||!stamp(raw.generatedAt)||!stamp(indexAt)||Date.parse(raw.generatedAt)<Date.parse(indexAt)||Date.parse(raw.generatedAt)-Date.parse(indexAt)>900000||!["verified","warning"].includes(raw.quality)||!int(raw.seconds)||raw.seconds<=0||raw.seconds>7200||!Array.isArray(raw.goals)||raw.goals.length>500)throw Error("Ungültiger eingefrorener Torverlauf.");
  let own=0,other=0,last=0;
  const goals=raw.goals.map(g=>{
   if(!keys(g,["seconds","own","other"])||!Number.isFinite(g.seconds)||g.seconds<last||g.seconds>raw.seconds||!int(g.own)||!int(g.other)||!((g.own===own+1&&g.other===other)||(g.own===own&&g.other===other+1)))throw Error("Widersprüchliche Torfolge oder Spieluhr.");
@@ -35,8 +34,8 @@ const distinctGoals=flow=>{
 };
 const scoreAt=(flow,seconds)=>{const last=flow.goals.filter(g=>g.seconds<=seconds).at(-1);return {own:last?.own??0,other:last?.other??0};};
 export function flowCheckpoints(flow){
- const times=[];for(let s=600;s<flow.seconds;s+=600)times.push(s);times.push(flow.seconds);
- return times.map(seconds=>{const score=scoreAt(flow,seconds);return {seconds,...score,label:seconds===flow.seconds?"ENDSTAND":seconds===1800&&flow.seconds===3600?"HALBZEIT · 30. MINUTE":Math.floor(seconds/60)+". MINUTE",kind:seconds===flow.seconds?"final":seconds===1800&&flow.seconds===3600?"halftime":"time"};});
+ const halftime=flow.seconds/2,times=new Set();for(let s=600;s<flow.seconds;s+=600)times.add(s);if(Number.isInteger(halftime)&&halftime>0&&halftime<flow.seconds)times.add(halftime);times.add(flow.seconds);
+ return [...times].sort((a,b)=>a-b).map(seconds=>{const score=scoreAt(flow,seconds),half=seconds===halftime;return {seconds,...score,label:seconds===flow.seconds?"ENDSTAND":half?"HALBZEIT · "+Math.floor(seconds/60)+". MINUTE":Math.floor(seconds/60)+". MINUTE",kind:seconds===flow.seconds?"final":half?"halftime":"time"};});
 }
 export function flowLeadChanges(flow){
  let lastLeader=0;const out=[];

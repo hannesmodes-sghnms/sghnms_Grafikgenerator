@@ -32,9 +32,11 @@ test("opponent-related data reels use the local club-logo index",()=>{
  assert.match(render,/loadClubLogoIndex,clubLogoUrl,opponentIdentity/);
  assert.match(render,/logos:r\.dataLogos,durationSeconds:s\.durationFrames\/FPS/);
  assert.match(renderer,/function transparentLogo\(image,cx,cy,maxW=230,maxH=230\)/);
- assert.match(renderer,/function matchupLogos\(y=975,size=340\)/);
+ assert.match(renderer,/function matchupLogos\(y=850,size=300\)/);
  assert.doesNotMatch(renderer,/rgba\(255,255,255,\.96\)/);
  assert.match(render,/cropAlpha:true/);
+ assert.match(render,/removeOpaqueWhiteEdge:true/);
+ assert.match(render,/0v7ucet\\\.png/);
  for(const type of ["match-flow","result","opponent-check","upcoming-opponent"])assert.ok(renderer.includes(type));
 });
 
