@@ -5,6 +5,7 @@ import {drawText,textLayout,SG_COLORS,titleCardState,creativeRect,revealFraction
 import {photoSettings,adjustPixels,blurPixels,directionalBlurPixels,creativeBackground,compositeCreative} from "./photo.js";
 import {prepareDataView} from "./data-motion.js";
 import {drawDataScene} from "./data-render.js";
+import {minimumReadableFlowSeconds} from "./match-flow.js";
 import {loadClubLogoIndex,clubLogoUrl,opponentIdentity} from "./club-logos.js";
 import {PREVIEW_SIZES} from "./preview.js";
 import {foregroundMatte,foregroundMaskSelected,sceneNeedsDepth,validateDepth} from "./depth-artifact.js";
@@ -21,6 +22,15 @@ export function assertRenderable(project,{exporting=false,loadDepth=null}={}){
  const p=normalizeProject(project),timeline=compileTimeline(p);
  if(!timeline.totalFrames)throw Error("Bitte mindestens eine Szene hinzufügen.");
  if(exporting&&timeline.totalFrames<FPS)throw Error("Export benötigt mindestens eine Sekunde.");
+ // Guard all export paths, not just the UI button. Shortened match-flow
+ // scenes cannot compress readable checkpoint holds into a few frames.
+ if(exporting)for(const scene of p.scenes){
+  if(!scene.enabled||scene.dataView?.type!=="match-flow")continue;
+  const flow=scene.dataView.snapshot?.flow??p.dataSnapshot?.flow;
+  if(!flow||flow.matchId!==scene.dataView.key)continue;
+  const minimumFrames=Math.ceil(minimumReadableFlowSeconds(flow)*FPS);
+  if(scene.durationFrames<minimumFrames)throw Error("Spielverlauf-Szene ist zu kurz: "+(scene.durationFrames/FPS).toLocaleString("de-DE")+" s statt mindestens "+(minimumFrames/FPS).toLocaleString("de-DE")+" s. Bitte die empfohlene Dauer übernehmen.");
+ }
 
  for(const s of p.scenes.filter(s=>s.enabled)){
   if(sceneNeedsDepth(s)&&typeof loadDepth!=="function")throw Error("Parallax oder Vordergrundmaske benötigt eine lokal vorbereitete Tiefenkarte. Kein automatischer 2D-Fallback.");
