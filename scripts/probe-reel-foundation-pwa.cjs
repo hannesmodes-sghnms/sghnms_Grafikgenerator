@@ -368,6 +368,17 @@ async function main(){
   await host.locator("#data-scene-view").selectOption("standings-line");await host.locator("#data-scene-key").selectOption("86805:1");await host.locator("#data-scene-frames").fill("1");await host.locator("#data-scene-add").click();await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("status").textContent==="Datenszene hinzugefügt."&&s.querySelectorAll("#scenes li").length===2&&!s.getElementById("files").disabled;});
   integrated.once("dialog",d=>d.accept());await host.locator("#data-detach").click();await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("status").textContent==="Datenszenen unabhängig eingefroren."&&!s.getElementById("files").disabled;});
   await host.locator("#data-kind").selectOption("results");await host.locator("#data-scope").selectOption("league");await host.locator("#data-period").selectOption("free");await host.locator("#data-from").fill("");await host.locator("#data-to").fill("");
+  // Detached standings scene retains its frozen source; a different shared
+  // result snapshot replaces the previous shared standings snapshot only
+  // after the normal explicit confirmation. No stale dialog handlers.
+  const beforeResultsFreeze=await integrated.evaluate(async base=>{
+    const api=await import(base+"/reels/storage/projects.js");
+    const row=(await api.listProjects()).find(x=>x.title==="Flow Offline CI");
+    const project=(await api.getProject(row.projectId)).project;
+    return {shared:project.dataSnapshot?.kind,standings:project.scenes[1]?.dataView.snapshot?.kind,flowGoals:project.scenes[0]?.dataView.snapshot?.flow.goals.length};
+  },prefix);
+  assert.deepEqual(beforeResultsFreeze,{shared:"standings",standings:"standings",flowGoals:3});
+  integrated.once("dialog",d=>d.accept());
   await host.locator("#data-freeze").click();await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("status").textContent==="Datenstand im Projekt eingefroren."&&!s.getElementById("data-scene-add").disabled;});
   await host.locator("#data-scene-view").selectOption("tiles");await host.locator("#data-scene-frames").fill("1");await host.locator("#data-scene-add").click();await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("status").textContent==="Datenszene hinzugefügt."&&s.querySelectorAll("#scenes li").length===3&&!s.getElementById("files").disabled;});
   await host.locator("#scenes li").nth(1).locator("button.scene-primary").click();assert.match(await host.locator("#scene-snapshot-info").textContent(),/standings\.json/);assert.equal(await host.locator("#scene-data-view").inputValue(),"standings-line");await host.locator("#scene-data-headline").fill("Kalenderbasierte Historie");await host.locator("#scene-save").click();await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("status").textContent==="Szeneneinstellungen gespeichert."&&!s.getElementById("files").disabled;});
