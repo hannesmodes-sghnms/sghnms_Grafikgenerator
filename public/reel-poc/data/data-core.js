@@ -16,12 +16,12 @@ export function readMatches(payload,scope="league"){
   if(!team||!opponent)continue;
   seen.add(id);
   const own=home?m.result.home:m.result.away,other=home?m.result.away:m.result.home;
-  matches.push({id,date:m.date,teamId,team,opponent,own,other,home,competition:text(m.competition),scope:nonLeague(m)?"tournament":"league",flowAllowed:m.ownTeam?.ageGroup==="senior"&&m.quality?.analyticsEligible===true&&m.quality?.eventScoreMatchesOfficial===true&&m.analyticsAvailable===true&&m.analyticsPath==="match-analytics/"+id+".json"});
+  matches.push({id,date:m.date,teamId,team,opponent,own,other,home,competition:text(m.competition),scope:nonLeague(m)?"tournament":"league",flowAllowed:m.quality?.analyticsEligible===true&&m.quality?.eventScoreMatchesOfficial===true&&m.analyticsAvailable===true&&m.analyticsPath==="match-analytics/"+id+".json"});
  }
  return {generatedAt:payload.generatedAt,matches:matches.sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id))};
 }
 export function readFlow(match,payload){
- if(!match.flowAllowed||String(payload?.match?.id)!==match.id||payload.match.ownTeam?.ageGroup!=="senior"||String(payload.match.ownTeamId)!==match.teamId||payload.quality?.analyticsEligible!==true||payload.quality?.eventScoreMatchesOfficial!==true)throw Error("Event-Analyse nicht freigegeben");
+ if(!match.flowAllowed||String(payload?.match?.id)!==match.id||String(payload.match.ownTeamId)!==match.teamId||payload.quality?.analyticsEligible!==true||payload.quality?.eventScoreMatchesOfficial!==true)throw Error("Event-Analyse nicht freigegeben");
  const a=payload.analytics,seconds=a?.duration?.analysisSeconds;
  if(!int(seconds)||seconds<=0||!Array.isArray(a.matchFlow)||!int(a.score?.final?.own)||!int(a.score?.final?.opponent)||a.score.final.own!==match.own||a.score.final.opponent!==match.other)throw Error("Spielverlauf widerspricht Endstand");
  const goals=[];let own=0,other=0,last=0;
