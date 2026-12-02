@@ -105,8 +105,8 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
   return image;
  };
  const logo=await decodeLogo(p.branding?.logo?new URL("../../assets/club-logos/overrides/1yrb3n9.png",import.meta.url).href:null),opponentLogo=await decodeLogo(p.branding?.opponentLogo),sponsorLogo=await decodeLogo(p.branding?.sponsorLogo);
- const hasData=p.scenes.some(s=>s.enabled&&s.dataView),clubLogoIndex=hasData?await loadClubLogoIndex().catch(()=>null):null,dataSgLogo=hasData?await decodeLogo(new URL("../../assets/club-logos/overrides/1yrb3n9.png",import.meta.url).href,{cropAlpha:true}):null,dataLogoImages=new Map();
- const dataOpponentLogo=async model=>{const identity=opponentIdentity(model),src=identity?clubLogoUrl(clubLogoIndex,identity):null;if(!src)return null;if(!dataLogoImages.has(src))dataLogoImages.set(src,decodeLogo(src,{cropAlpha:true,removeOpaqueWhiteEdge:true,keyWhiteBackdrop:/\/0v7ucet\.png(?:$|[?#])/.test(src)}).catch(()=>null));return dataLogoImages.get(src);};
+ const hasData=p.scenes.some(s=>s.enabled&&s.dataView),clubLogoIndex=hasData?await loadClubLogoIndex().catch(()=>null):null,dataSgLogo=hasData?await decodeLogo(new URL("../../assets/club-logos/overrides/1yrb3n9.png",import.meta.url).href,{}):null,dataLogoImages=new Map();
+ const dataOpponentLogo=async model=>{const identity=opponentIdentity(model),src=identity?clubLogoUrl(clubLogoIndex,identity):null;if(!src)return null;/* Supplied club assets are production-ready; preserve opaque white, alpha and original canvas. */if(!dataLogoImages.has(src))dataLogoImages.set(src,decodeLogo(src).catch(()=>null));return dataLogoImages.get(src);};
  const needsBrandBackground=p.scenes.some(s=>s.enabled&&(s.layout.background??"sg")==="sg")||!!p.bookends?.intro||!!p.bookends?.outro,dataBackgrounds=needsBrandBackground?await Promise.all([
   decodeLogo(new URL("../../assets/canva/slide-bg.png",import.meta.url).href),
   decodeLogo(new URL("../../assets/sghnms_images/sghnms_bg.png",import.meta.url).href)
