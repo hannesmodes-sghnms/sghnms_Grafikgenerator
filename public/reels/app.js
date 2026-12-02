@@ -523,7 +523,24 @@ function dataControls(){
   $("text-select").value=id;fillText();
  });};
  $("text-delete").onclick=()=>task(async()=>{const s=current.project.scenes.find(s=>s.id===sceneId),id=$("text-select").value;if(!s||id==="new")return;await mutateScene(s.id,{type:"text",overlays:s.textOverlays.filter(o=>o.id!==id)},"Text entfernt.");});
- $("bookends-form").onsubmit=e=>{e.preventDefault();task(async()=>{const bookends={};for(const k of ["intro","outro"]){if($(k+"-enabled").checked){const text=$(k+"-text").value.trim();if(!text)throw Error("Bitte Titel für "+k+" eingeben.");bookends[k]={text,frames:Number($(k+"-frames").value)};}}await save({...current.project,bookends});status("Intro und Outro gespeichert.");});};
+ $("bookends-form").onsubmit=e=>{e.preventDefault();task(async()=>{
+  if(!current)throw Error("Bitte zuerst ein Projekt anlegen.");
+  const bookends={};
+  for(const k of ["intro","outro"]){
+   if(!$(k+"-enabled").checked)continue;
+   const text=$(k+"-text").value.trim()||(k==="intro"?"SPIELTAG":"SG HANDBALL NEUMÜNSTER");
+   const frames=secondsToFrames($(k+"-seconds").value,k==="intro"?"Intro-Dauer":"Outro-Dauer");
+   if(frames<6||frames>180)throw Error((k==="intro"?"Intro":"Outro")+" muss zwischen 0,2 und 6 Sekunden dauern.");
+   bookends[k]={text,frames};
+  }
+  // Existing content cover remains on the same image when the intro adds
+  // or removes frames at the front of the virtual scene timeline.
+  const p=current.project,before=p.bookends?.intro?.frames??0,after=bookends.intro?.frames??0;
+  const total=p.scenes.reduce((n,scene)=>n+(scene.enabled?scene.durationFrames:0),0)+after+(bookends.outro?.frames??0);
+  const frame=p.cover.frame===null?null:Math.max(0,Math.min(total-1,p.cover.frame+after-before));
+  await save({...p,bookends,cover:{...p.cover,frame}});
+  status("Intro und Outro als eigene Szenen gespeichert.");
+ });};
  async function localBrandLogo(kind){
   const file=$("brand-"+kind+"-file").files[0];
   if(!file)return $("brand-"+kind+"-remove").checked?null:current.project.branding?.[kind+"Logo"]??null;
@@ -662,9 +679,13 @@ function dataControls(){
   else if(draftPanel.nextElementSibling!==dataSection)draftPanel.after(dataSection);
   workflowState(p,t);
   for(const button of $("editor").querySelectorAll("[data-jump]")){button.onclick=()=>{const id=button.dataset.jump;if(id==="data-kind")dataSection.open=true;const target=$(id==="drop-zone"&&p.template.id==="data-motion"?"data-kind":id);if(target?.closest("#production-data"))dataSection.open=true;if(button.dataset.step==="4"){previewStage=true;workflowState(p,t);}jump(target);};}
-  $("project-title").textContent=p.title;$("rename").value=p.title;$("project-summary").textContent=p.media.length+" Medien · "+p.scenes.length+" Szenen · "+(t.totalFrames/30).toLocaleString("de-DE",{maximumFractionDigits:2})+" s";
+  $("project-title").textContent=p.title;$("rename").value=p.title;$("project-summary").textContent=p.media.length+" Medien · "+(p.scenes.length+(p.bookends?.intro?1:0)+(p.bookends?.outro?1:0))+" Szenen · "+(t.totalFrames/30).toLocaleString("de-DE",{maximumFractionDigits:2})+" s";
   $("duration").textContent="· "+(t.totalFrames/30).toLocaleString("de-DE")+" s";
-  for(const k of ["intro","outro"]){$(k+"-enabled").checked=!!p.bookends?.[k];$(k+"-text").value=p.bookends?.[k]?.text??"";$(k+"-frames").value=p.bookends?.[k]?.frames??30;}
+  for(const k of ["intro","outro"]){
+   $(k+"-enabled").checked=!!p.bookends?.[k];
+   $(k+"-text").value=p.bookends?.[k]?.text??(k==="intro"?"SPIELTAG":"SG HANDBALL NEUMÜNSTER");
+   $(k+"-seconds").value=String(p.bookends?.[k]?.frames/FPS??(k==="intro"?2:2.5));
+  }
   $("brand-logo").checked=p.branding?.logo??false;$("brand-team").value=p.branding?.team??"";for(const k of ["opponent","sponsor"]){$("brand-"+k+"-file").value="";$("brand-"+k+"-remove").checked=false;$("brand-"+k+"-state").textContent=p.branding?.[k+"Logo"]?"Lokales Logo gespeichert.":"Kein Logo gespeichert.";}for(const k of ["claim","sponsor","opponent"])$("brand-"+k).value=p.branding?.[k]??"";$("brand-x").value=p.branding?.x??72/1080;$("brand-y").value=p.branding?.y??260/1920;$("brand-scale").value=p.branding?.scale??1;$("brand-background").value=p.branding?(p.branding.background??"#20385b"):"#001f44";$("brand-accent").value=p.branding?(p.branding.accent??"#cf3d48"):"#bf0b0f";$("export-quality").value=p.output.quality;$("export-codec").value=p.output.codecPreference;
   $("export-hevc").textContent=p.output.codecPreference==="hevc"?"MP4 H.265 (bevorzugt)":"MP4 H.265 (Alternative)";$("export-avc").textContent=p.output.codecPreference==="avc"?"MP4 H.264 (bevorzugt)":"MP4 H.264 (Alternative)";
   const co=p.cover.overlays?.[0];$("cover-text").value=co?.text??"";$("cover-font").value=co?.font??"Edo";$("cover-x").value=co?.x??.5;$("cover-y").value=co?.y??.55;$("cover-size").value=(co?.size??.12)*100;guides();
@@ -682,7 +703,8 @@ function dataControls(){
    if(!refs)actions.push(button("Medium entfernen",()=>task(async()=>{if(!confirm("Dieses lokale Medium endgültig entfernen? Die Änderungshistorie wird zurückgesetzt."))return;const next=m.kind==="image"?setPhotoSettings(current.project,m.id,null):current.project;const cleaned=setMediaAnnotation(next,m.id,null);await save({...cleaned,media:cleaned.media.filter(x=>x.id!==m.id)});status("Medium entfernt.");}),"danger"));
    item($("media"),(m.kind==="image"?"Foto ":"Video ")+(i+1),m.width+" × "+m.height+" · "+size(m.bytes)+" · "+refs+" Szenen"+(annotation?" · "+[annotation.team,annotation.caption].filter(Boolean).join(" · "):""),actions);
   });
-  p.scenes.forEach((s,i)=>{
+  if(p.bookends?.intro)item($("scenes"),"Intro",p.bookends.intro.text+" · "+(p.bookends.intro.frames/FPS).toLocaleString("de-DE")+" s · SG-Layout mit Edo",[button("Intro bearbeiten",()=>{jump("bookends-form");$("intro-text").focus({preventScroll:true});})]);
+   p.scenes.forEach((s,i)=>{
    const action=(label,a,message,cls="")=>button(label,()=>task(()=>mutateScene(s.id,a,message)),cls);
    const primaryLabel=s.trim?"Ausschnitt wählen":s.dataView?"Visualisierung bearbeiten":"Bild & Bewegung";
    const actions=[button(primaryLabel,()=>openSceneEditor(s.id,s.trim?"trim":"scene"),"scene-primary"),button(s.dataView?"Beschriftungen":"Text",()=>{if(!busy){sceneSettings(s.id);if(s.dataView){jump("data-text-form");$("data-text-value").focus({preventScroll:true});}else{$("text-select").value="new";fillText();jump("text-form");$("text-value").focus({preventScroll:true});}}},"scene-text")];
