@@ -50,20 +50,22 @@ export function drawText(ctx,o,frame=0,duration=1,{staticFrame=false,layout=null
  }finally{ctx.restore();}
 }
 
-// Distinct, full-frame title scenes. Both use the same editorial grid,
-// preserved SG logo and white Edo lettering. Red belongs to the title panel
-// edge and brand baseline; it is never an unanchored horizontal decoration.
+// Distinct, full-frame bookends over the existing branded SG background.
+// Intro intentionally keeps only the editable Edo title plus SG header/logo;
+// outro retains the previous title panel and editorial captions.
 export function drawBookendScene(ctx,{kind,text,phase,logo=null}){
  if(!["intro","outro"].includes(kind)||typeof text!=="string"||!text.trim())throw Error("Ungültige Intro-/Outro-Szene.");
  const t=Math.max(0,Math.min(1,phase)),enter=Math.min(1,(t+.03)/.16),exit=Math.min(1,(1-t+.06)/.16);
  const smooth=v=>v*v*(3-2*v),alpha=smooth(Math.min(enter,exit)),shift=(1-smooth(enter))*26;
- const x=120,y=640,w=840,h=600;
+ const x=120,y=640,w=840,h=600,hasPanel=kind==="outro";
  ctx.save();
  try{
   ctx.globalAlpha*=alpha;
-  ctx.fillStyle="rgba(0,21,46,.76)";ctx.fillRect(x,y,w,h);
-  ctx.fillStyle=SG_COLORS.red;ctx.fillRect(x,y,13,h);
-  // Upper editorial header, aligned to the same grid as the title panel.
+  if(hasPanel){
+   ctx.fillStyle="rgba(0,21,46,.76)";ctx.fillRect(x,y,w,h);
+   ctx.fillStyle=SG_COLORS.red;ctx.fillRect(x,y,13,h);
+  }
+  // Existing SG header, red brand line and unmodified logo stay in both scenes.
   ctx.fillStyle=SG_COLORS.white;ctx.font='700 47px "SGHNMS Bebas"';
   ctx.textAlign="left";ctx.textBaseline="middle";
   ctx.fillText("SG HANDBALL NEUMÜNSTER",x,385,655);
@@ -73,26 +75,30 @@ export function drawBookendScene(ctx,{kind,text,phase,logo=null}){
    const lw=logo.naturalWidth*f,lh=logo.naturalHeight*f;
    ctx.drawImage(logo,866-lw/2,360-lh/2,lw,lh);
   }
-  ctx.fillStyle="#c3ccda";ctx.font='700 43px "SGHNMS Bebas"';
-  ctx.fillText(kind==="intro"?"SPIELTAG · SGHNMS":"HANDBALL · SGHNMS",x+44,y+80,716);
+  if(hasPanel){
+   ctx.fillStyle="#c3ccda";ctx.font='700 43px "SGHNMS Bebas"';
+   ctx.fillText("HANDBALL · SGHNMS",x+44,y+80,716);
+  }
   const title=String(text).trim().toUpperCase();
   let fontSize=116,lines=[];
-  const maxWidth=732;
+  const maxWidth=hasPanel?732:840;
   for(;fontSize>=58;fontSize-=4){
    ctx.font='400 '+fontSize+'px "SGHNMS Edo"';
    lines=wrapText(title,maxWidth,v=>ctx.measureText(v).width);
    if(lines.length<=3)break;
   }
-  const step=fontSize*1.17,center=y+335;
+  const step=fontSize*1.17,center=y+(hasPanel?335:300),titleX=hasPanel?x+43:x;
   ctx.font='400 '+fontSize+'px "SGHNMS Edo"';
   ctx.fillStyle="#FFFFFF";ctx.strokeStyle="#000000";ctx.lineWidth=Math.max(3,fontSize*.065);
   ctx.lineJoin="round";ctx.lineCap="round";
   for(let i=0;i<lines.length;i++){
    const lineY=center+(i-(lines.length-1)/2)*step+shift;
-   ctx.strokeText(lines[i],x+43,lineY,maxWidth);
-   ctx.fillText(lines[i],x+43,lineY,maxWidth);
+   ctx.strokeText(lines[i],titleX,lineY,maxWidth);
+   ctx.fillText(lines[i],titleX,lineY,maxWidth);
   }
-  ctx.fillStyle="#c3ccda";ctx.font='700 38px "SGHNMS Bebas"';
-  ctx.fillText("HANDBALL AUS NEUMÜNSTER",x,1372,750);
+  if(hasPanel){
+   ctx.fillStyle="#c3ccda";ctx.font='700 38px "SGHNMS Bebas"';
+   ctx.fillText("HANDBALL AUS NEUMÜNSTER",x,1372,750);
+  }
  }finally{ctx.restore();}
 }
