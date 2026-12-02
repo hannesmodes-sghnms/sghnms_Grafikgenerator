@@ -1,6 +1,6 @@
 // Event-paced standings motion: actual published observations are the only
 // position changes. Pauses emphasize SG rank changes; no invented matchdays.
-import {dayISO} from "./data-motion.js";
+const dayISO=day=>new Date(day*86400000).toISOString().slice(0,10);
 const limit=v=>Math.min(1,Math.max(0,v));
 const smooth=t=>t*t*(3-2*t);
 export function standingMoments(standing){
