@@ -4,7 +4,7 @@ import fs from "node:fs/promises";
 import {flowKeyMoments,flowStops,editorialFlowAt,recommendedFlowSeconds,flowCheckpoints} from "../public/reels/engine/match-flow.js";
 
 // The same verified, timestamp-only score model is used for youth and seniors.
-const flow={seconds:1200,goals:[
+const flow={seconds:2400,goals:[
  {seconds:60,own:0,other:1},{seconds:100,own:0,other:2},{seconds:150,own:0,other:3},
  {seconds:200,own:1,other:3},{seconds:230,own:2,other:3},{seconds:260,own:3,other:3},
  {seconds:330,own:4,other:3},{seconds:520,own:4,other:4},{seconds:840,own:5,other:4}
@@ -15,7 +15,7 @@ test("key moments exclude all ordinary periodic score markers",()=>{
  assert.ok(key.length>=4);
  assert.ok(key.every(x=>x.kind!=="time"));
  assert.equal(key.at(-1).kind,"final");
- assert.equal(key.at(-1).seconds,1200);
+ assert.equal(key.at(-1).seconds,2400);
  assert.ok(key.some(x=>x.kind==="deficit"));
  assert.ok(key.some(x=>x.kind==="equalizer"));
  assert.ok(key.some(x=>x.kind==="halftime"));
