@@ -95,7 +95,7 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
   text(format(s.goalsFor/s.games)+" : "+format(s.goalsAgainst/s.games)+" TORE PRO SPIEL",540,1470,44,MUTED,936,"center");
  }else if(type==="match-flow"){
   const clock=s=>String(Math.floor(s/60)).padStart(2,"0")+":"+String(Math.floor(s%60)).padStart(2,"0"),pulse=(side)=>state.scorer===side?1+.1*(1-(1-state.pulse)*(1-state.pulse)):1;
-  const delta=state.own-state.other,summary=state.active?.label??(delta===0?"GLEICHSTAND":delta>0?"SG FÜHRT MIT "+delta:"SG LIEGT "+Math.abs(delta)+" ZURÜCK");
+  const summary=state.active?.label??null; // No extra banners for ordinary in-between scores.
   scoreOverview(state.own,state.other,clock(state.seconds)+" MIN",summary,{active:!!state.active});
  }else if(type==="opponent-check"){
   const t=state.totals;
