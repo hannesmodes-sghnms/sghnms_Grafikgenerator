@@ -181,7 +181,7 @@ Desktop: Vorschau, Szeneninspektor und Timeline parallel. Mobil: angepasste Pane
 | DATA-07 | Standard nur Ligaspiele; optional inklusive Turniere oder ausschließlich Turniere. Tabellenstände bleiben ligabezogen. |
 | DATA-08 | Reine Daten-Reels und Kombination mit Fotos/Videos. |
 | DATA-09 | Manuelle Statistiken ergänzen und importierte Werte ausdrücklich überschreiben; keine Veränderung des Backends. |
-| DATA-10 | Mannschaftsbezogene Jugenddaten wie Ergebnisse, Tabellen, Mannschaftsbilanzen und Gegnervergleiche dürfen regulär für Daten-Reels genutzt werden. Individuelle Jugendstatistiken bleiben ausschließlich nach bewusster redaktioneller Freigabe und bei vorliegenden rechtlichen Voraussetzungen zulässig. |
+| DATA-10 | Mannschaftsbezogene Jugenddaten wie Ergebnisse, Tabellen, Mannschaftsbilanzen, Gegnervergleiche und verifizierte Torverläufe dürfen regulär für Daten-Reels genutzt werden, sofern der Torverlauf ausschließlich Spielzeit und Zwischenstände enthält. Individuelle Jugendstatistiken sowie Spieler-, Torschützen- und Aufstellungsdaten bleiben ausgeschlossen bzw. nur nach bewusster redaktioneller Freigabe und bei vorliegenden rechtlichen Voraussetzungen zulässig. |
 | DATA-11 | Datenstand pro Projekt einfrieren; gespeicherte Entwürfe nicht unbemerkt aktualisieren. |
 | DATA-12 | Themenvorschläge anzeigen; Entwurf erst nach manueller Auswahl, Veröffentlichung immer manuell. |
 | DATA-13 | Sportliche Relevanz und ausgewogene Mannschaftsrotation für redaktionelle Vorschläge berücksichtigen. |
