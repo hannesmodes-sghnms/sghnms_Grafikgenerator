@@ -7,7 +7,7 @@ const NAVY="#001f44",RED="#bf0b0f",WHITE="#ffffff",MUTED="#c3ccda",GREEN="#52bb9
 const shortDate=v=>v.slice(8,10)+"."+v.slice(5,7)+".";
 const n=v=>String(v).replace(/\B(?=(\d{3})+(?!\d))/g,".");
 const scopeLabel={league:"LIGA",all:"LIGA + TURNIERE",tournament:"TURNIERE"};
-export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared=false,logos={},durationSeconds=6}={}){
+export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared=false,logos={},durationSeconds=6,textStyles={}}={}){
  const type=model.view.type,state=type==="match-flow"?editorialFlowAt(model.flow,phase,durationSeconds):dataViewAt(model,phase);
  ctx.save();ctx.globalAlpha=1;
  if(!backgroundPrepared){
@@ -16,7 +16,12 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
   for(const image of backgrounds)cover(image);
   if(backgrounds.length){ctx.fillStyle="rgba(0,20,50,.14)";ctx.fillRect(0,0,1080,1920);}
  }
- function text(value,x,y,size=54,color=WHITE,width=936,align="left"){ctx.font='700 '+size+'px "SGHNMS Bebas"';ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline="middle";ctx.fillText(String(value),x,y,width);}
+ let textIndex=0;
+ function text(value,x,y,size=54,color=WHITE,width=936,align="left",key=null){
+  const field=textStyles[key??"text-"+(++textIndex)]??{},label=Object.hasOwn(field,"text")?field.text:String(value),font=field.font??"Bebas Neue",fontSize=field.size??size;
+  if(font==="Edo"){drawEdo(ctx,label,x,y,fontSize,width);return;}
+  ctx.font='700 '+fontSize+'px "SGHNMS Bebas"';ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline="middle";ctx.fillText(label,x,y,width);
+ }
  function rect(x,y,w,h,color){if(w<=0||h<=0)return;ctx.fillStyle=color;ctx.fillRect(x,y,w,h);}
  function line(x1,y1,x2,y2,color=WHITE,width=7){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();}
  function dot(x,y,color=RED){ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,10,0,2*Math.PI);ctx.fill();}
@@ -31,7 +36,7 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
   if(!other)text("GEGNER",820,y,48,WHITE,320,"center");
  }
  function opponentContext(team,opponent,y=575){
-  text(team+" gegen "+opponent,540,y,46,MUTED,930,"center");
+  text(team+" gegen "+opponent,540,y,46,MUTED,930,"center","matchup");
  }
  function cleanHeadline(raw,team){
   let value=String(raw??"").toUpperCase().trim(),prefix=(String(team??"")+" · ").toUpperCase();
@@ -39,22 +44,23 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
   return value;
  }
  function edoHeadline(value){
-  let size=100,lines=[];
-  const wrap=()=>{ctx.save();ctx.font='400 '+size+'px "SGHNMS Edo"';const out=[];let line="";for(const word of String(value).split(/\s+/)){const next=line?line+" "+word:word;if(ctx.measureText(next).width<=900||!line)line=next;else{out.push(line);line=word;}}if(line)out.push(line);ctx.restore();return out;};
-  for(;size>=72;size-=4){lines=wrap();if(lines.length<=2)break;}
+  const field=textStyles.headline??{},valueText=Object.hasOwn(field,"text")?field.text:String(value);
+  let size=field.size??100,lines=[];
+  const wrap=()=>{ctx.save();ctx.font='400 '+size+'px "SGHNMS Edo"';const out=[];let line="";for(const word of valueText.split(/\s+/)){const next=line?line+" "+word:word;if(ctx.measureText(next).width<=900||!line)line=next;else{out.push(line);line=word;}}if(line)out.push(line);ctx.restore();return out;};
+  if(field.size){lines=wrap();}else for(;size>=72;size-=4){lines=wrap();if(lines.length<=2)break;}
   if(lines.length>2){lines=[lines.slice(0,-1).join(" "),lines.at(-1)];size=72;}
   const start=lines.length===1?415:365,step=size*1.12;
-  lines.forEach((line,i)=>drawEdo(ctx,line,540,start+i*step,size,920));
+  lines.forEach((line,i)=>{const y=start+i*step;if(field.font==="Bebas Neue"){ctx.save();ctx.font='700 '+size+'px "SGHNMS Bebas"';ctx.fillStyle=WHITE;ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(line,540,y,920);ctx.restore();}else drawEdo(ctx,line,540,y,size,920);});
  }
  function scoreOverview(own,other,clock,status,{active=false}={}){
   rect(48,640,984,860,"rgba(0,31,68,.48)");
   matchupLogos(825,300);
-  text(n(own)+" : "+n(other),540,1110,232,WHITE,650,"center");
-  if(clock)text(clock,540,1260,74,MUTED,430,"center");
-  if(status){const y=clock?1360:1305;rect(110,y,860,132,active?RED:"rgba(255,255,255,.14)");text(status,540,y+66,active?60:54,WHITE,800,"center");}
+  text(n(own)+" : "+n(other),540,1110,232,WHITE,650,"center","score");
+  if(clock)text(clock,540,1260,74,MUTED,430,"center","clock");
+  if(status){const y=clock?1360:1305;rect(110,y,860,132,active?RED:"rgba(255,255,255,.14)");text(status,540,y+66,active?60:54,WHITE,800,"center","moment");}
  }
  const label=model.upcoming?.team??(model.manual?(model.manual.original?"REDAKTIONELLE ÜBERSCHREIBUNG":"MANUELLE ANGABE"):model.pair?.team??model.standing?.team??model.match?.team??(model.filter.teamId?(model.bars?.[0]?.label??model.points?.[0]?.label??model.steps?.at(-1)?.bars?.[0]?.label??"MANNSCHAFT"):(GROUPS[model.filter.group]??"GESAMTE SG"))),team=model.upcoming?.team??model.pair?.team??model.match?.team??model.standing?.team??label,opponent=model.upcoming?.opponent??model.pair?.opponent??model.match?.opponent??"",opponentRelated=["upcoming-opponent","match-flow","opponent-check","result"].includes(type)&&!!opponent;
- text("SG HANDBALL NEUMÜNSTER",72,220,42,MUTED,816);rect(72,266,816,10,RED);
+ text("SG HANDBALL NEUMÜNSTER",72,220,42,MUTED,816,"left","club");rect(72,266,816,10,RED);
  edoHeadline(cleanHeadline(model.title,team));
  if(opponentRelated)opponentContext(team,opponent,575);else text(label,72,575,48,MUTED,816);
  const period=(model.filter.from||model.filter.to?(model.filter.from||"…")+" – "+(model.filter.to||"…"):"Verfügbarer Datenstand")+(model.filter.last?" · MAX. "+model.filter.last+" SPIELE":"");
