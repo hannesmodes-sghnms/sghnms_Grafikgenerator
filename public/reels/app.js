@@ -16,6 +16,7 @@ import {makePreset,applyPreset} from "./engine/presets.js";
 import {DATA_VIEWS,dataViewOptions,dataViewKeys,MANUAL_METRICS,manualOriginal,createManualView,dataViewUsesSnapshot,dataViewSnapshot,detachDataViews} from "./engine/data-motion.js";
 import {flowFacts} from "./engine/match-flow.js";
 import {flowSnapshotsForSelection} from "./engine/flow-catalog.js";
+import {fetchVerifiedFlow} from "./engine/flow-client.js";
 import {GROUPS,periodBounds} from "./engine/data-periods.js";
 import {storySuggestions,adoptStory,upcomingStorySuggestions,adoptUpcomingStory,readRotation,recordRotation} from "./engine/story.js";
 import {berlinDataDay,freezeData,normalizeDataSnapshot,selectData,resultTotals} from "./engine/data-catalog.js";
@@ -243,20 +244,24 @@ export async function start({root=document,packVersion=document.querySelector('m
  function flowOptions(){
   const sel=$("flow-match");let next=[];
   try{
-   if(dataKind()==="results"&&catalogs.results&&catalogs.flows)next=flowSnapshotsForSelection(catalogs.results,catalogs.flows,selectData(catalogs.results,dataFilter())).map(snapshot=>({row:snapshot.rows[0],snapshot,facts:flowFacts(snapshot.flow)}));
+   if(dataKind()==="results"&&catalogs.results){
+    const rows=resultRows(),cached=new Map();
+    if(catalogs.flows)for(const snapshot of flowSnapshotsForSelection(catalogs.results,catalogs.flows,rows))cached.set(snapshot.rows[0].id,snapshot);
+    next=rows.map(row=>{const snapshot=cached.get(row.id)??null;return {row,snapshot,facts:snapshot?flowFacts(snapshot.flow):null};});
+   }
   }catch{}
   if(JSON.stringify(flowCandidates)===JSON.stringify(next)&&sel.options.length)return;
-  flowCandidates=next;sel.replaceChildren();option(sel,"","Seniorenspiel auswählen ("+next.length+")");
-  for(const item of next){const row=item.row;option(sel,row.id,row.date+" · "+row.team+" – "+row.opponent+" · "+row.own+":"+row.other);}
+  flowCandidates=next;sel.replaceChildren();option(sel,"","Spiel auswählen ("+next.length+")");
+  for(const item of next){const row=item.row;option(sel,row.id,row.date+" · "+row.team+" – "+row.opponent+" · "+row.own+":"+row.other+(item.snapshot?" · vorverifiziert":""));}
   // A changed selection requires fresh explicit selection.
  }
  $("flow-match").onchange=()=>dataControls();
  $("flow-add").onclick=()=>task(async()=>{
   if(dataBusy||current.project.scenes.some(protectsData))throw Error("Datenszenen schützen den vorhandenen Datenstand.");
-  const item=flowCandidates.find(x=>x.row.id===$("flow-match").value);if(!item)throw Error("Bitte verifiziertes Seniorenspiel auswählen.");
-  const {row,snapshot,facts}=item;
+  const item=flowCandidates.find(x=>x.row.id===$("flow-match").value);if(!item)throw Error("Bitte ein Spiel auswählen.");
+  const row=item.row,snapshot=item.snapshot??await fetchVerifiedFlow(row),facts=flowFacts(snapshot.flow);
   if(current.project.dataSnapshot&&!confirm("Vorhandenen Datenstand durch dieses geprüfte Spiel ersetzen?"))return;
-  const view={type:"match-flow",key:row.id,...(facts.comeback?{headline:row.team+" · Aufholjagd nach "+facts.maxDeficit+" Toren Rückstand"}:{})};
+  const view={type:"match-flow",key:row.id,...(facts.comeback?{headline:"Aufholjagd nach "+facts.maxDeficit+" Toren Rückstand"}:{})};
   await save(appendScene({...current.project,dataSnapshot:snapshot},createDataScene({sceneId:uid(),dataView:view,durationFrames:180})));
   status("Verifizierten Torverlauf übernommen.");
  });
@@ -299,7 +304,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   $("data-source").textContent=(dataBusy?"Aktualisiere veröffentlichte Daten …":catalogStates[dataKind()])+(c?" · "+new Date(c.generatedAt).toLocaleString("de-DE",{timeZone:"Europe/Berlin"}):" · Kein gültiger Datenstand");
   try{const rows=c?selectData(c,dataFilter()):[];if(standings)$("data-summary").textContent=rows.length+" Ligaphasen (ohne Turniere) · "+rows.filter(r=>r.dateHistory?.length).length+" mit datierter Historie";else{const t=resultTotals(rows);$("data-summary").textContent=t.games+" Spiele · "+t.wins+" S / "+t.draws+" U / "+t.losses+" N · "+t.goalsFor+":"+t.goalsAgainst+" Tore";}}catch(e){$("data-summary").textContent=String(e.message);}
   const snap=current?.project.dataSnapshot;$("data-frozen").textContent=snap?"Projekt eingefroren: "+snap.source+" · "+new Date(snap.generatedAt).toLocaleString("de-DE",{timeZone:"Europe/Berlin"})+" · "+snap.rows.length+" Datensätze · "+snap.filter.scope+(snap.filter.teamId?" · Team "+snap.filter.teamId:"")+(snap.filter.group?" · "+GROUPS[snap.filter.group]:"")+(snap.filter.last?" · max. "+snap.filter.last+" Spiele":"")+(snap.filter.from||snap.filter.to?" · "+(snap.filter.from||"…")+" bis "+(snap.filter.to||"…"):""):"Projekt ohne eingefrorenen Datenstand.";
-  $("flow-quality").textContent=snap?.flow?"Eingefroren: "+snap.flow.source+" · "+snap.flow.goals.length+" Tore · Endstand und Spieluhr geprüft"+(snap.flow.quality==="warning"?" · weitere Datenwarnung":"")+" · "+new Date(snap.flow.generatedAt).toLocaleString("de-DE",{timeZone:"Europe/Berlin"}):catalogs.flows?catalogStates.flows+" · "+catalogs.flows.totals.verified+" verifizierte Seniorenspiele · "+catalogs.flows.totals.rejected+" Detailabweichungen · "+catalogs.flows.totals.excluded+" ausgeschlossen.":"Verifizierte Torverläufe noch nicht verfügbar.";
+  $("flow-quality").textContent=snap?.flow?"Eingefroren: "+snap.flow.source+" · "+snap.flow.goals.length+" Tore · Endstand und Spieluhr geprüft"+(snap.flow.quality==="warning"?" · weitere Datenwarnung":"")+" · "+new Date(snap.flow.generatedAt).toLocaleString("de-DE",{timeZone:"Europe/Berlin"}):catalogs.flows?catalogStates.flows+" · "+catalogs.flows.totals.verified+" vorverifizierte veröffentlichte Spielverläufe. Weitere Spiele werden beim Hinzufügen online geprüft.":"Spielverläufe werden beim Hinzufügen online gegen den veröffentlichten Match-Analytics-Datensatz geprüft.";
   resultCountupDisplay();qualityDisplay();renderStories();wrappedDisplay();flowOptions();viewSelect("data-scene");manualFields("manual");upcomingDisplay({teams:true});dataControls();
  }
  async function refreshData(){
