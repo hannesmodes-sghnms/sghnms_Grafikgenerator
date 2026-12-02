@@ -84,7 +84,9 @@ function flowSegments(flow){
 export function minimumReadableFlowSeconds(flow){
  const segments=flowSegments(flow);
  const raw=segments.reduce((total,s)=>total+(s.kind==="final"?3:s.kind==="halftime"?2.2:1.9)+Math.max(.8,s.travelSeconds*.55),0);
- return Math.min(90,Math.ceil(raw*2)/2);
+ // Prevent manually shortened high-scoring games from collapsing the running
+ // goal sequence, even if the static marker holds would still fit.
+ return Math.min(90,Math.ceil(Math.max(raw,recommendedFlowSeconds(flow)*.8)*2)/2);
 }
 export function recommendedFlowSeconds(flow){
  const raw=flowSegments(flow).reduce((sum,m)=>sum+m.travelSeconds+m.holdSeconds,0);
