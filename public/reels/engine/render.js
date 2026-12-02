@@ -78,7 +78,7 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
  const assertCanvas=()=>{if(ctx.isContextLost?.()||canvas.width!==1080*scale||canvas.height!==1920*scale)throw Error("Canvas-Kontext verloren oder Größe verändert. Vorschau erneut öffnen; bei wiederholtem Fehler Browser neu starten.");};assertCanvas();
  const fonts=new Set([...p.scenes.filter(s=>s.enabled).flatMap(s=>s.textOverlays.map(o=>o.font)),...(p.cover.overlays??[]).map(o=>o.font)]);if(p.branding||p.bookends||p.scenes.some(s=>s.enabled&&s.dataView))fonts.add("Bebas Neue");if(p.scenes.some(s=>s.enabled&&s.dataView))fonts.add("Edo");
  if(fonts.has("Edo"))await loadEdo();if(fonts.has("Bebas Neue"))await loadBebas();
- const decodeLogo=async(src,{cropAlpha=false,removeOpaqueWhiteEdge=false}={})=>{
+ const decodeLogo=async(src,{cropAlpha=false,removeOpaqueWhiteEdge=false,keyWhiteBackdrop=false}={})=>{
   if(!src)return null;let image=new Image();image.src=src;await image.decode();
   if((cropAlpha||removeOpaqueWhiteEdge)&&image.naturalWidth&&image.naturalHeight){
    const temp=document.createElement("canvas");temp.width=image.naturalWidth;temp.height=image.naturalHeight;const x=temp.getContext("2d",{willReadFrequently:true});x.drawImage(image,0,0);
@@ -86,7 +86,7 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
    if(removeOpaqueWhiteEdge){
     const count=temp.width*temp.height;let translucent=0,nearWhite=0;
     for(let p=0;p<count;p++){const i=p*4,a=data[i+3];if(a<245)translucent++;if(a>220&&data[i]>=238&&data[i+1]>=238&&data[i+2]>=238)nearWhite++;}
-    const opaqueWhiteBackdrop=translucent/count<.04&&nearWhite/count>.22;
+    const opaqueWhiteBackdrop=keyWhiteBackdrop||(translucent/count<.04&&nearWhite/count>.22);
     if(opaqueWhiteBackdrop){
      for(let p=0;p<count;p++){const i=p*4,r=data[i],g=data[i+1],b=data[i+2],a=data[i+3],lo=Math.min(r,g,b);if(a>8&&lo>=238)data[i+3]=0;else if(a>8&&lo>218)data[i+3]=Math.round(a*(238-lo)/20);}
     }else{
@@ -106,7 +106,7 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
  };
  const logo=await decodeLogo(p.branding?.logo?new URL("../../assets/club-logos/overrides/1yrb3n9.png",import.meta.url).href:null),opponentLogo=await decodeLogo(p.branding?.opponentLogo),sponsorLogo=await decodeLogo(p.branding?.sponsorLogo);
  const hasData=p.scenes.some(s=>s.enabled&&s.dataView),clubLogoIndex=hasData?await loadClubLogoIndex().catch(()=>null):null,dataSgLogo=hasData?await decodeLogo(new URL("../../assets/club-logos/overrides/1yrb3n9.png",import.meta.url).href,{cropAlpha:true}):null,dataLogoImages=new Map();
- const dataOpponentLogo=async model=>{const identity=opponentIdentity(model),src=identity?clubLogoUrl(clubLogoIndex,identity):null;if(!src)return null;if(!dataLogoImages.has(src))dataLogoImages.set(src,decodeLogo(src,{cropAlpha:true,removeOpaqueWhiteEdge:true}).catch(()=>null));return dataLogoImages.get(src);};
+ const dataOpponentLogo=async model=>{const identity=opponentIdentity(model),src=identity?clubLogoUrl(clubLogoIndex,identity):null;if(!src)return null;if(!dataLogoImages.has(src))dataLogoImages.set(src,decodeLogo(src,{cropAlpha:true,removeOpaqueWhiteEdge:true,keyWhiteBackdrop:/\/0v7ucet\.png(?:$|[?#])/.test(src)}).catch(()=>null));return dataLogoImages.get(src);};
  const needsBrandBackground=p.scenes.some(s=>s.enabled&&(s.layout.background??"sg")==="sg")||!!p.bookends?.intro||!!p.bookends?.outro,dataBackgrounds=needsBrandBackground?await Promise.all([
   decodeLogo(new URL("../../assets/canva/slide-bg.png",import.meta.url).href),
   decodeLogo(new URL("../../assets/sghnms_images/sghnms_bg.png",import.meta.url).href)
