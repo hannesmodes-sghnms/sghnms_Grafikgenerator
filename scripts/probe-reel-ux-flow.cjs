@@ -52,10 +52,11 @@ async function main(){
    const {drawDataScene}=await import("/reels/engine/data-render.js"),{calendarDay}=await import("/reels/engine/data-motion.js"),{editorialFlowAt}=await import("/reels/engine/match-flow.js");
    const load=async src=>{const im=new Image();im.src=src;await im.decode();return im;},backgrounds=await Promise.all(["/assets/canva/slide-bg.png","/assets/sghnms_images/sghnms_bg.png"].map(load));
    const make=id=>{const el=document.createElement("canvas");el.id=id;el.width=1080;el.height=1920;el.style.width="270px";el.style.height="480px";document.body.append(el);return el;};
-   const goals=[{seconds:220,own:1,other:0},{seconds:410,own:1,other:1},{seconds:610,own:1,other:2},{seconds:920,own:2,other:2},{seconds:1210,own:3,other:2},{seconds:1440,own:4,other:2},{seconds:1800,own:5,other:3},{seconds:2110,own:5,other:4},{seconds:2440,own:6,other:4},{seconds:2780,own:6,other:5},{seconds:3010,own:6,other:6},{seconds:3310,own:7,other:6},{seconds:3590,own:8,other:6}],flow={seconds:3600,goals,quality:"verified"};
-   let flowPhase=.5;for(let i=0;i<=1000;i++){const q=i/1000,s=editorialFlowAt(flow,q);if(s.active?.kinds?.includes("halftime")){flowPhase=q;break;}}
-   const flowModel={view:{type:"match-flow"},title:"Spielverlauf",scope:"league",source:"SG Analytics",generatedAt:"2026-12-01T10:00:00Z",filter:{},match:{team:"HERREN 1",opponent:"BEISPIEL-GEGNER"},flow};
-   drawDataScene(make("ux-flow-visual").getContext("2d",{alpha:false}),flowModel,flowPhase,{backgrounds});
+   const goals=[{seconds:260,own:2,other:1},{seconds:600,own:7,other:6},{seconds:1200,own:15,other:16},{seconds:1674,own:18,other:22},{seconds:2036,own:22,other:25},{seconds:2432,own:26,other:26},{seconds:2666,own:27,other:28},{seconds:2962,own:31,other:31},{seconds:3314,own:35,other:34},{seconds:3600,own:38,other:35}],flow={seconds:3600,goals,quality:"verified"};
+   let flowPhase=.5;for(let i=0;i<=1000;i++){const q=i/1000,s=editorialFlowAt(flow,q,12);if(s.active?.kind==="deficit"){flowPhase=q;break;}}
+   const loadLogo=async src=>{const image=new Image();image.src=src;await image.decode();return image;},sgLogo=await loadLogo("/assets/club-logos/overrides/1yrb3n9.png"),opponentLogo=await loadLogo("/assets/club-logos/overrides/0c4lr57.png");
+   const flowModel={view:{type:"match-flow"},title:"AUFHOLJAGD NACH 4 TOREN RÜCKSTAND",scope:"league",source:"SG Analytics",generatedAt:"2026-12-01T10:00:00Z",filter:{},match:{team:"HERREN 3",opponent:"SG HÖRNERKIRCHEN/HOHENFELDE"},flow};
+   drawDataScene(make("ux-flow-visual").getContext("2d",{alpha:false}),flowModel,flowPhase,{backgrounds,logos:{sg:sgLogo,opponent:opponentLogo},durationSeconds:12});
    const raw=[["2026-09-01",8,0],["2026-09-15",6,4],["2026-10-01",7,6],["2026-10-18",4,10],["2026-11-02",5,12],["2026-11-20",3,16],["2026-12-01",2,18]];
    const points=raw.map(([date,position,points])=>({date,day:calendarDay(date),position,points,teamCount:10}));
    const standing={team:"WJE 1",phaseName:"OBERLIGA",teamCount:10,points,firstDay:points[0].day,lastDay:points.at(-1).day};
@@ -64,6 +65,13 @@ async function main(){
    return {flowPhase};
   });
   report.dataVisuals=visual;checkpoint();
+  const edoUmlauts=await p.evaluate(async()=>{
+   const {loadEdo,drawEdo}=await import("/reel-poc/shared/edo.js");await loadEdo();
+   const c=document.createElement("canvas");c.width=1080;c.height=320;const x=c.getContext("2d");x.fillStyle="#20385b";x.fillRect(0,0,c.width,c.height);drawEdo(x,"ÄÖÜ äöü",540,160,120,980);
+   const d=x.getImageData(0,0,c.width,c.height).data;let white=0;for(let i=0;i<d.length;i+=4)if(d[i]>250&&d[i+1]>250&&d[i+2]>250)white++;
+   return {registered:document.fonts.check('120px "SGHNMS Edo"'),white};
+  });assert.equal(edoUmlauts.registered,true);assert.ok(edoUmlauts.white>1000,"Patched Edo umlauts must render visible pixels");report.edoUmlauts=edoUmlauts;checkpoint();
+
   await p.locator("#ux-flow-visual").screenshot({path:"reel-ux-flow-countup.png"});
   await p.locator("#ux-standings-visual").screenshot({path:"reel-ux-standings.png"});
   // New data-only project: the normal editorial path is filter -> game -> count-up.
@@ -79,7 +87,8 @@ async function main(){
   assert.equal(await host.locator("#data-freeze").isVisible(),false);assert.equal(await host.locator("#result-countup-view").inputValue(),"result");assert.equal(await host.locator("#result-countup-seconds").inputValue(),"6");
   await host.locator("#result-countup-match").selectOption("700003");await host.locator("#result-countup-add").click();await p.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.querySelectorAll("#scenes li").length===1&&!s.getElementById("preview-show").disabled;});
   assert.match(await host.locator("#scenes li").first().textContent(),/Einzelergebnis · Score Count-up · 6 s/);assert.equal(await host.locator("#data-frozen").textContent(),"Projekt ohne eingefrorenen Datenstand.");assert.equal(await host.locator("#media li").count(),0);
-  await host.locator("#preview-show").click();await p.waitForFunction(()=>document.querySelector("#reel-editor-host")?.shadowRoot?.getElementById("status")?.textContent==="Vorschau bereit.");
+  await host.locator("#preview-frame").fill("179");await host.locator("#preview-show").click();await p.waitForFunction(()=>document.querySelector("#reel-editor-host")?.shadowRoot?.getElementById("status")?.textContent==="Vorschau bereit.");
+  await host.locator("#preview").screenshot({path:"reel-ux-result-countup.png"});
   assert.ok(localRequests.some(x=>x.endsWith("/assets/club-logos/index.json")),"Club logo manifest must be loaded locally");
   assert.ok(localRequests.some(x=>x.endsWith("/assets/club-logos/overrides/1yrb3n9.png")),"SG logo must be rendered");
   assert.ok(localRequests.some(x=>x.endsWith("/assets/club-logos/overrides/0c4lr57.png")),"Opponent logo must be rendered");

@@ -498,12 +498,12 @@ async function main(){
      const scene=createDataScene({sceneId:"chart",dataView:{type,key:dataViewKeys(snapshot,type)[0].key},durationFrames:30}),project=normalizeProject({...createProject({projectId:"chart",templateId:"data-motion"}),dataSnapshot:snapshot,scenes:[scene],cover:{type:"frame",frame:29}});
      const canvas=document.createElement("canvas");canvas.width=1080;canvas.height=1920;
      const r=await createRenderer({project,canvas,loadOriginal:()=>{throw Error("Unexpected fake media");}});
-     const sample=async()=>{const ctx=canvas.getContext("2d"),bytes=ctx.getImageData(72,510,936,950).data;let hash=0,opaque=true,nonBackground=0;for(let i=0;i<bytes.length;i+=4){hash=(Math.imul(hash,31)+bytes[i]+3*bytes[i+1]+7*bytes[i+2])>>>0;if(bytes[i+3]!==255)opaque=false;if(bytes[i]!==32||bytes[i+1]!==56||bytes[i+2]!==91)nonBackground++;}return {hash,opaque,nonBackground,stripe:[...ctx.getImageData(100,300,1,1).data]};};
+     const sample=async()=>{const ctx=canvas.getContext("2d"),bytes=ctx.getImageData(72,510,936,950).data,header=ctx.getImageData(72,190,816,120).data;let hash=0,opaque=true,nonBackground=0,redAccent=0;for(let i=0;i<bytes.length;i+=4){hash=(Math.imul(hash,31)+bytes[i]+3*bytes[i+1]+7*bytes[i+2])>>>0;if(bytes[i+3]!==255)opaque=false;if(bytes[i]!==32||bytes[i+1]!==56||bytes[i+2]!==91)nonBackground++;}for(let i=0;i<header.length;i+=4)if(header[i]>160&&header[i+1]<70&&header[i+2]<80&&header[i+3]===255)redAccent++;return {hash,opaque,nonBackground,redAccent};};
      try{await r.draw(0);const first=await sample();await r.draw(29);const last=await sample();output.push({type,first,last});}finally{await r.dispose();}
     }
    }return output;
   },{testResults,testStandings});
-  assert.equal(charts.length,10);for(const row of charts){assert.deepEqual(row.last.stripe,[191,11,15,255],row.type);assert.ok(row.first.opaque&&row.last.opaque&&row.last.nonBackground>1000,row.type);assert.notEqual(row.first.hash,row.last.hash,row.type);}
+  assert.equal(charts.length,10);for(const row of charts){assert.ok(row.last.redAccent>1000,row.type+" header accent");assert.ok(row.first.opaque&&row.last.opaque&&row.last.nonBackground>1000,row.type);assert.notEqual(row.first.hash,row.last.hash,row.type);}
   // Data-only project generated as a normal draft, adopted, edited and exported.
   await p.locator("#draft-template").selectOption("data-motion");await p.locator("#draft-template-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Template für neue Entwürfe gespeichert."&&!document.getElementById("draft-generate").disabled);
   await p.locator("#draft-seconds").fill("1");await p.locator("#draft-generate").click();await p.waitForFunction(()=>!document.getElementById("draft-apply").disabled);assert.equal(await p.locator("#draft-select option").count(),3);

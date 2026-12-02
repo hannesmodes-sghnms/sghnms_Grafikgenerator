@@ -17,7 +17,7 @@ test("flow snapshot requires the identical official result and enables evidence-
  const c=adaptFlowCatalog("flows",source),snap=flowSnapshot(results,c,"1");
  assert.equal(snap.rows.length,1);assert.equal(snap.rows[0].own,4);assert.equal(snap.flow.goals.length,7);
  const selection=selectData(results,{scope:"league"}),evidence=flowSnapshotsForSelection(results,c,selection);assert.equal(evidence.length,1);
- const stories=storySuggestions(results,{scope:"league"},[],evidence),story=stories.find(s=>s.rule==="comeback");assert.ok(story);assert.match(story.headline,/Sieg nach 3 Toren Rückstand/);
+ const stories=storySuggestions(results,{scope:"league"},[],evidence),story=stories.find(s=>s.rule==="comeback");assert.ok(story);assert.match(story.headline,/Aufholjagd nach 3 Toren Rückstand/);
  assert.deepEqual(adoptStory(results,{scope:"league"},[],story.id,evidence).snapshot,snap);
  assert.throws(()=>flowSnapshot({...results,generatedAt:"2026-11-30T12:01:00Z"},c,"1"));
  const changed=adaptCatalog("results",{generatedAt,matches:[{...match,result:{home:3,away:5}}]});assert.throws(()=>flowSnapshot(changed,c,"1"));
