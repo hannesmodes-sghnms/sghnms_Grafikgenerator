@@ -47,13 +47,13 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
   if(prefix.trim()!=="·"&&value.startsWith(prefix))value=value.slice(prefix.length);
   return value;
  }
- function edoHeadline(value){
+ function edoHeadline(value,compact=false){
   const field=textStyles.headline??{},valueText=Object.hasOwn(field,"text")?field.text:String(value);
-  let size=field.size??100,lines=[];
+  let size=field.size??(compact?84:100),lines=[];
   const wrap=()=>{ctx.save();ctx.font=(field.font==="Bebas Neue"?"700 ":"400 ")+size+'px "'+(field.font==="Bebas Neue"?"SGHNMS Bebas":"SGHNMS Edo")+'"';const out=[];let line="";for(const word of valueText.split(/\s+/)){const next=line?line+" "+word:word;if(ctx.measureText(next).width<=900||!line)line=next;else{out.push(line);line=word;}}if(line)out.push(line);ctx.restore();return out;};
   if(field.size){lines=wrap();}else for(;size>=72;size-=4){lines=wrap();if(lines.length<=2)break;}
   if(lines.length>2){lines=[lines.slice(0,-1).join(" "),lines.at(-1)];if(!field.size)size=72;}
-  const start=lines.length===1?415:365,step=size*1.12;
+  const start=compact?(lines.length===1?325:286):(lines.length===1?415:365),step=size*1.12;
   lines.forEach((line,i)=>{const y=start+i*step;if(field.font==="Bebas Neue"){ctx.save();ctx.font='700 '+size+'px "SGHNMS Bebas"';ctx.fillStyle=WHITE;ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(line,540,y,920);ctx.restore();}else drawEdo(ctx,line,540,y,size,920);});
  }
  function scoreOverview(own,other,clock,status,{active=false}={}){
@@ -64,9 +64,15 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
   if(status){const y=clock?1360:1305;rect(110,y,860,132,active?RED:"rgba(255,255,255,.14)");text(status,540,y+66,active?60:54,WHITE,800,"center",type==="match-flow"&&state.active?"moment-"+state.active.seconds:"moment");}
  }
  const label=model.upcoming?.team??(model.manual?(model.manual.original?"REDAKTIONELLE ÜBERSCHREIBUNG":"MANUELLE ANGABE"):model.pair?.team??model.standing?.team??model.match?.team??(model.filter.teamId?(model.bars?.[0]?.label??model.points?.[0]?.label??model.steps?.at(-1)?.bars?.[0]?.label??"MANNSCHAFT"):(GROUPS[model.filter.group]??"GESAMTE SG"))),team=model.upcoming?.team??model.pair?.team??model.match?.team??model.standing?.team??label,opponent=model.upcoming?.opponent??model.pair?.opponent??model.match?.opponent??"",opponentRelated=["upcoming-opponent","match-flow","opponent-check","result"].includes(type)&&!!opponent;
- text("SG HANDBALL NEUMÜNSTER",72,220,42,MUTED,816,"left","club");rect(72,266,816,10,RED);
- edoHeadline(cleanHeadline(model.title,team));
- if(opponentRelated)opponentContext(team,opponent,575);else text(label,72,575,48,MUTED,816);
+ const standingsChart=type==="standings-line";
+ text("SG HANDBALL NEUMÜNSTER",72,standingsChart?175:220,42,MUTED,816,"left","club");
+ rect(72,standingsChart?219:266,816,10,RED);
+ const proposed=cleanHeadline(model.title,team),oldPlacement=/^PLATZ\s+\d+\s*(?:→|->)\s*\d+$/i.test(proposed);
+ edoHeadline(standingsChart&&(oldPlacement||!model.view.headline)?"TABELLENVERLAUF":proposed,standingsChart);
+ if(standingsChart){
+  text(team.toUpperCase(),72,454,48,WHITE,816,"left","standing-team");
+  text(model.standing.phaseName,72,520,42,MUTED,900,"left","standing-league");
+ }else if(opponentRelated)opponentContext(team,opponent,575);else text(label,72,575,48,MUTED,816);
  const period=(model.filter.from||model.filter.to?(model.filter.from||"…")+" – "+(model.filter.to||"…"):"Verfügbarer Datenstand")+(model.filter.last?" · MAX. "+model.filter.last+" SPIELE":"");
  if(type==="manual-count"){
   const m=model.manual,o=m.original,format=v=>new Intl.NumberFormat("de-DE",{maximumFractionDigits:3}).format(v);
@@ -84,8 +90,8 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
  }else if(["upcoming-opponent","match-flow","result","opponent-check"].includes(type)){
   // Opponent templates deliberately omit footer metadata and dates.
  }else{
- text(scopeLabel[model.scope]+" · "+period,72,1510,32,MUTED,816);
- text("SG ANALYTICS · "+new Intl.DateTimeFormat("de-DE",{timeZone:"Europe/Berlin"}).format(new Date(model.generatedAt)),72,1568,32,MUTED,816);
+ text(scopeLabel[model.scope]+" · "+period,72,standingsChart?1615:1510,32,MUTED,816);
+ text("SG ANALYTICS · "+new Intl.DateTimeFormat("de-DE",{timeZone:"Europe/Berlin"}).format(new Date(model.generatedAt)),72,standingsChart?1670:1568,32,MUTED,816);
  }
  if(type==="manual-count"){
   // Already rendered above; never fall through to official-data visuals.
@@ -140,26 +146,68 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
   state.points.forEach((p,i)=>{if(i)line(x(i-1),y(state.points[i-1].value),x(i),y(p.value),WHITE);dot(x(i),y(p.value),p.value>=0?GREEN:RED);});
   const last=state.points.at(-1);text(last.date+" · "+last.label,72,1390,40,MUTED);text((last.value>0?"+":"")+last.value,1008,1390,60,WHITE,170,"right");
  }else if(type==="standings-line"){
-  const s=model.standing,span=Math.max(14,Math.min(70,Math.ceil((s.lastDay-s.firstDay)/2))),left=132,right=824,top=760,bottom=1290;
-  // Stable rank scale; a calendar window moves below the current-position marker.
-  // The curve connects observed points only. Dots remain visible to distinguish observations.
-  const cursor=s.firstDay+Math.min(1,Math.max(0,phase)/.8)*(s.lastDay-s.firstDay),start=cursor-span,end=cursor;
-  const x=d=>right+(d-cursor)*(right-left)/span,y=p=>top+(p-1)*(bottom-top)/Math.max(1,s.teamCount-1);
-  text(s.phaseName,72,515,43,MUTED,816);text("PLATZ",72,610,42,MUTED);text(state.current.position,245,620,126,WHITE,200);text(state.current.points+" PUNKTE",880,620,56,WHITE,360,"right");
-  for(let rank=1;rank<=s.teamCount;rank++){if(rank!==1&&rank!==s.teamCount&&rank!==state.current.position&&s.teamCount>10&&rank%2!==0)continue;line(left,y(rank),right,y(rank),"rgba(255,255,255,.18)",2);text(rank,88,y(rank),34,rank===state.current.position?WHITE:MUTED,44,"center");}
-  ctx.save();ctx.beginPath();ctx.rect(left,top-12,right-left+12,bottom-top+24);ctx.clip();
-  const interval=span<=21?7:14;for(let day=Math.ceil(start/interval)*interval;day<=end;day+=interval)line(x(day),top,x(day),bottom,"rgba(255,255,255,.11)",2);
-  const observed=state.visible.filter(p=>p.day>=start-span*.08);
-  if(observed.length){
-   ctx.strokeStyle=WHITE;ctx.lineWidth=9;ctx.lineCap="round";ctx.lineJoin="round";ctx.beginPath();ctx.moveTo(x(observed[0].day),y(observed[0].position));
-   for(let i=1;i<observed.length;i++){const a=observed[i-1],b=observed[i],ax=x(a.day),bx=x(b.day),mid=(ax+bx)/2;ctx.bezierCurveTo(mid,y(a.position),mid,y(b.position),bx,y(b.position));}
-   const last=observed.at(-1);if(last.day<state.day){const mid=(x(last.day)+right)/2;ctx.bezierCurveTo(mid,y(last.position),mid,y(state.current.position),right,y(state.current.position));}
-   ctx.stroke();
+  const s=model.standing,left=144,right=780,top=684,bottom=1414,final=!!state.final,span=Math.max(1,s.lastDay-s.firstDay);
+  const x=day=>left+(day-s.firstDay)/span*(right-left);
+  const y=rank=>top+(rank-1)*(bottom-top)/Math.max(1,s.teamCount-1);
+  const current=state.current,own=String(s.teamId);
+  text("PLATZ",72,605,42,MUTED,150,"left","standing-rank-label");
+  text(current.position,198,608,124,WHITE,135,"left","standing-rank");
+  text(current.points+" PUNKTE",970,608,66,WHITE,450,"right","standing-points");
+  // Actual published positions are discrete states: horizontal holds and
+  // vertical rank changes, never Bézier interpolation or invented rounds.
+  for(let rank=1;rank<=s.teamCount;rank++){
+   if(s.teamCount>16&&rank!==1&&rank!==s.teamCount&&rank!==current.position&&rank%2)continue;
+   line(left,y(rank),right,y(rank),"rgba(255,255,255,.16)",2);
+   text(rank,99,y(rank),36,rank===current.position?WHITE:MUTED,48,"center");
   }
-  for(const p of state.visible)if(p.day>=start)dot(x(p.day),y(p.position),MUTED);
-  ctx.restore();line(right,top,right,bottom,RED,4);dot(right,y(state.current.position),RED);
-  for(let day=Math.ceil(start/interval)*interval;day<=end-interval*.35;day+=interval)if(day>=s.firstDay)text(shortDate(dayISO(day)),x(day),1330,30,MUTED,100,"center");
-  text(shortDate(state.date),right,1330,36,WHITE,115,"center");text(state.observed?"VERÖFFENTLICHTER STAND":"STAND VOM "+shortDate(state.current.date),72,1430,36,MUTED,816);
+  const tracks=state.tracks?.length?state.tracks:[{teamId:own,name:s.team,clubId:"",visible:state.visible,current:state.current}];
+  function drawPath(track,highlight){
+   const points=track.visible;if(!points.length)return;
+   const close=track.current&&Math.abs(track.current.position-current.position)<=2;
+   ctx.save();ctx.globalAlpha*=highlight?1:(close?0.6:0.3);
+   ctx.strokeStyle=highlight?RED:WHITE;ctx.lineWidth=highlight?10:4;
+   ctx.lineJoin="miter";ctx.lineCap="round";
+   ctx.beginPath();ctx.moveTo(x(points[0].day),y(points[0].position));
+   for(let i=1;i<points.length;i++){
+    const a=points[i-1],b=points[i];
+    ctx.lineTo(x(b.day),y(a.position));ctx.lineTo(x(b.day),y(b.position));
+   }
+   const last=points.at(-1);
+   if(last.day<state.day)ctx.lineTo(x(state.day),y(last.position));
+   ctx.stroke();ctx.restore();
+  }
+  ctx.save();ctx.beginPath();ctx.rect(left-5,top-12,right-left+9,bottom-top+24);ctx.clip();
+  for(const track of tracks)if(track.teamId!==own)drawPath(track,false);
+  for(const track of tracks)if(track.teamId===own)drawPath(track,true);
+  ctx.restore();
+  line(x(state.day),top,x(state.day),bottom,"rgba(207,61,72,.72)",4);
+  // Mini-logos stay on the observed endpoints. Missing local assets use
+  // initials; no remote image requests during the video export.
+  const logoSize=Math.max(16,Math.min(42,Math.floor((bottom-top)/Math.max(1,s.teamCount-1)*.66)));
+  for(const track of tracks){
+   if(!track.current)continue;
+   const highlight=track.teamId===own,cx=Math.min(861,x(state.day)+34),cy=y(track.current.position),r=logoSize/2+4;
+   ctx.fillStyle=highlight?RED:"rgba(11,35,67,.94)";ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fill();
+   ctx.strokeStyle=highlight?WHITE:"rgba(255,255,255,.48)";ctx.lineWidth=highlight?3:1.5;ctx.stroke();
+   const image=logos.teams?.get(track.teamId)??(highlight?logos.sg:null);
+   if(image?.naturalWidth&&image?.naturalHeight){
+    const z=Math.min(logoSize/image.naturalWidth,logoSize/image.naturalHeight);
+    ctx.drawImage(image,cx-image.naturalWidth*z/2,cy-image.naturalHeight*z/2,image.naturalWidth*z,image.naturalHeight*z);
+   }else{
+    const letters=(track.name??"").split(/[\s/-]+/).filter(Boolean).map(w=>w[0]).join("").slice(0,3)||"?";
+    text(letters,cx,cy,Math.max(12,logoSize*.48),WHITE,logoSize,"center");
+   }
+  }
+  const ticks=[s.firstDay,s.firstDay+Math.round(span/2),s.lastDay];
+  for(const d of [...new Set(ticks)])text(shortDate(dayISO(d)),x(d),1484,35,MUTED,130,"center");
+  const lastPublished=state.current?.date??state.date;
+  if(final){
+   const first=s.points[0]?.position,last=s.points.at(-1)?.position;
+   const summary=first===last?"PLATZ "+last+" BESTÄTIGT":"VON PLATZ "+first+" AUF "+last;
+   text(summary,72,1551,49,WHITE,860,"left","standing-final");
+  }else{
+   text("STAND "+shortDate(state.date)+" · "+(state.observed?"VERÖFFENTLICHT":"LETZTE BEOBACHTUNG "+shortDate(lastPublished)),72,1551,37,MUTED,900,"left","standing-status");
+  }
  }else if(type==="standings-table"){
   text(model.standing.phaseName,72,520,48,MUTED);text("DATUM",90,625,40,MUTED);text("PLATZ",460,625,40,MUTED);text("PUNKTE",990,625,40,MUTED,180,"right");
   state.visible.slice(-6).forEach((p,i)=>{const y=705+i*110;rect(72,y-43,936,92,i%2?"#2b466c":"#294263");text(shortDate(p.date),90,y,56);text(p.position,460,y,56);text(p.points,990,y,56,WHITE,200,"right");});
