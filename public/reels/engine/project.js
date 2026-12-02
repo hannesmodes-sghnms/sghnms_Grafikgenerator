@@ -41,7 +41,10 @@ function readOverlays(input){
 // keeps its dynamic value (scores, times and opponent names are not frozen).
 function readDataTexts(input){
  if(input===undefined)return {};
- const raw=object(input,Array.from({length:80},(_,i)=>"text-"+(i+1)).concat(["club","headline","matchup","score","clock","moment"]),"data texts");
+ const allowed=new Set(Array.from({length:80},(_,i)=>"text-"+(i+1)).concat(["club","headline","matchup","score","clock","moment"]));
+ const inputKeys=Object.keys(input??{});
+ if(inputKeys.length>100||inputKeys.some(key=>!allowed.has(key)&&!/^moment-[1-9]\d{0,3}$/.test(key)))fail("Ungültiges Datenbeschriftungsfeld.");
+ const raw=object(input,inputKeys,"data texts");
  const out={};
  for(const [key,value] of Object.entries(raw)){
   const item=object(value,["text","font","size"],"data text override");
