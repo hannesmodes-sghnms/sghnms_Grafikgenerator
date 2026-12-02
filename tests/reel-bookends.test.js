@@ -53,7 +53,7 @@ function bookendCanvasProbe(calls){
   fillText(v,...a){calls.push(["fill",v,this.font,...a]);},
   strokeText(v,...a){calls.push(["stroke",v,this.font,...a]);},
   drawImage(){calls.push(["logo"]);},
-  measureText(v){return {width:v.length*(Number(this.font.match(/(\\d+)px/)?.[1])||60)*.55};}
+  measureText(v){return {width:v.length*(Number(this.font.match(/(\d+)px/)?.[1])||60)*.55};}
  };
 }
 test("intro draws only the editable Edo headline over the original SG background, without a blue panel or fixed captions",()=>{
