@@ -2,7 +2,7 @@ import test from "node:test";import assert from "node:assert/strict";
 import {createProject,normalizeProject,decodeProject,encodeProject} from "../public/reels/engine/project.js";
 import {generateDrafts} from "../public/reels/engine/drafts.js";
 import {editScene,regenerateTransitions,regenerateMotion,cropEligible} from "../public/reels/engine/edit.js";
-import {creativeRect,revealFraction,titleCardState,textPhase} from "../public/reels/engine/design.js";
+import {creativeRect,revealFraction,textPhase} from "../public/reels/engine/design.js";
 import {compileTimeline} from "../public/reels/engine/timeline.js";
 const img=id=>({id,storageKey:"p/"+id,kind:"image",mime:"image/png",bytes:100,width:1600,height:900,sourceFrames:null,hasAudio:false});
 const base=id=>normalizeProject({...createProject({projectId:"p",templateId:id,seed:42}),media:["a","b","c"].map(img)});
@@ -23,12 +23,18 @@ test("creative scene edits are protected, legacy optional fields absent, invalid
  assert.throws(()=>normalizeProject({...p,scenes:[{...s,layout:{...s.layout,mask:"unknown"}},...p.scenes.slice(1)]}));
  const legacy=generateDrafts(base("dynamic-sports"))[0].project;assert.equal(legacy.scenes[0].layout.composition,undefined);assert.equal(legacy.bookends,undefined);
 });
-test("title cards optional and clipped to timeline without changing duration or overlap",()=>{
- const p=generateDrafts(base("editorial"),{targetFrames:90})[0].project,bookends={intro:{text:"SG",frames:12},outro:{text:"DANKE",frames:12}},q=normalizeProject({...p,bookends});
- assert.equal(compileTimeline(q).totalFrames,90);assert.deepEqual(q.scenes,p.scenes);assert.deepEqual(decodeProject(encodeProject(q)),q);
- assert.deepEqual(titleCardState(bookends,0,90),{text:"SG",alpha:1});assert.equal(titleCardState(bookends,12,90),null);assert.deepEqual(titleCardState(bookends,89,90),{text:"DANKE",alpha:1});
- assert.equal(titleCardState(bookends,0,2).text,"SG");assert.equal(titleCardState(bookends,1,2).text,"DANKE");assert.equal(titleCardState(null,0,90),null);
- assert.equal(normalizeProject({...p,bookends:{}}).bookends,undefined);assert.throws(()=>normalizeProject({...p,bookends:{intro:{text:"",frames:12}}}));assert.throws(()=>normalizeProject({...p,bookends:{outro:{text:"SG",frames:100}}}));
+test("bookend title cards occupy separate intro and outro intervals without hiding content",()=>{
+ const p=generateDrafts(base("editorial"),{targetFrames:90})[0].project,bookends={intro:{text:"SG",frames:12},outro:{text:"DANKE",frames:12}},q=normalizeProject({...p,bookends}),timeline=compileTimeline(q);
+ assert.equal(timeline.totalFrames,114);
+ assert.deepEqual(timeline.entries.map(e=>e.sceneId)[0],"__bookend:intro");
+ assert.deepEqual(timeline.entries.map(e=>e.sceneId).at(-1),"__bookend:outro");
+ assert.equal(timeline.entries[1].startFrame,12);
+ assert.equal(timeline.entries.at(-2).endFrameExclusive,102);
+ assert.deepEqual(q.scenes,p.scenes);
+ assert.deepEqual(decodeProject(encodeProject(q)),q);
+ assert.equal(normalizeProject({...p,bookends:{}}).bookends,undefined);
+ assert.throws(()=>normalizeProject({...p,bookends:{intro:{text:"",frames:12}}}));
+ assert.throws(()=>normalizeProject({...p,bookends:{outro:{text:"SG",frames:181}}}));
  assert.ok(textPhase("scale",0,30).alpha<1);
 });
 

@@ -86,25 +86,68 @@ async function main(){
   await host.locator("#data-period").selectOption("season");await host.locator("#data-anchor").fill("2026-12-01");await host.locator("#data-anchor").dispatchEvent("change");await host.locator("#data-team").selectOption({label:"MJC 2"});
   await p.waitForFunction(()=>document.querySelector("#reel-editor-host")?.shadowRoot?.querySelectorAll("#result-countup-match option").length===3);
   assert.deepEqual(await host.locator("#result-countup-match option").allTextContents(),["2026-12-01 · MJC 2 – SG Dithmarschen Süd · 46:46","2026-10-18 · MJC 2 – TESTGEGNER B · 41:40","2026-09-20 · MJC 2 – TESTGEGNER A · 31:30"]);
-  assert.equal(await host.locator("#data-freeze").isVisible(),false);assert.equal(await host.locator("#result-countup-view").inputValue(),"result");assert.equal(await host.locator("#result-countup-seconds").inputValue(),"6");
+  assert.equal(await host.locator("#data-freeze").isVisible(),false);assert.equal(await host.locator("#result-countup-view").count(),0);assert.equal(await host.locator("#result-countup-seconds").inputValue(),"6");
   await host.locator("#result-countup-match").selectOption("700003");await host.locator("#result-countup-add").click();await p.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.querySelectorAll("#scenes li").length===1&&!s.getElementById("preview-show").disabled;});
-  assert.match(await host.locator("#scenes li").first().textContent(),/Einzelergebnis · Score Count-up · 6 s/);assert.equal(await host.locator("#data-frozen").textContent(),"Projekt ohne eingefrorenen Datenstand.");assert.equal(await host.locator("#media li").count(),0);
+  assert.match(await host.locator("#scenes li").first().textContent(),/Spiel-CountUp · verifizierte Torfolge/);assert.equal(await host.locator("#data-frozen").textContent(),"Projekt ohne eingefrorenen Datenstand.");assert.equal(await host.locator("#media li").count(),0);
   await host.locator("#preview-frame").fill("179");await host.locator("#preview-show").click();await p.waitForFunction(()=>document.querySelector("#reel-editor-host")?.shadowRoot?.getElementById("status")?.textContent==="Vorschau bereit.");
   await host.locator("#preview").screenshot({path:"reel-ux-result-countup.png"});
   assert.ok(localRequests.some(x=>x.endsWith("/assets/club-logos/index.json")),"Club logo manifest must be loaded locally");
   assert.ok(localRequests.some(x=>x.endsWith("/assets/club-logos/overrides/1yrb3n9.png")),"SG logo must be rendered");
   assert.ok(localRequests.some(x=>x.endsWith("/assets/club-logos/overrides/0v7ucet.png")),"Opponent logo must be rendered");
-  await host.locator("#scenes li").first().locator("button.scene-primary").click();assert.equal(await host.locator("#scene-data-seconds").isVisible(),true);assert.equal(await host.locator("#scene-data-seconds").inputValue(),"6");
+  await host.locator("#scenes li").first().locator("button.scene-primary").click();assert.equal(await host.locator("#scene-data-seconds").isVisible(),true);assert.ok(Number(await host.locator("#scene-data-seconds").inputValue())>=20);
   await host.locator("#scene-data-seconds").fill("8");await host.locator("#scene-save").click();await p.waitForFunction(()=>document.querySelector("#reel-editor-host")?.shadowRoot?.getElementById("status")?.textContent==="Szeneneinstellungen gespeichert.");assert.match(await host.locator("#scenes li").first().textContent(),/8 s/);
   // Youth flow: same team-level validation path, no player identity survives.
   await host.locator("#new-title").fill("UX Jugend Torverlauf");await host.locator("#start-data-reel").click();await p.waitForFunction(()=>document.querySelector("#reel-editor-host")?.shadowRoot?.getElementById("project-title")?.textContent==="UX Jugend Torverlauf");
   await host.locator("#data-period").selectOption("season");await host.locator("#data-anchor").fill("2026-12-01");await host.locator("#data-anchor").dispatchEvent("change");await host.locator("#data-team").selectOption({label:"MJC 2"});
-  await p.waitForFunction(()=>[...document.querySelector("#reel-editor-host").shadowRoot.getElementById("flow-match").options].some(o=>o.value==="700003"));
-  assert.match(await host.locator("#flow-match").locator('option[value="700003"]').textContent(),/MJC 2/);await host.locator("#flow-match").selectOption("700003");await host.locator("#flow-add").click();
-  await p.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("status")?.textContent==="Verifizierten Torverlauf übernommen."&&s.querySelectorAll("#scenes li").length===1;});
-  assert.match(await host.locator("#scenes li").first().textContent(),/Verifizierter Torverlauf/);assert.ok(localRequests.some(x=>x.endsWith("/sghnms_analytics/data/match-analytics/700003.json")),"Youth match detail must be verified on adoption");
+  await p.waitForFunction(()=>[...document.querySelector("#reel-editor-host").shadowRoot.getElementById("result-countup-match").options].some(o=>o.value==="700003"));
+  assert.match(await host.locator("#result-countup-match").locator('option[value="700003"]').textContent(),/MJC 2/);await host.locator("#result-countup-match").selectOption("700003");await host.locator("#result-countup-add").click();
+  await p.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("status")?.textContent==="Spiel-CountUp mit echten Torzeiten und Zeitmarken hinzugefügt."&&s.querySelectorAll("#scenes li").length===1;});
+  assert.match(await host.locator("#scenes li").first().textContent(),/Spiel-CountUp · verifizierte Torfolge/);assert.ok(localRequests.some(x=>x.endsWith("/sghnms_analytics/data/match-analytics/700003.json")),"Youth match detail must be verified on adoption");
   const frozenYouth=await host.locator("#editor").evaluate(()=>document.querySelector("#reel-editor-host")?.shadowRoot?.getElementById("data-frozen")?.textContent??"");assert.ok(!/Spieler|Torschütze|Aufstellung/i.test(frozenYouth));
-  assert.deepEqual(nonRead,[]);assert.deepEqual(external,[]);report.complete=true;report.templateGroups=templateGroups;report.mediaFlow={imported:3,drafts:3,scenes:3,videoTrim:true,safeZone:true,stickyPreview:true,mobileNoOverflow:true,textShortcut:true,brandedDefault:true};report.dataFirst={mediaRequired:false,directResultCountup:true,seasonGames:3,durationSecondsEditable:true,opponentLogo:true,youthVerifiedFlow:true,manualFreeze:false};report.pageErrors=errors;checkpoint();console.log("REEL_UX_FLOW_RESULT",JSON.stringify(report));await c.close();
+  // Same public entry point, but no verified events: honest score-only reel.
+   await host.locator("#new-title").fill("UX Ergebnis ohne Torfolge");
+   await host.locator("#start-data-reel").click();
+   await p.waitForFunction(()=>document.querySelector("#reel-editor-host")?.shadowRoot?.getElementById("project-title")?.textContent==="UX Ergebnis ohne Torfolge");
+   await host.locator("#data-period").selectOption("season");
+   await host.locator("#data-anchor").fill("2026-12-01");
+   await host.locator("#data-anchor").dispatchEvent("change");
+   await host.locator("#data-team").selectOption({label:"MJC 2"});
+   await host.locator("#result-countup-match").selectOption("700002");
+   assert.match(await host.locator("#result-countup-source").textContent(),/Offizieller Endstand/);
+   await host.locator("#result-countup-add").click();
+   await p.waitForFunction(()=>document.querySelector("#reel-editor-host")?.shadowRoot?.getElementById("status")?.textContent?.includes("ohne Spieluhr und Torzeiten"));
+   assert.match(await host.locator("#scenes li").first().textContent(),/Spiel-CountUp · nur Endstand · 6 s/);
+   const savedFallback=await host.locator("#editor").evaluate(async()=>{const api=await import("/reels/storage/projects.js");const row=(await api.listProjects()).find(x=>x.title==="UX Ergebnis ohne Torfolge");return (await api.getProject(row.projectId)).project.scenes[0].dataView;});
+   assert.equal(savedFallback.type,"result");assert.equal(savedFallback.snapshot.flow,undefined);assert.equal(await host.locator("#flow-add").count(),0);
+   // Optional cards must be full timeline scenes, in Edo, and use seconds.
+   await host.locator("#intro-enabled").check();
+   await host.locator("#outro-enabled").check();
+   await host.locator("#intro-text").fill("SPIELTAG MJC 2");
+   await host.locator("#outro-text").fill("BIS ZUM NÄCHSTEN SPIEL");
+   await host.locator("#intro-seconds").fill("2");
+   await host.locator("#outro-seconds").fill("2.5");
+   await host.locator("#bookends-save").click();
+   await p.waitForFunction(()=>document.querySelector("#reel-editor-host")?.shadowRoot?.getElementById("status")?.textContent==="Intro und Outro als eigene Szenen gespeichert.");
+   assert.equal(await host.locator("#scenes li").count(),3);
+   assert.match(await host.locator("#scenes li").first().textContent(),/Intro.*2 s.*Edo/);
+   assert.match(await host.locator("#scenes li").last().textContent(),/Outro.*2,5 s.*Edo/);
+   const bookendTimeline=await host.locator("#editor").evaluate(async()=>{const api=await import("/reels/storage/projects.js"),{compileTimeline}=await import("/reels/engine/timeline.js"),r=(await api.listProjects()).find(x=>x.title==="UX Ergebnis ohne Torfolge"),p=(await api.getProject(r.projectId)).project,t=compileTimeline(p);return {total:t.totalFrames,ids:t.entries.map(e=>e.sceneId),starts:t.entries.map(e=>e.startFrame),frames:t.entries.map(e=>e.durationFrames),cover:p.cover.frame};});
+   assert.deepEqual(bookendTimeline.ids,["__bookend:intro",bookendTimeline.ids[1],"__bookend:outro"]);
+   assert.equal(bookendTimeline.total,315);
+   assert.deepEqual(bookendTimeline.starts,[0,60,240]);
+   assert.deepEqual(bookendTimeline.frames,[60,180,75]);
+   assert.equal(bookendTimeline.cover,60);
+   await host.locator("#preview-frame").fill("5");
+   await host.locator("#preview-show").click();
+   await p.waitForFunction(()=>document.querySelector("#reel-editor-host")?.shadowRoot?.getElementById("status")?.textContent==="Vorschau bereit.");
+   assert.ok(await p.evaluate(()=>document.fonts.check('400 64px "SGHNMS Edo"')),"title cards must load Edo in real browser");
+   await host.locator("#preview").screenshot({path:"reel-ux-intro-edo.png"});
+   await host.locator("#preview-frame").fill("309");
+   await host.locator("#preview-show").click();
+   await p.waitForFunction(()=>document.querySelector("#reel-editor-host")?.shadowRoot?.getElementById("status")?.textContent==="Vorschau bereit.");
+   await host.locator("#preview").screenshot({path:"reel-ux-outro-edo.png"});
+   
+   assert.deepEqual(nonRead,[]);assert.deepEqual(external,[]);report.complete=true;report.templateGroups=templateGroups;report.mediaFlow={imported:3,drafts:3,scenes:3,videoTrim:true,safeZone:true,stickyPreview:true,mobileNoOverflow:true,textShortcut:true,brandedDefault:true};report.dataFirst={mediaRequired:false,directResultCountup:true,seasonGames:3,durationSecondsEditable:true,opponentLogo:true,youthVerifiedFlow:true,manualFreeze:false};report.pageErrors=errors;checkpoint();console.log("REEL_UX_FLOW_RESULT",JSON.stringify(report));await c.close();
  }finally{await browser.close();}
 }
 main().catch(e=>{report.failure=String(e?.stack||e);checkpoint();console.error("REEL_UX_FLOW_FAILED",JSON.stringify(report));process.exitCode=1;}).finally(()=>{server.close();server.closeAllConnections?.();});

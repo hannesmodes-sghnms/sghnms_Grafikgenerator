@@ -27,12 +27,18 @@ function rebalance(p,scenes,target,protectedIds=new Set()){
 }
 function withScenes(project,scenes,{mode=project.timingMode,target=project.fixedFrames,protectedIds=new Set()}={}){
  if(mode==="fixed")scenes=rebalance(project,scenes,target,protectedIds);
- const total=scenes.reduce((n,s)=>n+(s.enabled?s.durationFrames:0),0),old=compileTimeline(project);
- // Preserve selected cover's scene and local frame whenever that scene survives.
- let frame=total?Math.min(project.cover.frame??0,total-1):null;
+ const total=scenes.reduce((n,s)=>n+(s.enabled?s.durationFrames:0),0),old=compileTimeline(project),intro=project.bookends?.intro?.frames??0,outro=project.bookends?.outro?.frames??0;
+ // Preserve selected cover's media content and local frame even when title
+ // bookends are separate intervals in the full video timeline.
+ let frame=total?Math.min(project.cover.frame??intro,intro+total+outro-1):null;
  if(total&&old.totalFrames&&project.cover.frame!==null){
-  const at=frameAt(old,project.cover.frame);let start=0;
-  for(const s of scenes){if(!s.enabled)continue;if(s.id===at.sceneId){frame=start+Math.min(at.localFrame,s.durationFrames-1);break;}start+=s.durationFrames;}
+  const at=frameAt(old,project.cover.frame);
+  if(at.bookend==="intro")frame=Math.min(at.localFrame,Math.max(0,intro-1));
+  else if(at.bookend==="outro")frame=intro+total+Math.min(at.localFrame,Math.max(0,outro-1));
+  else{
+   let start=intro;
+   for(const scene of scenes){if(!scene.enabled)continue;if(scene.id===at.sceneId){frame=start+Math.min(at.localFrame,scene.durationFrames-1);break;}start+=scene.durationFrames;}
+  }
  }
  return normalizeProject({...project,scenes,timingMode:mode,fixedFrames:mode==="fixed"?target:null,cover:total?{...project.cover,frame}:{type:"frame",frame:null}});
 }

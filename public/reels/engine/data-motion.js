@@ -5,9 +5,9 @@ import {flowAt,flowFacts} from "./match-flow.js";
 import {normalizeUpcomingView} from "./upcoming.js";
 
 export const DATA_VIEWS=Object.freeze({
- "count-up":"Tore gesamt · Count-up","tiles":"Bilanz · Statistik-Kacheln","bars":"Tore · Mannschaftsvergleich","race":"Tor-Rangliste im Zeitverlauf","ring":"Sieg / Remis / Niederlage","form":"Tordifferenz · letzte Spiele","result":"Einzelergebnis · Score Count-up","match-flow":"Verifizierter Torverlauf","opponent-check":"Direkte Gegnerbilanz","manual-count":"Manuelle Statistik","upcoming-opponent":"Gegnercheck · kommendes Spiel","standings-line":"Tabellenentwicklung","standings-table":"Tabellenhistorie"
+ "count-up":"Tore gesamt · Count-up","tiles":"Bilanz · Statistik-Kacheln","bars":"Tore · Mannschaftsvergleich","race":"Tor-Rangliste im Zeitverlauf","ring":"Sieg / Remis / Niederlage","form":"Tordifferenz · letzte Spiele","result":"Spiel-CountUp · nur Endstand","match-flow":"Spiel-CountUp · verifizierte Torfolge","opponent-check":"Direkte Gegnerbilanz","manual-count":"Manuelle Statistik","upcoming-opponent":"Gegnercheck · kommendes Spiel","standings-line":"Tabellenentwicklung","standings-table":"Tabellenhistorie"
 });
-const EDITORIAL_TITLES=Object.freeze({"result":"Ergebnis","match-flow":"Spielverlauf","opponent-check":"Gegnerbilanz","upcoming-opponent":"Nächster Gegner"});
+const EDITORIAL_TITLES=Object.freeze({"result":"Ergebnis-CountUp","match-flow":"Spielverlauf","opponent-check":"Gegnerbilanz","upcoming-opponent":"Nächster Gegner"});
 const sceneTitle=view=>view.headline??EDITORIAL_TITLES[view.type]??DATA_VIEWS[view.type];
 const resultTypes=["count-up","tiles","bars","race","ring","form","result"],standingTypes=["standings-line","standings-table"];
 function opponentPairs(rows){
@@ -19,7 +19,9 @@ function opponentPairs(rows){
  }
  return [...pairs.values()].sort((a,b)=>(a.team+" – "+a.opponent).localeCompare(b.team+" – "+b.opponent,"de")||a.key.localeCompare(b.key));
 }
-export function dataViewOptions(snapshot){return snapshot?(snapshot.kind==="results"?[...resultTypes,...(snapshot.flow?["match-flow"]:[]),...(opponentPairs(snapshot.rows).length?["opponent-check"]:[])]:snapshot.rows.some(r=>r.dateHistory?.length)?standingTypes:[]).map(type=>({type,label:DATA_VIEWS[type]})):[];}
+export function dataViewOptions(snapshot,{includeLegacy=false}={}){
+ return snapshot?(snapshot.kind==="results"?[...resultTypes,...(includeLegacy&&snapshot.flow?["match-flow"]:[]),...(opponentPairs(snapshot.rows).length?["opponent-check"]:[])]:snapshot.rows.some(r=>r.dateHistory?.length)?standingTypes:[]).map(type=>({type,label:DATA_VIEWS[type]})):[];
+}
 export function dataViewKeys(snapshot,type){
  if(!snapshot)return [];
  if(type==="match-flow")return snapshot.flow?snapshot.rows.filter(r=>r.id===snapshot.flow.matchId).map(r=>({key:r.id,label:r.team+" – "+r.opponent+" · "+r.date})):[];
@@ -81,7 +83,7 @@ export function normalizeDataView(raw,snapshot){
  }
  if(raw?.type==="upcoming-opponent")return normalizeUpcomingView(raw);
  if(raw?.type==="manual-count")return normalizeManualView(raw,snapshot);
- if(!snapshot||!raw||Object.getPrototypeOf(raw)!==Object.prototype||Object.keys(raw).some(k=>!["type","key","headline"].includes(k))||!dataViewOptions(snapshot).some(o=>o.type===raw.type)||typeof raw.key!=="string")throw Error("Ungültige Datenszene oder fehlender Projekt-Datenstand.");
+ if(!snapshot||!raw||Object.getPrototypeOf(raw)!==Object.prototype||Object.keys(raw).some(k=>!["type","key","headline"].includes(k))||!dataViewOptions(snapshot,{includeLegacy:true}).some(o=>o.type===raw.type)||typeof raw.key!=="string")throw Error("Ungültige Datenszene oder fehlender Projekt-Datenstand.");
  if(raw.type==="opponent-check"?!opponentPairs(snapshot.rows).some(p=>p.key===raw.key):raw.type==="match-flow"?snapshot.flow?.matchId!==raw.key:raw.type==="result"?!snapshot.rows.some(r=>r.id===raw.key):standingTypes.includes(raw.type)?!snapshot.rows.some(r=>r.key===raw.key&&r.dateHistory?.length):raw.key!=="")throw Error("Datenszene verweist nicht auf eingefrorene Daten.");
  if(raw.headline!==undefined&&(typeof raw.headline!=="string"||raw.headline.length>100||!raw.headline.trim()))throw Error("Ungültige Themenüberschrift.");
  return {type:raw.type,key:raw.key,...(raw.headline?{headline:raw.headline.trim()}:{})};

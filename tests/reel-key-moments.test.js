@@ -77,7 +77,7 @@ test("production uses untouched logo image and editable data captions",async()=>
  assert.match(painter,/"score"/);
  assert.match(painter,/"clock"/);
  assert.match(painter,/"moment"/);
- assert.match(app,/recommendedFlowSeconds\(snapshot\.flow\)/);
+ assert.match(app,/planMatchCountup\(official,verified/);
  assert.match(app,/minimumReadableFlowSeconds\(flow\)/);
  assert.match(app,/ZU KURZ FÜR EXPORT/);
  assert.doesNotMatch(app,/facts\.comeback\?\{headline:/);

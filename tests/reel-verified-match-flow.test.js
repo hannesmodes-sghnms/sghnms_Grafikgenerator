@@ -23,7 +23,7 @@ test("explicit flow verifies fresh result, clock and eligibility, freezes only a
  const readable=normalizeProject({...p,scenes:[{...p.scenes[0],durationFrames:Math.round(recommendedFlowSeconds(snap.flow)*30)}]});
  assert.doesNotThrow(()=>assertRenderable(readable,{exporting:true}));
  const model=prepareDataView(snap,p.scenes[0].dataView);assert.equal(dataViewAt(model,1).own,4);assert.equal(dataViewAt(model,1).other,3);
- assert.ok(dataViewOptions(snap).some(o=>o.type==="match-flow"));assert.throws(()=>normalizeDataView({type:"match-flow",key:"1"},freezeData(adaptCatalog("results",raw))));
+ assert.ok(dataViewOptions(snap).some(o=>o.type==="result"));assert.ok(!dataViewOptions(snap).some(o=>o.type==="match-flow"),"one CountUp entry in the new scene menu");assert.ok(dataViewOptions(snap,{includeLegacy:true}).some(o=>o.type==="match-flow"));assert.deepEqual(normalizeDataView({type:"match-flow",key:"1"},snap),{type:"match-flow",key:"1"},"previous verified scenes remain valid");assert.throws(()=>normalizeDataView({type:"match-flow",key:"1"},freezeData(adaptCatalog("results",raw))));
 });
 test("youth and adult teams share the same verified aggregate flow path",async()=>{
  const youth={...m,ownTeam:{label:"MJC 2",ageGroup:"youth"}},yraw={generatedAt,matches:[youth]},yrow=adaptCatalog("results",yraw).rows[0],ydetail={...detail,match:youth};
