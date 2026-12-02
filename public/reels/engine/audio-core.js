@@ -4,7 +4,7 @@ import {compileTimeline} from "./timeline.js";
 export const AUDIO_RATE=48000,SAMPLES_PER_FRAME=AUDIO_RATE/FPS;
 export function audioPlan(raw){
  const p=normalizeProject(raw),timeline=compileTimeline(p),scenes=new Map(p.scenes.map(s=>[s.id,s]));
- const entries=timeline.entries.filter(e=>scenes.get(e.sceneId).originalAudioEnabled).map(e=>{
+ const entries=timeline.entries.filter(e=>scenes.get(e.sceneId)?.originalAudioEnabled).map(e=>{
   const s=scenes.get(e.sceneId),a=s.audioSettings??DEFAULT_AUDIO;
   return {sceneId:s.id,mediaId:s.mediaRefs[0],sourceStartFrame:s.trim.startFrame,sourceEndFrameExclusive:s.trim.endFrameExclusive,offset:e.startFrame*SAMPLES_PER_FRAME,length:e.durationFrames*SAMPLES_PER_FRAME,...a};
  });
