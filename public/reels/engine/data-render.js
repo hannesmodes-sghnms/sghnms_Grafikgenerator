@@ -46,9 +46,9 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
  function edoHeadline(value){
   const field=textStyles.headline??{},valueText=Object.hasOwn(field,"text")?field.text:String(value);
   let size=field.size??100,lines=[];
-  const wrap=()=>{ctx.save();ctx.font='400 '+size+'px "SGHNMS Edo"';const out=[];let line="";for(const word of valueText.split(/\s+/)){const next=line?line+" "+word:word;if(ctx.measureText(next).width<=900||!line)line=next;else{out.push(line);line=word;}}if(line)out.push(line);ctx.restore();return out;};
+  const wrap=()=>{ctx.save();ctx.font=(field.font==="Bebas Neue"?"700 ":"400 ")+size+'px "'+(field.font==="Bebas Neue"?"SGHNMS Bebas":"SGHNMS Edo")+'"';const out=[];let line="";for(const word of valueText.split(/\s+/)){const next=line?line+" "+word:word;if(ctx.measureText(next).width<=900||!line)line=next;else{out.push(line);line=word;}}if(line)out.push(line);ctx.restore();return out;};
   if(field.size){lines=wrap();}else for(;size>=72;size-=4){lines=wrap();if(lines.length<=2)break;}
-  if(lines.length>2){lines=[lines.slice(0,-1).join(" "),lines.at(-1)];size=72;}
+  if(lines.length>2){lines=[lines.slice(0,-1).join(" "),lines.at(-1)];if(!field.size)size=72;}
   const start=lines.length===1?415:365,step=size*1.12;
   lines.forEach((line,i)=>{const y=start+i*step;if(field.font==="Bebas Neue"){ctx.save();ctx.font='700 '+size+'px "SGHNMS Bebas"';ctx.fillStyle=WHITE;ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(line,540,y,920);ctx.restore();}else drawEdo(ctx,line,540,y,size,920);});
  }
