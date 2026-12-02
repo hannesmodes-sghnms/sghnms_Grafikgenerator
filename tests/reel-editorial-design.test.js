@@ -41,7 +41,7 @@ test("opponent-related data reels use the local club-logo index",()=>{
 
 test("opponent reel design uses Edo headline, one compact matchup line and no date footer",()=>{
  assert.match(renderer,/import \{drawEdo\} from "\.\.\/\.\.\/reel-poc\/shared\/edo\.js"/);
- assert.match(renderer,/edoHeadline\(cleanHeadline\(model\.title,team\)\)/);
+ assert.match(renderer,/edoHeadline\(standingsChart&&/);\n  assert.match(renderer,/else if\(opponentRelated\)opponentContext\(team,opponent,575\)/);
  assert.match(renderer,/team\+" gegen "\+opponent/);
  assert.match(renderer,/scoreOverview\(state\.own,state\.other/);
  assert.match(renderer,/scoreOverview\(own,other,null,state\.progress>=\.999\?"ENDSTAND":null/);
