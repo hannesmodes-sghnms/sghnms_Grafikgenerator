@@ -119,6 +119,34 @@ async function main(){
    assert.match(await host.locator("#scenes li").first().textContent(),/Spiel-CountUp · nur Endstand · 6 s/);
    const savedFallback=await host.locator("#editor").evaluate(async()=>{const api=await import("/reels/storage/projects.js");const row=(await api.listProjects()).find(x=>x.title==="UX Ergebnis ohne Torfolge");return (await api.getProject(row.projectId)).project.scenes[0].dataView;});
    assert.equal(savedFallback.type,"result");assert.equal(savedFallback.snapshot.flow,undefined);assert.equal(await host.locator("#flow-add").count(),0);
+   // Optional cards must be full timeline scenes, in Edo, and use seconds.
+   await host.locator("#intro-enabled").check();
+   await host.locator("#outro-enabled").check();
+   await host.locator("#intro-text").fill("SPIELTAG MJC 2");
+   await host.locator("#outro-text").fill("BIS ZUM NÄCHSTEN SPIEL");
+   await host.locator("#intro-seconds").fill("2");
+   await host.locator("#outro-seconds").fill("2.5");
+   await host.locator("#bookends-save").click();
+   await p.waitForFunction(()=>document.querySelector("#reel-editor-host")?.shadowRoot?.getElementById("status")?.textContent==="Intro und Outro als eigene Szenen gespeichert.");
+   assert.equal(await host.locator("#scenes li").count(),3);
+   assert.match(await host.locator("#scenes li").first().textContent(),/Intro.*2 s.*Edo/);
+   assert.match(await host.locator("#scenes li").last().textContent(),/Outro.*2,5 s.*Edo/);
+   const bookendTimeline=await host.locator("#editor").evaluate(async()=>{const api=await import("/reels/storage/projects.js"),{compileTimeline}=await import("/reels/engine/timeline.js"),r=(await api.listProjects()).find(x=>x.title==="UX Ergebnis ohne Torfolge"),p=(await api.getProject(r.projectId)).project,t=compileTimeline(p);return {total:t.totalFrames,ids:t.entries.map(e=>e.sceneId),starts:t.entries.map(e=>e.startFrame),frames:t.entries.map(e=>e.durationFrames),cover:p.cover.frame};});
+   assert.deepEqual(bookendTimeline.ids,["__bookend:intro",bookendTimeline.ids[1],"__bookend:outro"]);
+   assert.equal(bookendTimeline.total,315);
+   assert.deepEqual(bookendTimeline.starts,[0,60,240]);
+   assert.deepEqual(bookendTimeline.frames,[60,180,75]);
+   assert.equal(bookendTimeline.cover,60);
+   await host.locator("#preview-frame").fill("5");
+   await host.locator("#preview-show").click();
+   await p.waitForFunction(()=>document.querySelector("#reel-editor-host")?.shadowRoot?.getElementById("status")?.textContent==="Vorschau bereit.");
+   assert.ok(await p.evaluate(()=>document.fonts.check('400 64px "SGHNMS Edo"')),"title cards must load Edo in real browser");
+   await host.locator("#preview").screenshot({path:"reel-ux-intro-edo.png"});
+   await host.locator("#preview-frame").fill("309");
+   await host.locator("#preview-show").click();
+   await p.waitForFunction(()=>document.querySelector("#reel-editor-host")?.shadowRoot?.getElementById("status")?.textContent==="Vorschau bereit.");
+   await host.locator("#preview").screenshot({path:"reel-ux-outro-edo.png"});
+   
    assert.deepEqual(nonRead,[]);assert.deepEqual(external,[]);report.complete=true;report.templateGroups=templateGroups;report.mediaFlow={imported:3,drafts:3,scenes:3,videoTrim:true,safeZone:true,stickyPreview:true,mobileNoOverflow:true,textShortcut:true,brandedDefault:true};report.dataFirst={mediaRequired:false,directResultCountup:true,seasonGames:3,durationSecondsEditable:true,opponentLogo:true,youthVerifiedFlow:true,manualFreeze:false};report.pageErrors=errors;checkpoint();console.log("REEL_UX_FLOW_RESULT",JSON.stringify(report));await c.close();
  }finally{await browser.close();}
 }
