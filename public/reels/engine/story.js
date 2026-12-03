@@ -7,6 +7,26 @@ import {recommendedStreakSeconds,resultJourneys} from "./data-motion.js";
 import {recommendedStandingSeconds} from "./standings-timeline.js";
 import {periodBounds} from "./data-periods.js";
 const KEY="sghnms-reel-story-rotation-v1",MAX=500;
+// Presentation-only classification: preserve the engine's rotation order
+// within every cluster. Unknown future rules remain discoverable.
+export const STORY_CLUSTERS=Object.freeze([
+ {id:"series",label:"Serien",rules:["wins","unbeaten","home-wins","away-wins"]},
+ {id:"turning-points",label:"Wendepunkte & Erfolge",rules:["first-win","first-points","loss-end","revenge","favorite"]},
+ {id:"match",label:"Spielgeschichten",rules:["comeback","draw-recovery","lead-changes","close"]},
+ {id:"standings",label:"Tabellenentwicklung",rules:["lead-taken","lead-held","places-gained","top-three","standing"]},
+ {id:"milestones",label:"Meilensteine",rules:["goals"]},
+ {id:"opponents",label:"Gegnerbilanzen",rules:["opponent"]},
+ {id:"overview",label:"Ergebnisse & Bilanzen",rules:["latest","balance"]},
+ {id:"other",label:"Weitere Themen",rules:[]}
+]);
+export function clusterStories(stories){
+ const buckets=new Map(STORY_CLUSTERS.map(c=>[c.id,[]]));
+ for(const story of stories){
+  const rule=String(story.rule??"").split(":")[0],cluster=STORY_CLUSTERS.find(c=>c.rules.includes(rule))??STORY_CLUSTERS.at(-1);
+  buckets.get(cluster.id).push(story);
+ }
+ return STORY_CLUSTERS.map(({id,label})=>({id,label,stories:buckets.get(id)})).filter(c=>c.stories.length);
+}
 const chronological=(a,b)=>a.date.localeCompare(b.date)||a.id.length-b.id.length||a.id.localeCompare(b.id);
 export function readRotation(storage=localStorage){
  try{const rows=JSON.parse(storage.getItem(KEY)||"[]");return Array.isArray(rows)?rows.filter(r=>r&&typeof r.teamId==="string"&&/^\d{1,20}$/.test(r.teamId)&&Number.isSafeInteger(r.count)&&r.count>0&&Number.isFinite(r.last)).slice(0,MAX):[];}catch{return [];}

@@ -19,7 +19,7 @@ import {planMatchCountup} from "./engine/match-countup.js";
 import {flowSnapshotsForSelection} from "./engine/flow-catalog.js";
 import {fetchVerifiedFlow} from "./engine/flow-client.js";
 import {GROUPS,periodBounds} from "./engine/data-periods.js";
-import {storySuggestions,adoptStory,upcomingStorySuggestions,adoptUpcomingStory,readRotation,recordRotation} from "./engine/story.js";
+import {clusterStories,storySuggestions,adoptStory,upcomingStorySuggestions,adoptUpcomingStory,readRotation,recordRotation} from "./engine/story.js";
 import {berlinDataDay,freezeData,normalizeDataSnapshot,selectData,resultTotals} from "./engine/data-catalog.js";
 import {loadDataCatalog,refreshDataCatalog} from "./engine/data-client.js";
 import {qualityForSelection} from "./engine/data-quality.js";
@@ -77,6 +77,16 @@ export async function start({root=document,packVersion=document.querySelector('m
  const recommendedStorySeconds=item=>Number(item?.recommendedSeconds)||(item?.view?.type==="match-flow"?10:6);
  function showStoryDetails(){const item=stories.find(s=>s.id===$("story-select").value);$("story-detail").textContent=item?item.detail:"Thema bewusst auswählen. Vorschläge erzeugen noch kein Reel.";if(item)$("story-seconds").value=String(recommendedStorySeconds(item));dataControls();}
  $("story-select").onchange=showStoryDetails;
+ function visibleStories(){const cluster=$("story-cluster").value;return cluster?clusterStories(stories).find(c=>c.id===cluster)?.stories??[]:stories;}
+ function renderStoryOptions(previous){
+  const sel=$("story-select"),cluster=$("story-cluster").value,visible=visibleStories();
+  sel.replaceChildren();option(sel,"","Thema auswählen ("+visible.length+")");
+  if(cluster){for(const s of visible)option(sel,s.id,s.headline+" · "+s.detail);}
+  else for(const c of clusterStories(stories)){const group=document.createElement("optgroup");group.label=c.label+" ("+c.stories.length+")";for(const s of c.stories)option(group,s.id,s.headline+" · "+s.detail);sel.append(group);}
+  if(previous&&visible.some(s=>s.id===previous.id&&JSON.stringify(s)===JSON.stringify(previous)))sel.value=previous.id;
+  $("story-cluster-summary").textContent=visible.length+" von "+stories.length+" Themen · "+clusterStories(stories).length+" Cluster";
+ }
+ $("story-cluster").onchange=()=>{const previous=stories.find(s=>s.id===$("story-select").value);renderStoryOptions(previous);showStoryDetails();};
  function renderStories(){
   const sel=$("story-select"),previous=stories.find(s=>s.id===sel.value);let next=[];
   try{if(catalogs[dataKind()])next=storySuggestions(catalogs[dataKind()],dataFilter(),readRotation(),storyEvidence(),catalogs.standings);}catch{}
@@ -84,8 +94,10 @@ export async function start({root=document,packVersion=document.querySelector('m
   // rebuild the select during a no-op event while the user is selecting.
   if(sel.options.length&&JSON.stringify(next)===JSON.stringify(stories))return;
   stories=next;
-  sel.replaceChildren();option(sel,"","Thema auswählen ("+stories.length+")");for(const s of stories)option(sel,s.id,s.headline+" · "+s.detail);
-  if(previous&&stories.some(s=>s.id===previous.id&&JSON.stringify(s)===JSON.stringify(previous)))sel.value=previous.id;
+  const cluster=$("story-cluster"),prior=cluster.value;
+  cluster.replaceChildren();option(cluster,"","Alle Themen ("+stories.length+")");for(const c of clusterStories(stories))option(cluster,c.id,c.label+" ("+c.stories.length+")");
+  if([...cluster.options].some(o=>o.value===prior))cluster.value=prior;
+  renderStoryOptions(previous);
   const item=stories.find(s=>s.id===sel.value);$("story-detail").textContent=item?item.detail:"Thema bewusst auswählen. Vorschläge erzeugen noch kein Reel.";if(item)$("story-seconds").value=String(recommendedStorySeconds(item));
  }
  $("story-adopt").onclick=()=>task(async()=>{
@@ -293,7 +305,7 @@ function dataControls(){
   const used=!!current?.project.scenes.some(protectsData),snapshot=current?.project.dataSnapshot;wrappedControls();
   $("data-freeze").disabled=busy||dataBusy||!current||!valid||used;$("data-clear").disabled=busy||!snapshot||used;$("data-detach").disabled=busy||dataBusy||!used;
   $("upcoming-refresh").disabled=busy||dataBusy||upcomingBusy;for(const id of ["upcoming-team","upcoming-match","upcoming-from","upcoming-to"])$(id).disabled=busy||upcomingBusy||!upcoming;upcomingDetails();manualControls("manual");$("manual-add").disabled=busy||!current;const available=dataViewOptions(snapshot).length>0;$("data-scene-add").disabled=busy||!available;for(const id of ["data-scene-view","data-scene-key","data-scene-frames","data-scene-headline"])$(id).disabled=busy||!available;let countupRows=[];try{countupRows=resultRows();}catch{}const countupReady=dataKind()==="results"&&countupRows.some(r=>r.id===$("result-countup-match").value);for(const id of ["result-countup-headline","result-countup-seconds"])$(id).disabled=busy||dataBusy||!countupReady;$("result-countup-match").disabled=busy||dataBusy||!countupRows.length;$("result-countup-add").disabled=busy||dataBusy||!current||!countupReady;
-   $("story-select").disabled=busy||dataBusy||!stories.length;$("story-seconds").disabled=busy||dataBusy||!stories.some(s=>s.id===$("story-select").value);$("story-adopt").disabled=busy||dataBusy||!current||used||!stories.some(s=>s.id===$("story-select").value);
+   $("story-cluster").disabled=busy||dataBusy||!stories.length;$("story-select").disabled=busy||dataBusy||!visibleStories().length;$("story-seconds").disabled=busy||dataBusy||!stories.some(s=>s.id===$("story-select").value);$("story-adopt").disabled=busy||dataBusy||!current||used||!stories.some(s=>s.id===$("story-select").value);
   $("data-snapshot-lock").textContent=used?"Gemeinsamer Datenstand geschützt. Mit „Datenszenen unabhängig einfrieren“ kannst du die Quelle wechseln, ohne bestehende Szenen zu verändern.":snapshot?.kind==="standings"&&!available?"Keine datierte Tabellenhistorie im Snapshot. Bitte aktualisieren und erneut einfrieren.":"";
  }
  function qualityDisplay(){

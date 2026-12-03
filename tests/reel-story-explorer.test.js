@@ -1,7 +1,7 @@
 import test from "node:test";import assert from "node:assert/strict";
 import {periodBounds,teamGroup} from "../public/reels/engine/data-periods.js";
 import {adaptCatalog,selectData,freezeData,normalizeDataSnapshot} from "../public/reels/engine/data-catalog.js";
-import {storySuggestions,adoptStory,readRotation,recordRotation} from "../public/reels/engine/story.js";
+import {clusterStories,storySuggestions,adoptStory,readRotation,recordRotation} from "../public/reels/engine/story.js";
 import {prepareDataView} from "../public/reels/engine/data-motion.js";
 const generatedAt="2026-11-30T12:00:00Z";
 const match=(id,date,teamId,label,own,other)=>({id,date,ownTeamId:String(teamId),ownTeam:{label},home:{id:teamId,name:"SG"},away:{id:99,name:"Gegner"},result:{home:own,away:other},status:{finished:true,live:false},competitionScope:"league",statsRelevant:true});
@@ -53,3 +53,11 @@ test('new journey variants freeze their exact result evidence',()=>{const cut={t
 
 test("weekend selects trigger, not historical context",()=>{const f={from:"2026-11-22",to:"2026-11-22"},t=storySuggestions(catalog,f).find(s=>s.rule==="wins");assert.equal(t.triggerDate,"2026-11-22");assert.deepEqual(t.rows.map(r=>r.id),["3","4"]);assert.equal(adoptStory(catalog,f,[],t.id).snapshot.rows.length,2);});
 test("first point after three losses, no later result in historical context",()=>{const matches=[...Array.from({length:3},(_,i)=>match(i+1,"2026-11-0"+(i+1),1,"WJE 2",10,20)),match(4,"2026-11-08",1,"WJE 2",20,20),match(5,"2026-11-15",1,"WJE 2",21,20)];const c=adaptCatalog("results",{generatedAt,matches}),f={from:"2026-11-08",to:"2026-11-08"};const t=storySuggestions(c,f).find(s=>s.rule==="first-points");assert.ok(t);assert.equal(t.rows.length,4);assert.ok(!storySuggestions(c,f).some(s=>s.rule==="loss-end"));assert.equal(prepareDataView(adoptStory(c,f,[],t.id).snapshot,t.view).streak.variant,"first-points");});
+
+test("editorial clusters partition all suggestions without changing rotation within each cluster",()=>{
+ const rules=["wins","unbeaten","home-wins","away-wins","first-win","first-points","loss-end","revenge","favorite","comeback","draw-recovery","lead-changes","close","lead-taken","lead-held","places-gained","top-three","standing","goals","opponent:99","latest","balance","future-rule"];
+ const input=rules.map((rule,i)=>({id:String(i),rule})).reverse(),clusters=clusterStories(input);
+ assert.equal(clusters.length,8);assert.equal(clusters.flatMap(c=>c.stories).length,input.length);assert.equal(new Set(clusters.flatMap(c=>c.stories.map(s=>s.id))).size,input.length);
+ for(const c of clusters)assert.deepEqual(c.stories,input.filter(s=>c.stories.includes(s)));
+ assert.deepEqual(clusterStories([]),[]);assert.equal(clusters.find(c=>c.id==="turning-points").stories.length,5);assert.equal(clusters.find(c=>c.id==="other").stories[0].rule,"future-rule");
+});
