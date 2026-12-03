@@ -47,6 +47,11 @@ export function resultJourneys(rows){
   const u=suffix(g,unbeaten);
   if(u.length>=2&&u.some(r=>r.own===r.other))add("unbeaten",u,"games","SPIELE UNGESCHLAGEN",u.filter(win).length+" SIEGE. "+u.filter(r=>r.own===r.other).length+" REMIS.");
   if(win(last)&&g.length>=2&&g.filter(win).length===1)add("first-win",g,"wins","ERSTER SIEG DER AUSWAHL","ERSTER SIEG DER AUSWAHL");
+  if(last.scope==="league"&&g.length>=4&&last.own===last.other&&g.slice(0,-1).every(r=>r.scope==="league"&&r.own<r.other))add("first-points",g,"points","ERSTE PUNKTE","DER ERSTE PUNKT.");
+  if(last.scope==="league"&&last.phaseId&&last.opponentId&&win(last)){
+   const pair=g.filter(r=>r.scope==="league"&&r.phaseId===last.phaseId&&r.opponentId===last.opponentId);
+   if(pair.length===2&&pair[0].own<pair[0].other&&pair[0].home!==last.home)add("revenge",pair,"none","REVANCHE GEGLÜCKT","REVANCHE GEGLÜCKT");
+  }
   if(unbeaten(last)){
    const losses=suffix(g.slice(0,-1),r=>r.own<r.other);
    if(losses.length>=2)add("loss-end",[...losses,last],"games","NIEDERLAGENSERIE BEENDET",win(last)?"SERIE MIT SIEG BEENDET":"SERIE MIT REMIS BEENDET");
@@ -196,7 +201,7 @@ export function datedStandingAt(standing,phase){
 }
 export function dataViewAt(model,phase){
  const t=Math.max(0,Math.min(1,phase)),progress=Math.min(1,t/.75),ease=1-(1-progress)**3,rounded=n=>Math.round(n*ease),type=model.view.type;
- if(type==="streak-countup"||type==="result-journey"){const state=streakAt(model.streak.rows,t);return {...state,counter:model.streak.counter==="wins"?state.visible.filter(r=>r.own>r.other).length:state.count};}
+ if(type==="streak-countup"||type==="result-journey"){const state=streakAt(model.streak.rows,t);return {...state,counter:model.streak.counter==="wins"?state.visible.filter(r=>r.own>r.other).length:model.streak.counter==="points"?state.visible.reduce((n,r)=>n+(r.own>r.other?2:r.own===r.other?1:0),0):state.count};}
  if(type==="milestone-countup")return {value:rounded(model.totals.goalsFor),progress:ease};
  if(type==="upcoming-opponent"){const s=model.upcoming.profile.season;return {wins:rounded(s.wins),draws:rounded(s.draws),losses:rounded(s.losses),goalsFor:rounded(s.goalsFor),goalsAgainst:rounded(s.goalsAgainst),progress:ease};}
  if(type==="manual-count")return {value:Math.round(model.manual.value*1000*ease)/1000||0,progress:ease};
