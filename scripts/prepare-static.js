@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { patchEdoUmlauts } from "./patch-edo-umlauts.js";
+import { prepareEdoSz } from "./prepare-edo-sz.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -45,10 +45,5 @@ try {
 try { await import("./prepare-reel-person.js"); }
 catch(error){await fs.rm(path.join(ROOT,"public","vendor","reel-person"),{recursive:true,force:true});console.warn("Reel person PoC unavailable; graphics build continues:",error.message);}
 
-// Edo is authorized by the project owner. Use the same isolated vendor path in dev and Pages.
-const reelFonts=path.join(ROOT,"public","vendor","reel-fonts","v1");
-try {
-  await fs.mkdir(reelFonts,{recursive:true});
-  await patchEdoUmlauts(path.join(ROOT,"public","assets","fonts","edo.ttf"),path.join(reelFonts,"edo.ttf"));
-  await fs.copyFile(path.join(ROOT,"public","assets","fonts","1001fonts-edo-eula.txt"),path.join(reelFonts,"1001fonts-edo-eula.txt"));
-}catch(error){await fs.rm(reelFonts,{recursive:true,force:true});console.warn("Reel font unavailable; graphics build continues:",error.message);}
+// Required shared font; fail closed rather than shipping a different font or stale patch.
+await prepareEdoSz();

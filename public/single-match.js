@@ -275,7 +275,7 @@ export function renderSingleSlideDocument(slide, baseHref) {
   const headlineAsset = headlineAssetFor(slide.headline);
   const headlineMarkup = headlineAsset
     ? `<img class="single-headline__asset" src="${escapeHtml(headlineAsset)}" alt="${escapeHtml(slide.headline)}">`
-    : escapeHtml(slide.headline);
+    : `<span class="single-headline__fallback">${escapeHtml(slide.headline)}</span>`;
 
   const homeName = renderBreakableName(slide.homeDisplayName);
   const awayName = renderBreakableName(slide.awayDisplayName);

@@ -139,11 +139,12 @@ jobs:
           test -s dist/assets/fonts/OFL.txt
           test -s dist/assets/fonts/About.txt
           test ! -e dist/assets/fonts/edo.ttf
-          test -s dist/vendor/reel-fonts/v1/edo.ttf
-          test -s dist/vendor/reel-fonts/v1/1001fonts-edo-eula.txt
+          test -s dist/vendor/sg-fonts/v2/edosz.ttf
+          test -s dist/vendor/sg-fonts/v2/1001fonts-edo-sz-eula.txt
           node --check public/reel-poc/shared/edo.js
-          test "$(sha256sum public/assets/fonts/edo.ttf | cut -d' ' -f1)" != "$(sha256sum dist/vendor/reel-fonts/v1/edo.ttf | cut -d' ' -f1)"
-          node --check scripts/patch-edo-umlauts.js
+          test "$(sha256sum dist/vendor/sg-fonts/v2/edosz.ttf | cut -d' ' -f1)" = "bc67cf1c852c6d4ffbb7bc8fb4cd702d293ee49bda3de12c94e3635d80a4d55b"
+          test ! -e dist/vendor/reel-fonts/v1/edo.ttf
+          node --check scripts/prepare-edo-sz.js
           git diff --exit-code HEAD -- public/data
           test -z "$(git status --porcelain --untracked-files=all -- public/data)"
       - name: One-off person model browser probe
@@ -196,12 +197,16 @@ jobs:
           export PLAYWRIGHT_PATH="$RUNNER_TEMP/graphics-probe/node_modules/playwright"
           node scripts/probe-graphics-regression.cjs
       - name: Edo actual font and cover export
-        if: github.head_ref == 'spike/reel-edo'
+        if: github.head_ref == 'spike/reel-edo' || github.head_ref == 'fix/shared-edo-sz-font'
         timeout-minutes: 5
         run: |
           npm install --prefix "$RUNNER_TEMP/edo-probe" --ignore-scripts --no-audit --no-fund playwright@1.56.1
           export PLAYWRIGHT_PATH="$RUNNER_TEMP/edo-probe/node_modules/playwright"
-          node scripts/probe-reel-edo.cjs
+          if [ "${{ github.head_ref }}" = "fix/shared-edo-sz-font" ]; then
+            node scripts/probe-reel-edo.cjs --font-only
+          else
+            node scripts/probe-reel-edo.cjs
+          fi
 
   cross-browser:
     name: Browser evidence / ${{ matrix.browser }} / ${{ matrix.os }}
