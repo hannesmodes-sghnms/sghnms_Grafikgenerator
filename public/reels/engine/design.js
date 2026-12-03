@@ -53,6 +53,39 @@ export function drawText(ctx,o,frame=0,duration=1,{staticFrame=false,layout=null
 // Distinct, full-frame bookends over the existing branded SG background.
 // Intro intentionally keeps only the editable Edo title plus SG header/logo;
 // outro retains the previous title panel and editorial captions.
+// Keep words intact and honor authored line breaks. Fit the actual Edo glyph
+// widths (including the outline) before deciding whether a layout fits.
+export function bookendTitleLayout(ctx,text,{maxWidth=840,maxHeight=440,maxLines=3}={}){
+ const title=String(text).trim().toUpperCase();
+ for(let size=116;size>=8;size-=1){
+  ctx.font='400 '+size+'px "SGHNMS Edo"';
+  const measure=v=>ctx.measureText(v).width,stroke=Math.max(3,size*.065),width=maxWidth-stroke-8,step=size*1.17;
+  const lines=[];
+  for(const raw of title.split(/\r?\n/)){
+   let line="";
+   for(const word of raw.trim().split(/\s+/).filter(Boolean)){
+    const next=line?line+" "+word:word;
+    if(line&&measure(next)>width){lines.push(line);line=word;}else line=next;
+   }
+   lines.push(line);
+  }
+  if(lines.length<=maxLines&&lines.every(line=>measure(line)<=width)&&lines.length*step+stroke<=maxHeight)
+   return {fontSize:size,lines,step,stroke,maxWidth};
+ }
+ // Extremely long copy: preserve complete words, even if the preferred line
+ // count must be exceeded. The input schema already limits title length.
+ ctx.font='400 8px "SGHNMS Edo"';
+ const words=title.split(/\r?\n/).flatMap(raw=>{
+  const lines=[];let line="";
+  for(const word of raw.trim().split(/\s+/).filter(Boolean)){
+   const next=line?line+" "+word:word;
+   if(line&&ctx.measureText(next).width>maxWidth-11){lines.push(line);line=word;}else line=next;
+  }
+  lines.push(line);return lines;
+ });
+ return {fontSize:8,lines:words,step:9.36,stroke:3,maxWidth};
+}
+
 export function drawBookendScene(ctx,{kind,text,phase,logo=null}){
  if(!["intro","outro"].includes(kind)||typeof text!=="string"||!text.trim())throw Error("Ungültige Intro-/Outro-Szene.");
  const t=Math.max(0,Math.min(1,phase)),enter=Math.min(1,(t+.03)/.16),exit=Math.min(1,(1-t+.06)/.16);
@@ -79,17 +112,10 @@ export function drawBookendScene(ctx,{kind,text,phase,logo=null}){
    ctx.fillStyle="#c3ccda";ctx.font='700 43px "SGHNMS Bebas"';
    ctx.fillText("HANDBALL · SGHNMS",x+44,y+80,716);
   }
-  const title=String(text).trim().toUpperCase();
-  let fontSize=116,lines=[];
-  const maxWidth=hasPanel?732:840;
-  for(;fontSize>=58;fontSize-=4){
-   ctx.font='400 '+fontSize+'px "SGHNMS Edo"';
-   lines=wrapText(title,maxWidth,v=>ctx.measureText(v).width);
-   if(lines.length<=3)break;
-  }
-  const step=fontSize*1.17,center=y+(hasPanel?335:300),titleX=hasPanel?x+43:x;
+  const {fontSize,lines,step,stroke,maxWidth}=bookendTitleLayout(ctx,text,{maxWidth:hasPanel?732:840,maxHeight:hasPanel?410:440});
+  const center=y+(hasPanel?335:300),titleX=hasPanel?x+43:x;
   ctx.font='400 '+fontSize+'px "SGHNMS Edo"';
-  ctx.fillStyle="#FFFFFF";ctx.strokeStyle="#000000";ctx.lineWidth=Math.max(3,fontSize*.065);
+  ctx.fillStyle="#FFFFFF";ctx.strokeStyle="#000000";ctx.lineWidth=stroke;
   ctx.lineJoin="round";ctx.lineCap="round";
   for(let i=0;i<lines.length;i++){
    const lineY=center+(i-(lines.length-1)/2)*step+shift;
