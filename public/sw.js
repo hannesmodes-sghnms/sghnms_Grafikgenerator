@@ -72,6 +72,18 @@ async function previouslyProvisioned(){
  }
  return false;
 }
+// A flagged root may host a Reel editor, even if the graphics tab is selected.
+ // Treat it conservatively as a production window, including older clients.
+async function canAutoActivateGraphics(){
+ const windows=await self.clients.matchAll({type:"window",includeUncontrolled:true});
+ return !windows.some(c=>{const u=new URL(c.url);return u.href.startsWith(rootScope.href)&&(isReelClient(u)||isReelPage(u)||u.pathname.startsWith(new URL("reel-poc/",rootScope).pathname));});
+}
+self.addEventListener("message",e=>{
+ if(e.data?.type!=="graphics-update-activate")return;
+ const u=e.source?.url?new URL(e.source.url):null;
+ if(!u||!u.href.startsWith(rootScope.href)||isReelClient(u)||isReelPage(u))return;
+ e.waitUntil((async()=>{if(await canAutoActivateGraphics())await self.skipWaiting();})());
+});
 // Manual activation is allowed only from the sole open generator window.
 self.addEventListener("message",e=>{
  if(e.data?.type!=="reel-update-activate"||!e.ports[0])return;
@@ -108,7 +120,7 @@ self.addEventListener("install", (event) => {
   event.waitUntil((async()=>{
     const existed=await caches.has(APP_CACHE);
     try {
-      await (await caches.open(APP_CACHE)).addAll(APP_SHELL);
+      await (await caches.open(APP_CACHE)).addAll(APP_SHELL.map(url=>new Request(url,{cache:"reload"})));
       // Upgrade an explicitly provisioned pack as part of the same candidate.
       // No new Reel downloads for graphics-only installations.
       if(REEL_PACK&&await previouslyProvisioned())await provisionReel();
@@ -116,7 +128,9 @@ self.addEventListener("install", (event) => {
       if(!existed)await caches.delete(APP_CACHE);
       throw error;
     }
-    // Shared worker: no forced activation or reload while any old controlled tab is open.
+    // Graphics-only installations adopt a complete new build immediately.
+    // Never force a shared-worker change while a Reel or PoC window is open.
+    if(await canAutoActivateGraphics())await self.skipWaiting();
   })());
 });
 
@@ -257,7 +271,7 @@ self.addEventListener("fetch", (event) => {
       // Restrict the fallback to version-pinned inference resources and only the active pack.
       if(!from&&isInferenceResource(url)&&(await reelStatus()).provisioned)return reelResponse(url.href);
       if(from&&isReelPage(from))return reelResponse(url.href);
-      return staleWhileRevalidate(request);
+      return networkFirst(request,APP_CACHE);
     })());
     return;
   }
@@ -293,9 +307,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  event.respondWith(
-    staleWhileRevalidate(
-      request
-    )
-  );
+  // Layout, modules, fonts and artwork must not be served stale online.
+  // The versioned cache remains available as an offline fallback.
+  event.respondWith(networkFirst(request,APP_CACHE));
 });

@@ -11,14 +11,33 @@ if ("serviceWorker" in navigator && window.isSecureContext) {
     window.location.reload();
   });
 
-  window.addEventListener("load", () => {
-    navigator.serviceWorker
-      .register("./sw.js", {
-        updateViaCache: "none"
-      })
-      .then((registration) => registration.update())
-      .catch((error) => {
-        console.warn("SGHNMS PWA: Service Worker konnte nicht registriert werden.", error);
-      });
-  });
+  let registration, checking=false;
+  const flags=new URLSearchParams(location.search).getAll("reel");
+  const reel=flags.length===1&&flags[0]==="true";
+  function activateGraphics(){
+    if(!reel&&navigator.onLine&&registration?.waiting)
+      registration.waiting.postMessage({type:"graphics-update-activate"});
+  }
+  async function check(){
+    if(checking||!navigator.onLine)return;
+    checking=true;
+    try{
+      if(!registration){
+        registration=await navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"});
+        registration.addEventListener("updatefound",()=>{
+          const candidate=registration.installing;
+          candidate?.addEventListener("statechange",activateGraphics);
+        });
+      }
+      activateGraphics();
+      if(!registration.installing&&!registration.waiting)await registration.update();
+      activateGraphics();
+    }catch(error){console.warn("SGHNMS PWA: Update konnte nicht geprüft werden.",error);}
+    finally{checking=false;}
+  }
+  window.addEventListener("load",check);
+  window.addEventListener("focus",check);
+  window.addEventListener("online",check);
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")void check();});
+  setInterval(()=>{if(document.visibilityState==="visible")void check();},60000);
 }
