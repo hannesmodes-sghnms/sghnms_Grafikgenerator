@@ -115,6 +115,9 @@ export function storySuggestions(catalog,rawFilter={},rotation=[],snapshots=[],s
     topic.view={type:"match-flow",key:latest.id};topic.rows=[latest];topic.evidence=evidence;topic.filter=evidence.filter;topic.source=evidence.generatedAt;topic.recommendedSeconds=recommendedFlowSeconds(evidence.flow);
    }
   }
+  // A return-leg or first-point story is more specific than the generic duplicate.
+  const specific=new Set(topics.map(t=>t.rule));
+  if(specific.has("revenge")||specific.has("first-points")||specific.has("favorite")){for(let i=topics.length-1;i>=0;i--)if(["latest","close"].includes(topics[i].rule))topics.splice(i,1);}
   topics.sort((a,b)=>b.priority-a.priority||a.rule.localeCompare(b.rule));
   const h=history.get(teamId);buckets.push({teamId,team,count:h?.count??0,last:h?.last??0,topics});
  }
