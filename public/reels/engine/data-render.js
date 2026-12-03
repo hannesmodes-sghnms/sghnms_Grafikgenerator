@@ -65,6 +65,38 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
  }
  const label=model.upcoming?.team??(model.manual?(model.manual.original?"REDAKTIONELLE ÜBERSCHREIBUNG":"MANUELLE ANGABE"):model.pair?.team??model.standing?.team??model.match?.team??(model.filter.teamId?(model.bars?.[0]?.label??model.points?.[0]?.label??model.steps?.at(-1)?.bars?.[0]?.label??"MANNSCHAFT"):(GROUPS[model.filter.group]??"GESAMTE SG"))),team=model.upcoming?.team??model.pair?.team??model.match?.team??model.standing?.team??label,opponent=model.upcoming?.opponent??model.pair?.opponent??model.match?.opponent??"",opponentRelated=["upcoming-opponent","match-flow","opponent-check","result"].includes(type)&&!!opponent;
  const standingsChart=type==="standings-line";
+ if(type==="streak-countup"){
+  const rows=model.streak.rows,total=rows.length;
+  text("SG HANDBALL NEUMÜNSTER",72,220,42,MUTED,720,"left","club");rect(72,266,816,10,RED);
+  if(logos.sg?.naturalWidth){ctx.fillStyle=WHITE;ctx.beginPath();ctx.arc(846,214,47,0,Math.PI*2);ctx.fill();transparentLogo(logos.sg,846,214,86,86);}
+  text(model.streak.team.toUpperCase(),72,338,76,WHITE,816,"left","streak-team");
+  const custom=textStyles.headline?.text;
+  drawEdo(ctx,custom??"SIEGE IN FOLGE",480,447,95,816);
+  text(state.count,480,660,310,WHITE,816,"center","streak-count");
+  rect(180,815,600,9,RED);
+  // Up to 12 full results fit in a two-column grid; longer series page
+  // chronologically, while the counter always reflects the full streak.
+  const pageSize=12,page=Math.max(0,Math.floor((state.count-1)/pageSize)),start=page*pageSize,pageRows=rows.slice(start,start+pageSize),cols=pageRows.length>6?2:1,cellW=cols===2?396:816,cellH=Math.min(110,Math.floor(650/Math.ceil(pageRows.length/cols)));
+  pageRows.forEach((row,i)=>{
+   const index=start+i;if(index>=state.count)return;
+   const x=72+(i%cols)*(cellW+24),y=860+Math.floor(i/cols)*cellH;
+   ctx.save();ctx.globalAlpha*=index===state.count-1&&!state.final?state.reveal:1;
+   rect(x,y,cellW,cellH-9,"rgba(0,31,68,.76)");rect(x,y,6,cellH-9,RED);
+   const cy=y+(cellH-9)/2,sz=Math.min(64,cellH-24);rect(x+14,cy-sz/2,sz,sz,WHITE);
+   if(!transparentLogo(logos.streak?.get(row.id),x+14+sz/2,cy,sz-8,sz-8)){
+    const initials=row.opponent.split(/[\\s/-]+/).filter(Boolean).map(w=>w[0]).join("").slice(0,3)||"?";text(initials,x+14+sz/2,cy,Math.min(30,sz*.5),NAVY,sz-6,"center","streak-logo-"+row.id);
+   }
+   const left=x+sz+26,scoreW=cols===2?108:180;
+   text(row.opponent,left,cy-15,cols===2?35:48,WHITE,cellW-(left-x)-scoreW-8,"left","streak-opponent-"+row.id);
+   text(shortDate(row.date),left,cy+21,28,MUTED,cellW-(left-x)-scoreW-8,"left","streak-date-"+row.id);
+   text(row.own+":"+row.other,x+cellW-12,cy,cols===2?50:66,WHITE,scoreW,"right","streak-score-"+row.id);
+   ctx.restore();
+  });
+  if(state.final)drawEdo(ctx,total+" SPIELE. "+total+" SIEGE.",480,1550,72,816);
+  else text(state.count+" / "+total,480,1550,44,MUTED,816,"center","streak-progress");
+  if(rows.length>pageSize)text((page+1)+" / "+Math.ceil(rows.length/pageSize),480,1610,32,MUTED,816,"center","streak-page");
+  ctx.restore();return;
+ }
  text("SG HANDBALL NEUMÜNSTER",72,220,42,MUTED,816,"left","club");
  rect(72,266,816,10,RED);
  const proposed=cleanHeadline(model.title,team),oldPlacement=/^PLATZ\s+\d+\s*(?:→|->)\s*\d+$/i.test(proposed);

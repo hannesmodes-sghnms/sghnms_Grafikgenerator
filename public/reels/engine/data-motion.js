@@ -8,10 +8,32 @@ import {animatedStandingAt,recommendedStandingSeconds} from "./standings-timelin
 export {recommendedStandingSeconds} from "./standings-timeline.js";
 
 export const DATA_VIEWS=Object.freeze({
- "count-up":"Tore gesamt · Count-up","tiles":"Bilanz · Statistik-Kacheln","bars":"Tore · Mannschaftsvergleich","race":"Tor-Rangliste im Zeitverlauf","ring":"Sieg / Remis / Niederlage","form":"Tordifferenz · letzte Spiele","result":"Spiel-CountUp · nur Endstand","match-flow":"Spiel-CountUp · verifizierte Torfolge","opponent-check":"Direkte Gegnerbilanz","manual-count":"Manuelle Statistik","upcoming-opponent":"Gegnercheck · kommendes Spiel","standings-line":"Tabellenentwicklung","standings-table":"Tabellenhistorie"
+ "streak-countup":"Siegesserie · Streak CountUp", "count-up":"Tore gesamt · Count-up","tiles":"Bilanz · Statistik-Kacheln","bars":"Tore · Mannschaftsvergleich","race":"Tor-Rangliste im Zeitverlauf","ring":"Sieg / Remis / Niederlage","form":"Tordifferenz · letzte Spiele","result":"Spiel-CountUp · nur Endstand","match-flow":"Spiel-CountUp · verifizierte Torfolge","opponent-check":"Direkte Gegnerbilanz","manual-count":"Manuelle Statistik","upcoming-opponent":"Gegnercheck · kommendes Spiel","standings-line":"Tabellenentwicklung","standings-table":"Tabellenhistorie"
 });
 const EDITORIAL_TITLES=Object.freeze({"result":"Ergebnis-CountUp","match-flow":"Spielverlauf","opponent-check":"Gegnerbilanz","upcoming-opponent":"Nächster Gegner"});
 const sceneTitle=view=>view.headline??EDITORIAL_TITLES[view.type]??DATA_VIEWS[view.type];
+// A streak is the consecutive winning suffix of a single team's frozen results.
+export function winningStreaks(rows){
+ const groups=new Map();
+ for(const r of rows){const g=groups.get(r.teamId)??[];g.push(r);groups.set(r.teamId,g);}
+ const out=[];
+ for(const [teamId,group] of groups){
+  group.sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
+  if(new Set(group.map(r=>r.date)).size!==group.length)continue;
+  let start=group.length;
+  while(start>0&&group[start-1].own>group[start-1].other)start--;
+  const wins=group.slice(start);
+  if(wins.length>=2)out.push({key:teamId,team:group.at(-1).team,rows:wins});
+ }
+ return out;
+}
+export function recommendedStreakSeconds(count){return Math.min(90,Math.max(6,Math.ceil(3+count*1.1)));}
+export function streakAt(rows,phase){
+ const t=Math.max(0,Math.min(1,phase)),progress=Math.max(0,Math.min(1,(t-.08)/.72)),position=progress*rows.length;
+ const count=Math.min(rows.length,Math.floor(position)+ (progress>0?1:0));
+ const reveal=count?Math.min(1,Math.max(0,position-(count-1))*4):0;
+ return {count,visible:rows.slice(0,count),reveal:reveal*reveal*(3-2*reveal),final:t>=.8};
+}
 const resultTypes=["count-up","tiles","bars","race","ring","form","result"],standingTypes=["standings-line","standings-table"];
 function opponentPairs(rows){
  const pairs=new Map();
@@ -23,10 +45,11 @@ function opponentPairs(rows){
  return [...pairs.values()].sort((a,b)=>(a.team+" – "+a.opponent).localeCompare(b.team+" – "+b.opponent,"de")||a.key.localeCompare(b.key));
 }
 export function dataViewOptions(snapshot,{includeLegacy=false}={}){
- return snapshot?(snapshot.kind==="results"?[...resultTypes,...(includeLegacy&&snapshot.flow?["match-flow"]:[]),...(opponentPairs(snapshot.rows).length?["opponent-check"]:[])]:snapshot.rows.some(r=>r.dateHistory?.length)?standingTypes:[]).map(type=>({type,label:DATA_VIEWS[type]})):[];
+ return snapshot?(snapshot.kind==="results"?[...resultTypes,...(winningStreaks(snapshot.rows).length?["streak-countup"]:[]),...(includeLegacy&&snapshot.flow?["match-flow"]:[]),...(opponentPairs(snapshot.rows).length?["opponent-check"]:[])]:snapshot.rows.some(r=>r.dateHistory?.length)?standingTypes:[]).map(type=>({type,label:DATA_VIEWS[type]})):[];
 }
 export function dataViewKeys(snapshot,type){
  if(!snapshot)return [];
+ if(type==="streak-countup")return winningStreaks(snapshot.rows).map(s=>({key:s.key,label:s.team+" · "+s.rows.length+" Siege"}));
  if(type==="match-flow")return snapshot.flow?snapshot.rows.filter(r=>r.id===snapshot.flow.matchId).map(r=>({key:r.id,label:r.team+" – "+r.opponent+" · "+r.date})):[];
  if(type==="opponent-check")return opponentPairs(snapshot.rows).map(p=>({key:p.key,label:p.team+" – "+p.opponent+" · "+p.rows.length+" Spiele"}));
  if(type==="result")return snapshot.rows.map(r=>({key:r.id,label:r.date+" · "+r.team+" – "+r.opponent+" ("+r.own+":"+r.other+")"}));
@@ -87,7 +110,7 @@ export function normalizeDataView(raw,snapshot){
  if(raw?.type==="upcoming-opponent")return normalizeUpcomingView(raw);
  if(raw?.type==="manual-count")return normalizeManualView(raw,snapshot);
  if(!snapshot||!raw||Object.getPrototypeOf(raw)!==Object.prototype||Object.keys(raw).some(k=>!["type","key","headline"].includes(k))||!dataViewOptions(snapshot,{includeLegacy:true}).some(o=>o.type===raw.type)||typeof raw.key!=="string")throw Error("Ungültige Datenszene oder fehlender Projekt-Datenstand.");
- if(raw.type==="opponent-check"?!opponentPairs(snapshot.rows).some(p=>p.key===raw.key):raw.type==="match-flow"?snapshot.flow?.matchId!==raw.key:raw.type==="result"?!snapshot.rows.some(r=>r.id===raw.key):standingTypes.includes(raw.type)?!snapshot.rows.some(r=>r.key===raw.key&&r.dateHistory?.length):raw.key!=="")throw Error("Datenszene verweist nicht auf eingefrorene Daten.");
+ if(raw.type==="streak-countup"?!winningStreaks(snapshot.rows).some(s=>s.key===raw.key):raw.type==="opponent-check"?!opponentPairs(snapshot.rows).some(p=>p.key===raw.key):raw.type==="match-flow"?snapshot.flow?.matchId!==raw.key:raw.type==="result"?!snapshot.rows.some(r=>r.id===raw.key):standingTypes.includes(raw.type)?!snapshot.rows.some(r=>r.key===raw.key&&r.dateHistory?.length):raw.key!=="")throw Error("Datenszene verweist nicht auf eingefrorene Daten.");
  if(raw.headline!==undefined&&(typeof raw.headline!=="string"||raw.headline.length>100||!raw.headline.trim()))throw Error("Ungültige Themenüberschrift.");
  return {type:raw.type,key:raw.key,...(raw.headline?{headline:raw.headline.trim()}:{})};
 }
@@ -113,6 +136,7 @@ export function prepareDataView(snapshot,raw){
   const tracks=leagueTracks(standing.leagueSnapshots??[]).map(t=>({...t,points:t.points.filter(p=>p.day>=firstDay&&p.day<=lastDay)})).filter(t=>t.points.length);
   return {...base,standing:{...standing,points,tracks,firstDay,lastDay:points.at(-1).day,teamCount:Math.max(...points.map(p=>p.teamCount)),historyAvailable:tracks.length>=2&&(tracks.find(t=>t.teamId===standing.teamId)?.points.length??0)>=2}};
  }
+ if(view.type==="streak-countup"){const streak=winningStreaks(rows).find(s=>s.key===view.key);return {...base,streak};}
  if(view.type==="opponent-check"){
   const pair=opponentPairs(rows).find(p=>p.key===view.key);
   return {...base,pair,totals:resultTotals(pair.rows),bars:[]};
@@ -145,6 +169,7 @@ export function datedStandingAt(standing,phase){
 }
 export function dataViewAt(model,phase){
  const t=Math.max(0,Math.min(1,phase)),progress=Math.min(1,t/.75),ease=1-(1-progress)**3,rounded=n=>Math.round(n*ease),type=model.view.type;
+ if(type==="streak-countup")return streakAt(model.streak.rows,t);
  if(type==="upcoming-opponent"){const s=model.upcoming.profile.season;return {wins:rounded(s.wins),draws:rounded(s.draws),losses:rounded(s.losses),goalsFor:rounded(s.goalsFor),goalsAgainst:rounded(s.goalsAgainst),progress:ease};}
  if(type==="manual-count")return {value:Math.round(model.manual.value*1000*ease)/1000||0,progress:ease};
  if(type==="standings-line")return animatedStandingAt(model.standing,t);
