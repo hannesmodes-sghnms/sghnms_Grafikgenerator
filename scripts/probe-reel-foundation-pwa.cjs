@@ -84,6 +84,20 @@ async function main(){
   await observer.waitForFunction(async ({scope,key,old})=>{const reg=await navigator.serviceWorker.getRegistration(scope),keys=await caches.keys();return !!reg?.active&&!reg.waiting&&keys.includes(key)&&!keys.includes(old);},{scope:origin+prefix+"/",key:"sghnms-reels-app-"+v2.version,old:"sghnms-reels-app-"+v1.version},{timeout:60000});
   p=await page();await p.goto(url);await p.locator("#create-project").waitFor();assert.equal((await readPack(p)).version,v2.version);assert.equal(await p.locator('meta[name="reel-app-pack"]').getAttribute("content"),v2.version);
   const keys=await p.evaluate(()=>caches.keys());assert.ok(parentKeys.filter(k=>!k.startsWith("sghnms-generator-app-")).every(k=>keys.includes(k)));assert.ok(keys.includes("sghnms-generator-app-ci-v2"));assert.ok(!keys.some(k=>k.startsWith("sghnms-generator-app-")&&k!=="sghnms-generator-app-ci-v2"));assert.deepEqual(await p.evaluate(async()=>(await navigator.serviceWorker.getRegistrations()).map(r=>r.scope)),[origin+prefix+"/"]);console.log("FOUNDATION_UPDATE_ACTIVATED",JSON.stringify({version:v2.version,sharedWorker:true,graphicsDataAndPocCachesPreserved:true}));
+  // Independent graphics-only browser: a candidate activates without closing
+  // its existing tab, unlike the protected Reel scenario above.
+  const graphicsContext=await b.newContext();
+  try{
+   variant="v1";
+   const graphics=await graphicsContext.newPage();await graphics.goto(origin+prefix+"/test-root");
+   await graphics.evaluate(async scope=>{await navigator.serviceWorker.register(scope+"sw.js");await navigator.serviceWorker.ready;},origin+prefix+"/");
+   await graphics.waitForFunction(()=>!!navigator.serviceWorker.controller);
+   variant="v2";
+   await graphics.evaluate(async()=>{const reg=await navigator.serviceWorker.getRegistration();await reg.update();});
+   await graphics.waitForFunction(async()=>{const keys=await caches.keys();return keys.includes("sghnms-generator-app-ci-v2")&&keys.filter(k=>k.startsWith("sghnms-generator-app-")).length===1;},{},{timeout:60000});
+   assert.ok(await graphics.evaluate(()=>!!navigator.serviceWorker.controller));
+   console.log("GRAPHICS_AUTO_UPDATE",true);
+  }finally{variant="v2";await graphicsContext.close();}
   // Targeted missing optional license asset: fail closed and repair against the active manifest.
   const repairUrl=origin+prefix+"/vendor/sg-fonts/v2/1001fonts-edo-sz-eula.txt";assert.equal(await p.evaluate(async ({key,url})=>(await caches.open(key)).delete(url),{key:"sghnms-reels-app-"+v2.version,url:repairUrl}),true);assert.equal((await readPack(p)).complete,false);assert.equal(await p.evaluate(async u=>(await fetch(u)).status,repairUrl),503);
   await p.locator(".offline-panel").evaluate(e=>e.open=true);await p.locator("#offline-action").click();await p.waitForFunction(()=>document.getElementById("offline-state").textContent.startsWith("Offline-Paket vollständig")&&!document.getElementById("offline-action").disabled,{},{timeout:120000});assert.equal((await readPack(p)).complete,true);console.log("FOUNDATION_PACK_REPAIRED",true);
