@@ -28,12 +28,12 @@ test("wrapped explicit adoption is atomic, preserves existing scenes and snapsho
  const manual=createManualView(null,{label:"Training",value:5,source:"Verein",recordedAt:generatedAt});
  const initial=appendScene(base,createDataScene({sceneId:"manual",dataView:manual,durationFrames:30}));
  const next=adoptWrapped(initial,p,ids(p),30);
- assert.deepEqual(next.scenes[0],initial.scenes[0]);assert.equal(next.scenes.length,4);assert.deepEqual(next.dataSnapshot,p.snapshot);assert.deepEqual(decodeProject(encodeProject(next)),next);
+ assert.deepEqual(next.scenes[0],initial.scenes[0]);assert.deepEqual(next.scenes.slice(initial.scenes.length).map(s=>s.dataView),p.views);assert.equal(next.scenes.length,initial.scenes.length+p.views.length);assert.deepEqual(next.dataSnapshot,p.snapshot);assert.deepEqual(decodeProject(encodeProject(next)),next);
  assert.equal(dataViewAt(prepareDataView(next.dataSnapshot,next.scenes[1].dataView),1).totals.games,3);
  assert.deepEqual(moveHistory(next,recordHistory(initial,next,null),"undo").project,initial);
- const again=adoptWrapped(next,p,["a","b","c"],30);assert.equal(again.scenes.length,7);
+ const again=adoptWrapped(next,p,p.views.map((_,i)=>"again"+i),30);assert.equal(again.scenes.length,next.scenes.length+p.views.length);assert.deepEqual(again.scenes.slice(next.scenes.length).map(s=>s.dataView),p.views);
  const other=planWrapped(catalog,{...filter,teamId:"1"},"month",anchor);
- assert.throws(()=>adoptWrapped(next,other,ids(other),30));assert.throws(()=>adoptWrapped(initial,p,["w","w","z"],30));
+ assert.throws(()=>adoptWrapped(next,other,ids(other),30));assert.throws(()=>adoptWrapped(initial,p,p.views.map(()=>"duplicate"),30));
  assert.throws(()=>adoptWrapped({...initial,timingMode:"fixed",fixedFrames:30},p,ids(p),30));
  assert.equal(initial.scenes.length,1);
 });

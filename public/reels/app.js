@@ -4,7 +4,7 @@ import {SAFE_ZONES} from "./engine/design.js";
 import {playAdaptive} from "./engine/preview.js";
 import {NEUTRAL_PHOTO,photoSettings,setPhotoSettings} from "./engine/photo.js";
 import {generateDrafts} from "./engine/drafts.js";
-import {editScene,setTiming,appendScene,regenerateMotion,regenerateTransitions,regenerateStaging,cropEligible,setGlobalMotion,reorderDraftMedia,selectDraftTemplate,editScenes,regenerateArrangement} from "./engine/edit.js";
+import {clearScenes,editScene,setTiming,appendScene,regenerateMotion,regenerateTransitions,regenerateStaging,cropEligible,setGlobalMotion,reorderDraftMedia,selectDraftTemplate,editScenes,regenerateArrangement} from "./engine/edit.js";
 import {saveProject,getProject,listProjects,deleteProject,storageEstimate,getOriginal,getDepth,storeDepth,restoreProjectHistory,listPresets,savePreset,deletePreset} from "./storage/projects.js";
 import {inspectMedia} from "./media/import.js";
 import {isZip,readZip,makeZip} from "./media/zip.js";
@@ -19,11 +19,10 @@ import {planMatchCountup} from "./engine/match-countup.js";
 import {flowSnapshotsForSelection} from "./engine/flow-catalog.js";
 import {fetchVerifiedFlow} from "./engine/flow-client.js";
 import {GROUPS,periodBounds} from "./engine/data-periods.js";
-import {clusterStories,storySuggestions,adoptStory,upcomingStorySuggestions,adoptUpcomingStory,readRotation,recordRotation} from "./engine/story.js";
+import {clusterStories,storySuggestions,adoptStory,readRotation,recordRotation} from "./engine/story.js";
 import {berlinDataDay,freezeData,normalizeDataSnapshot,selectData,resultTotals} from "./engine/data-catalog.js";
 import {loadDataCatalog,refreshDataCatalog} from "./engine/data-client.js";
 import {qualityForSelection} from "./engine/data-quality.js";
-import {selectUpcoming,createUpcomingView} from "./engine/upcoming.js";
 import {WRAPPED_VARIANTS,planWrapped,adoptWrapped} from "./engine/wrapped.js";
 import {exportDiagnostic} from "./engine/diagnostics.js";
 const uid=()=>crypto.randomUUID(),size=n=>new Intl.NumberFormat("de-DE",{maximumFractionDigits:2}).format(n/1048576)+" MiB";
@@ -147,7 +146,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  function viewSelect(prefix,{view=null}={}){
   const snapshot=prefix==="scene-data"?dataViewSnapshot(view??selectedView(),current?.project.dataSnapshot):current?.project.dataSnapshot,sel=$(prefix+"-view"),old=view?.type??sel.value;sel.replaceChildren();
   for(const item of dataViewOptions(snapshot))option(sel,view?.type==="match-flow"&&item.type==="result"?"match-flow":item.type,view?.type==="match-flow"&&item.type==="result"?DATA_VIEWS["match-flow"]:item.label);
-  if(view&&["bars","race","form"].includes(view.type)&&![...sel.options].some(o=>o.value===view.type))option(sel,view.type,DATA_VIEWS[view.type]+" (Altbestand)");
+  if(view&&["bars","race","form","opponent-check"].includes(view.type)&&![...sel.options].some(o=>o.value===view.type))option(sel,view.type,DATA_VIEWS[view.type]+" (Altbestand)");
   if([...sel.options].some(o=>o.value===old))sel.value=old;
   const keys=$(prefix+"-key"),prior=view?.key??keys.value;keys.replaceChildren();
   for(const item of dataViewKeys(snapshot,sel.value))option(keys,item.key,item.label);
@@ -155,58 +154,6 @@ export async function start({root=document,packVersion=document.querySelector('m
   if(view)$(prefix+"-headline").value=view.headline??"";
  }
  const protectsData=s=>dataViewUsesSnapshot(s.dataView);
- let upcoming=loadDataCatalog("upcoming"),upcomingState=upcoming?"Letzter gültiger Stand":"Noch nicht geladen",upcomingBusy=false,upcomingStories=[];
- function upcomingStoryFilter(){return {teamId:$("upcoming-team").value,from:$("upcoming-from").value,to:$("upcoming-to").value};}
- function renderUpcomingStories(){
-  const sel=$("upcoming-story-select"),prior=upcomingStories.find(s=>s.id===sel.value);let next=[];
-  try{if(upcoming)next=upcomingStorySuggestions(upcoming,upcomingStoryFilter(),readRotation());}catch{}
-  upcomingStories=next;sel.replaceChildren();option(sel,"","Kommendes Thema auswählen ("+next.length+")");for(const item of next)option(sel,item.id,item.headline+" · "+item.detail);
-  if(prior&&next.some(x=>x.id===prior.id&&JSON.stringify(x)===JSON.stringify(prior)))sel.value=prior.id;
-  const item=next.find(x=>x.id===sel.value);$("upcoming-story-detail").textContent=item?item.detail:"Jede auswertbare Begegnung ist grundsätzlich gleichberechtigt als Thema verfügbar.";
-  sel.disabled=busy||upcomingBusy||!next.length;$("upcoming-story-adopt").disabled=busy||upcomingBusy||!current||!item;
- }
- $("upcoming-story-select").onchange=renderUpcomingStories;
- $("upcoming-story-adopt").onclick=()=>task(async()=>{
-  const selected=upcomingStories.find(x=>x.id===$("upcoming-story-select").value),filter=upcomingStoryFilter(),fresh=upcomingStorySuggestions(upcoming,filter,readRotation()).find(x=>x.id===selected?.id);
-  if(!selected||!fresh||JSON.stringify(selected)!==JSON.stringify(fresh)){renderUpcomingStories();throw Error("Gegnerdaten geändert. Bitte Thema erneut auswählen.");}
-  if((!navigator.onLine||upcomingState.startsWith("Letzter gültiger Stand"))&&!confirm("Letzten lokal gespeicherten Stand für dieses Thema verwenden? Spielansetzung und Gegnerprofil können sich geändert haben."))return;
-  const item=adoptUpcomingStory(upcoming,filter,readRotation(),selected.id);
-  await save(appendScene(current.project,createDataScene({sceneId:uid(),dataView:item.view,durationFrames:secondsToFrames($("upcoming-frames").value,"Dauer")})));
-  const persisted=recordRotation(item.teamId);$("upcoming-story-select").value="";renderUpcomingStories();status("Kommendes Gegner-Thema als Datenszene übernommen."+(persisted?"":" Themenhistorie konnte nicht gespeichert werden."));
- });
- function upcomingRows(){try{return selectUpcoming(upcoming,{teamId:$("upcoming-team").value,from:$("upcoming-from").value,to:$("upcoming-to").value});}catch{return [];}}
- function upcomingDetails(){
-  const rows=upcomingRows(),r=rows.find(r=>r.id===$("upcoming-match").value);
-  $("upcoming-source").textContent=upcomingState+(upcoming?" · "+new Date(upcoming.generatedAt).toLocaleString("de-DE",{timeZone:"Europe/Berlin"}):"");
-  $("upcoming-summary").textContent=upcoming?rows.length+" kommende Ligaspiele · "+rows.filter(r=>r.profile?.season.games).length+" mit auswertbarem Profil":"Gegnerprofile noch nicht verfügbar.";$("upcoming-source").textContent+=upcoming?" · "+(upcoming.source??"upcoming-matches.json"):"";
-  const s=r?.profile?.season;
-  $("upcoming-detail").textContent=!r?"Begegnung bewusst auswählen.":!s?"Kein Gegnerprofil veröffentlicht.":!s.games?"Noch keine Spiele im Gegnerprofil.":r.team+" – "+r.opponent+" · "+r.phase+" · Gegner: "+s.games+" Spiele, "+s.wins+" S / "+s.draws+" U / "+s.losses+" N · "+s.goalsFor+":"+s.goalsAgainst+" Tore. Letzte Ergebnisse (neueste zuerst): "+(r.profile.recent.map(x=>x.date+" "+x.own+":"+x.other).join(" · ")||"unbekannt");
-  $("upcoming-add").disabled=busy||upcomingBusy||!current||!s?.games;
- }
- function upcomingDisplay({teams=false}={}){
-  const team=$("upcoming-team"),prior=team.value;
-  if(teams){team.replaceChildren();option(team,"","Gesamte SG");for(const [id,label] of [...new Map(selectUpcoming(upcoming).map(r=>[r.teamId,r.team])).entries()].sort((a,b)=>a[1].localeCompare(b[1],"de")))option(team,id,label);if([...team.options].some(o=>o.value===prior))team.value=prior;}
-  const select=$("upcoming-match"),old=select.value,rows=upcomingRows();
-  select.replaceChildren();option(select,"","Begegnung auswählen");
-  for(const r of rows)option(select,r.id,r.date+" "+r.time+" · "+r.team+" – "+r.opponent+(r.profile?.season.games?"":" · kein auswertbares Profil"));
-  if([...select.options].some(o=>o.value===old))select.value=old;
-  upcomingDetails();renderUpcomingStories();
- }
- $("upcoming-team").onchange=$("upcoming-from").onchange=$("upcoming-to").onchange=()=>upcomingDisplay();
- $("upcoming-match").onchange=upcomingDetails;
- async function refreshUpcoming(){
-  if(upcomingBusy)return;
-  upcomingBusy=true;upcomingState="Aktualisiere Gegnerprofile …";upcomingDetails();dataControls();
-  try{const r=await refreshDataCatalog("upcoming",{previous:upcoming});upcoming=r.catalog;upcomingState=({fresh:"Aktuell geladen",cached:"Letzter gültiger Stand",volatile:"Nur aktuell im Speicher",unavailable:"Nicht verfügbar"})[r.state]+(r.reason?" · "+r.reason:"");}
-  finally{upcomingBusy=false;upcomingDisplay({teams:true});dataControls();}
- }
- $("upcoming-refresh").onclick=()=>task(refreshUpcoming);
- $("upcoming-add").onclick=()=>task(async()=>{
-  const selected=upcomingRows().find(r=>r.id===$("upcoming-match").value);if(!selected)throw Error("Bitte kommende Begegnung auswählen.");
-  const view=createUpcomingView(upcoming,selected.id,$("upcoming-headline").value);
-  if((!navigator.onLine||upcomingState.startsWith("Letzter gültiger Stand"))&&!confirm("Letzten lokal gespeicherten Stand verwenden? Spielansetzung und Gegnerprofil können sich geändert haben."))return;
-  await save(appendScene(current.project,createDataScene({sceneId:uid(),dataView:view,durationFrames:secondsToFrames($("upcoming-frames").value,"Dauer")})));status("Gegnerprofil als Datenszene übernommen.");
- });
  function manualFields(prefix,view=null){
   const snapshot=prefix==="scene-manual"?view?.snapshot??selectedView()?.snapshot??current?.project.dataSnapshot:current?.project.dataSnapshot,select=$(prefix+"-metric"),prior=view?view.manual.original?.metric??"":select.value;
   select.replaceChildren();option(select,"","Eigene Statistik");
@@ -304,7 +251,7 @@ function dataControls(){
   $("data-team").disabled=busy||!c;$("data-group").disabled=busy||!c;$("data-period").disabled=busy||standings;$("data-anchor").disabled=busy||standings||["free","last"].includes($("data-period").value);$("data-last").disabled=busy||standings||$("data-period").value!=="last";let valid=false;try{valid=!!c&&selectData(c,dataFilter()).length>0;}catch{}
   const used=!!current?.project.scenes.some(protectsData),snapshot=current?.project.dataSnapshot;wrappedControls();
   $("data-freeze").disabled=busy||dataBusy||!current||!valid||used;$("data-clear").disabled=busy||!snapshot||used;$("data-detach").disabled=busy||dataBusy||!used;
-  $("upcoming-refresh").disabled=busy||dataBusy||upcomingBusy;for(const id of ["upcoming-team","upcoming-match","upcoming-from","upcoming-to"])$(id).disabled=busy||upcomingBusy||!upcoming;upcomingDetails();manualControls("manual");$("manual-add").disabled=busy||!current;const available=dataViewOptions(snapshot).length>0;$("data-scene-add").disabled=busy||!available;for(const id of ["data-scene-view","data-scene-key","data-scene-frames","data-scene-headline"])$(id).disabled=busy||!available;let countupRows=[];try{countupRows=resultRows();}catch{}const countupReady=dataKind()==="results"&&countupRows.some(r=>r.id===$("result-countup-match").value);for(const id of ["result-countup-headline","result-countup-seconds"])$(id).disabled=busy||dataBusy||!countupReady;$("result-countup-match").disabled=busy||dataBusy||!countupRows.length;$("result-countup-add").disabled=busy||dataBusy||!current||!countupReady;
+  manualControls("manual");$("manual-add").disabled=busy||!current;const available=dataViewOptions(snapshot).length>0;$("data-scene-add").disabled=busy||!available;for(const id of ["data-scene-view","data-scene-key","data-scene-frames","data-scene-headline"])$(id).disabled=busy||!available;let countupRows=[];try{countupRows=resultRows();}catch{}const countupReady=dataKind()==="results"&&countupRows.some(r=>r.id===$("result-countup-match").value);for(const id of ["result-countup-headline","result-countup-seconds"])$(id).disabled=busy||dataBusy||!countupReady;$("result-countup-match").disabled=busy||dataBusy||!countupRows.length;$("result-countup-add").disabled=busy||dataBusy||!current||!countupReady;
    $("story-cluster").disabled=busy||dataBusy||!stories.length;$("story-select").disabled=busy||dataBusy||!visibleStories().length;$("story-seconds").disabled=busy||dataBusy||!stories.some(s=>s.id===$("story-select").value);$("story-adopt").disabled=busy||dataBusy||!current||used||!stories.some(s=>s.id===$("story-select").value);
   $("data-snapshot-lock").textContent=used?"Gemeinsamer Datenstand geschützt. Mit „Datenszenen unabhängig einfrieren“ kannst du die Quelle wechseln, ohne bestehende Szenen zu verändern.":snapshot?.kind==="standings"&&!available?"Keine datierte Tabellenhistorie im Snapshot. Bitte aktualisieren und erneut einfrieren.":"";
  }
@@ -337,11 +284,11 @@ function dataControls(){
   try{const rows=c?selectData(c,dataFilter()):[];if(standings)$("data-summary").textContent=rows.length+" Ligaphasen (ohne Turniere) · "+rows.filter(r=>r.dateHistory?.length).length+" mit datierter Historie";else{const t=resultTotals(rows);$("data-summary").textContent=t.games+" Spiele · "+t.wins+" S / "+t.draws+" U / "+t.losses+" N · "+t.goalsFor+":"+t.goalsAgainst+" Tore";}}catch(e){$("data-summary").textContent=String(e.message);}
   const snap=current?.project.dataSnapshot;$("data-frozen").textContent=snap?"Projekt eingefroren: "+snap.source+" · "+new Date(snap.generatedAt).toLocaleString("de-DE",{timeZone:"Europe/Berlin"})+" · "+snap.rows.length+" Datensätze · "+snap.filter.scope+(snap.filter.teamId?" · Team "+snap.filter.teamId:"")+(snap.filter.group?" · "+GROUPS[snap.filter.group]:"")+(snap.filter.last?" · max. "+snap.filter.last+" Spiele":"")+(snap.filter.from||snap.filter.to?" · "+(snap.filter.from||"…")+" bis "+(snap.filter.to||"…"):""):"Projekt ohne eingefrorenen Datenstand.";
   $("flow-quality").textContent=snap?.flow?"Eingefroren: "+snap.flow.source+" · "+snap.flow.goals.length+" Tore · Endstand und Spieluhr geprüft"+(snap.flow.quality==="warning"?" · weitere Datenwarnung":"")+" · "+new Date(snap.flow.generatedAt).toLocaleString("de-DE",{timeZone:"Europe/Berlin"}):catalogs.flows?catalogStates.flows+" · "+catalogs.flows.totals.verified+" vorverifizierte veröffentlichte Spielverläufe. Weitere Spiele werden beim Hinzufügen online geprüft.":"Spielverläufe werden beim Hinzufügen online gegen den veröffentlichten Match-Analytics-Datensatz geprüft.";
-  resultCountupDisplay();qualityDisplay();renderStories();wrappedDisplay();flowOptions();viewSelect("data-scene");manualFields("manual");upcomingDisplay({teams:true});dataControls();
+  resultCountupDisplay();qualityDisplay();renderStories();wrappedDisplay();flowOptions();viewSelect("data-scene");manualFields("manual");dataControls();
  }
  async function refreshData(){
   if(dataBusy)return;dataBusy=true;dataDisplay();
-  try{await Promise.all([refreshUpcoming(),...Object.keys(catalogs).map(async kind=>{const r=await refreshDataCatalog(kind,{previous:catalogs[kind]});catalogs[kind]=r.catalog;catalogStates[kind]=({fresh:"Aktuell geladen",cached:"Letzter gültiger Stand",volatile:"Nur aktuell im Speicher",unavailable:"Nicht verfügbar"})[r.state]+(r.reason?" · "+r.reason:"");})]);}
+  try{await Promise.all([...Object.keys(catalogs).map(async kind=>{const r=await refreshDataCatalog(kind,{previous:catalogs[kind]});catalogs[kind]=r.catalog;catalogStates[kind]=({fresh:"Aktuell geladen",cached:"Letzter gültiger Stand",volatile:"Nur aktuell im Speicher",unavailable:"Nicht verfügbar"})[r.state]+(r.reason?" · "+r.reason:"");})]);}
   finally{dataBusy=false;dataDisplay({teams:true});}
  }
  $("data-refresh").onclick=()=>void refreshData();window.addEventListener("online",dataControls);window.addEventListener("offline",dataControls);
@@ -350,7 +297,7 @@ function dataControls(){
  $("data-freeze").onclick=()=>task(async()=>{if(current.project.scenes.some(protectsData))throw Error("Datenszenen schützen den Datenstand.");if(current.project.dataSnapshot&&!confirm("Eingefrorenen Projekt-Datenstand ausdrücklich ersetzen?"))return;await save({...current.project,dataSnapshot:freezeData(catalogs[dataKind()],dataFilter())});status("Datenstand im Projekt eingefroren.");});
  $("data-detach").onclick=()=>task(async()=>{if(!confirm("Alle bisherigen Datenszenen behalten exakt ihren bisherigen Datenstand. Anschließend kann ein anderer gemeinsamer Datenstand gewählt werden. Fortfahren?"))return;await save(detachDataViews(current.project));status("Datenszenen unabhängig eingefroren.");});
  $("data-clear").onclick=()=>task(async()=>{if(current.project.scenes.some(protectsData))throw Error("Datenszenen schützen den Datenstand.");if(!confirm("Eingefrorenen Datenstand aus dem Projekt entfernen?"))return;await save({...current.project,dataSnapshot:null});status("Projekt-Datenstand entfernt.");});
- function controls(){for(const e of $("workspace").querySelectorAll("button,input,select,textarea"))e.disabled=busy;const ready=!!current&&compileTimeline(current.project).totalFrames>0;for(const id of ["preview-frame","preview-show","preview-play","cover-frame","export-cover","export-hevc","export-avc"])$(id).disabled=busy||!ready;$("render-cancel").disabled=!controller;$("export-zip").disabled=busy||!ready;$("export-diagnostic").disabled=busy||!$("export-report").textContent;$("paste-zone").disabled=busy||!current;
+ function controls(){for(const e of $("workspace").querySelectorAll("button,input,select,textarea"))e.disabled=busy;const ready=!!current&&compileTimeline(current.project).totalFrames>0;for(const id of ["preview-frame","preview-show","preview-play","cover-frame","export-cover","export-hevc","export-avc"])$(id).disabled=busy||!ready;$("render-cancel").disabled=!controller;$("export-zip").disabled=busy||!ready;$("scenes-clear").disabled=busy||!current||!(current.project.scenes.length||current.project.bookends);$("export-diagnostic").disabled=busy||!$("export-report").textContent;$("paste-zone").disabled=busy||!current;
   $("draft-generate").disabled=busy||!current||!!current.project.scenes.length||(current.project.template.id==="data-motion"?!dataViewOptions(current.project.dataSnapshot).length:!current.project.media.length);$("draft-template").disabled=busy||!current||!!current.project.scenes.length;$("draft-template-save").disabled=$("draft-template").disabled;$("scrub-live").disabled=busy||!ready;if(scrubbing)$("preview-frame").disabled=false;
   const d=selectedDraft();$("draft-select").disabled=busy||!drafts.length;$("draft-show").disabled=$("draft-play").disabled=busy||!d;$("draft-apply").disabled=busy||!d;$("draft-cancel").disabled=!controller;
   $("annotation-save").disabled=busy||!current?.project.media.length;$("annotation-target").disabled=busy||!current?.project.media.length;$("annotation-team").disabled=$("annotation-caption").disabled=$("annotation-save").disabled;
@@ -376,7 +323,7 @@ function dataControls(){
  function button(label,fn,cls=""){const e=document.createElement("button");e.type="button";e.textContent=label;e.className=cls;e.onclick=fn;return e;}
  function item(list,label,detail,actions){const li=document.createElement("li"),title=document.createElement("strong"),small=document.createElement("small"),row=document.createElement("div");title.textContent=label;small.textContent=detail;row.className="actions";row.append(...actions);li.append(title,small,row);list.append(li);return li;}
  async function removeProject(projectId,revision,title){if(!confirm("Projekt „"+title+"“ inklusive Originalmedien und Tiefenkarten dauerhaft lokal löschen?"))return;await deleteProject(projectId,revision);if(current?.project.projectId===projectId){current=null;sceneId=null;render();}await refresh();status("Projekt gelöscht.");}
- async function task(fn){if(busy)return;clearTimeout(scrubTimer);busy=true;controls();try{await fn();}catch(e){status(error(e));}finally{busy=false;controls();}}
+ async function task(fn){if(busy)return;clearTimeout(scrubTimer);busy=true;controls();try{await fn();}catch(e){if(e?.name==="InvalidStateError")await refresh();status(error(e));}finally{busy=false;controls();}}
  async function refresh(){
   const rows=await listProjects();await refreshPresets();$("projects").replaceChildren();
   for(const p of rows)item($("projects"),p.title,p.mediaCount+" Medien · "+size(p.mediaBytes)+" · "+p.sceneCount+" Szenen",[button("Öffnen",()=>task(async()=>{current=await getProject(p.projectId);sceneId=null;$("import-errors").replaceChildren();render();status(current?"Projekt geöffnet.":"Projekt nicht mehr vorhanden.");})),button("Löschen",()=>task(()=>removeProject(p.projectId,p.revision,p.title)),"danger")]);
@@ -757,7 +704,7 @@ function dataControls(){
  $("start-files").onchange=async()=>{const files=Array.from($("start-files").files);$("start-files").value="";if(!files.length||busy||!$("new-title").reportValidity())return;let created=false;await task(async()=>{await createLocal($("template").value);created=true;});if(created)await importFiles(files);};
  $("draft-template-save").onclick=()=>task(async()=>{await save(selectDraftTemplate(current.project,$("draft-template").value));status("Template für neue Entwürfe gespeichert.");});
  $("rename-form").onsubmit=e=>{e.preventDefault();task(async()=>{const title=$("rename").value.trim();if(!title)throw Error("Bitte einen Projektnamen eingeben.");await save({...current.project,title});status("Projektname gespeichert.");});};
- $("refresh-projects").onclick=()=>task(refresh);
+
  $("delete-project").onclick=()=>{if(!current)return;task(()=>removeProject(current.project.projectId,current.revision,current.project.title));};
  async function importFiles(files){if(!files.length||!current||busy)return;await task(async()=>{
   $("import-errors").replaceChildren();const project=current.project,metas=[],blobs=new Map();let archives=0;
@@ -845,6 +792,7 @@ function dataControls(){
   const {createRenderer}=await import("./engine/render.js"),options=await snapshot(signal);$("preview-empty").hidden=true;
   await playAdaptive({canvas:options.canvas,create:c=>createRenderer({...options,canvas:c,signal,playback:true}),totalFrames:compileTimeline(options.project).totalFrames,signal,onFrame:frameLabel,onQuality:(w,h)=>$("preview-quality").textContent="Wiedergabe: "+w+" × "+h+" (automatisch). Export: Full HD."});previewSeen=true;workflowState(current.project,compileTimeline(current.project));status("Vorschau beendet.");
  });
+ $("scenes-clear").onclick=()=>task(async()=>{if(!current||!confirm("Alle Szenen einschließlich Intro und Outro entfernen? Importierte Medien und Projektdaten bleiben erhalten. Rückgängig ist möglich."))return;await save(clearScenes(current.project));status("Alle Szenen entfernt. Medien bleiben erhalten.");});
  $("cover-frame").onclick=()=>task(async()=>{await save({...current.project,cover:{...current.project.cover,frame:Number($("preview-frame").value)}});status("Cover-Frame gespeichert.");});
  function filename(ext){const base=$("export-name").value.trim().replace(/\.(mp4|png|zip)$/i,"").replace(/[^a-zA-Z0-9_äöüÄÖÜß .-]/g,"_").replace(/^[. ]+|[. ]+$/g,"").slice(0,100);return (base||"sghnms-reel-"+current.project.template.id+"-"+new Date().toISOString().slice(0,10))+"."+ext;}
  function download(blob,name){if(downloadUrl)URL.revokeObjectURL(downloadUrl);downloadUrl=URL.createObjectURL(blob);const a=$("export-download");a.href=downloadUrl;a.download=name;a.textContent=name+" herunterladen";a.hidden=false;}

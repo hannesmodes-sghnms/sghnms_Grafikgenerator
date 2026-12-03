@@ -74,7 +74,7 @@ function opponentPairs(rows){
  return [...pairs.values()].sort((a,b)=>(a.team+" – "+a.opponent).localeCompare(b.team+" – "+b.opponent,"de")||a.key.localeCompare(b.key));
 }
 export function dataViewOptions(snapshot,{includeLegacy=false}={}){
- return snapshot?(snapshot.kind==="results"?[...resultTypes,...(includeLegacy?legacyResultTypes:[]),...(resultJourneys(snapshot.rows).length?["result-journey"]:[]),...(winningStreaks(snapshot.rows).length?["streak-countup"]:[]),...(includeLegacy&&snapshot.flow?["match-flow"]:[]),...(opponentPairs(snapshot.rows).length?["opponent-check"]:[])]:snapshot.rows.some(r=>r.dateHistory?.length)?standingTypes:[]).map(type=>({type,label:DATA_VIEWS[type]})):[];
+ return snapshot?(snapshot.kind==="results"?[...resultTypes,...(includeLegacy?legacyResultTypes:[]),...(resultJourneys(snapshot.rows).length?["result-journey"]:[]),...(winningStreaks(snapshot.rows).length?["streak-countup"]:[]),...(includeLegacy&&snapshot.flow?["match-flow"]:[]),...(includeLegacy&&opponentPairs(snapshot.rows).length?["opponent-check"]:[])]:snapshot.rows.some(r=>r.dateHistory?.length)?standingTypes:[]).map(type=>({type,label:DATA_VIEWS[type]})):[];
 }
 export function dataViewKeys(snapshot,type){
  if(!snapshot)return [];

@@ -12,13 +12,10 @@ function evidence(id,sequence){
  let own=0,other=0;const goals=[...sequence].map((side,i)=>{if(side==="o")own++;else other++;return {seconds:30*(i+1),own,other};});
  return normalizeDataSnapshot({...snap,flow:{schema:1,matchId:r.id,source:"match-analytics/"+r.id+".json",generatedAt,quality:"verified",seconds:3600,goals}});
 }
-test("opponent stories group exact team pairs and preserve filter, not club names",()=>{
- const stories=storySuggestions(catalog),pair=stories.find(s=>s.id==="86805:opponent:99");
- assert.ok(pair);assert.match(pair.detail,/2 direkte Duelle.*1 Siege.*1 Remis/);assert.equal(stories.filter(s=>s.rule.startsWith("opponent:")).length,1);
- const adopted=adoptStory(catalog,{},[],pair.id),model=prepareDataView(adopted.snapshot,adopted.view);
- assert.deepEqual(model.pair.rows.map(r=>r.id),["1","2"]);assert.equal(dataViewAt(model,1).totals.goalsFor,7);
+test("opponent comparisons no longer generate standalone editorial stories",()=>{
+ const stories=storySuggestions(catalog);
+ assert.ok(!stories.some(s=>s.rule.startsWith("opponent:")));
  assert.ok(!storySuggestions(catalog,{last:1}).some(s=>s.rule.startsWith("opponent:")));
- assert.ok(!storySuggestions({...catalog,rows:catalog.rows.map(({opponentId,...r})=>r)}).some(s=>s.rule.startsWith("opponent:")));
  const rotated=storySuggestions(catalog,{},[{teamId:"86805",count:2,last:1}]);assert.equal(rotated[0].teamId,"86806");assert.equal(rotated[1].teamId,"86805");
 });
 test("comebacks and draw recoveries require matching canonical event evidence",()=>{

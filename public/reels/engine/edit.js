@@ -42,6 +42,12 @@ function withScenes(project,scenes,{mode=project.timingMode,target=project.fixed
  }
  return normalizeProject({...project,scenes,timingMode:mode,fixedFrames:mode==="fixed"?target:null,cover:total?{...project.cover,frame}:{type:"frame",frame:null}});
 }
+// Explicit, atomic reset of the complete timeline, including title cards.
+// Media, their metadata, project settings and shared source data are retained.
+export function clearScenes(raw){
+ const p=normalizeProject(raw),{bookends,...rest}=p;
+ return normalizeProject({...rest,scenes:[],timingMode:"flexible",fixedFrames:null,cover:{type:"frame",frame:null}});
+}
 export function editScene(raw,id,action){
  const p=normalizeProject(raw),i=p.scenes.findIndex(s=>s.id===id);
  if(i<0)throw Error("Szene nicht gefunden.");

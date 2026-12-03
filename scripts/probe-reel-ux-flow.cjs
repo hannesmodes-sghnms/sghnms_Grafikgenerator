@@ -147,6 +147,12 @@ async function main(){
    await p.waitForFunction(()=>document.querySelector("#reel-editor-host")?.shadowRoot?.getElementById("status")?.textContent==="Vorschau bereit.");
    await host.locator("#preview").screenshot({path:"reel-ux-outro-edo.png"});
    
+   assert.ok(await host.locator("#bookends-form").evaluate(e=>!!(e.compareDocumentPosition(e.getRootNode().getElementById("scenes"))&Node.DOCUMENT_POSITION_FOLLOWING)));
+   assert.equal(await host.locator("#scenes-clear").isEnabled(),true);
+   p.once("dialog",d=>d.dismiss());await host.locator("#scenes-clear").click();assert.equal(await host.locator("#scenes li").count(),3);
+   p.once("dialog",d=>d.accept());await host.locator("#scenes-clear").click();await p.waitForFunction(()=>document.querySelector("#reel-editor-host")?.shadowRoot?.getElementById("status")?.textContent==="Alle Szenen entfernt. Medien bleiben erhalten.");
+   assert.equal(await host.locator("#scenes li").count(),0);assert.equal(await host.locator("#preview-empty").isVisible(),true);assert.equal(await host.locator("#scenes-clear").isDisabled(),true);assert.equal(await host.locator("#export-zip").isDisabled(),true);
+   await host.locator("#history-undo").click();await p.waitForFunction(()=>document.querySelector("#reel-editor-host")?.shadowRoot?.getElementById("status")?.textContent==="Änderung rückgängig gemacht.");assert.equal(await host.locator("#scenes li").count(),3);
    assert.deepEqual(nonRead,[]);assert.deepEqual(external,[]);report.complete=true;report.templateGroups=templateGroups;report.mediaFlow={imported:3,drafts:3,scenes:3,videoTrim:true,safeZone:true,stickyPreview:true,mobileNoOverflow:true,textShortcut:true,brandedDefault:true};report.dataFirst={mediaRequired:false,directResultCountup:true,seasonGames:3,durationSecondsEditable:true,opponentLogo:true,youthVerifiedFlow:true,manualFreeze:false};report.pageErrors=errors;checkpoint();console.log("REEL_UX_FLOW_RESULT",JSON.stringify(report));await c.close();
  }finally{await browser.close();}
 }
