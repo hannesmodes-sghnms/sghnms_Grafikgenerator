@@ -1553,7 +1553,7 @@ function editorialPanel({mode,from,to,resultMode,inclusionOnly,regularMode,incMo
     <label>Datum<input name="date" type="date" min="${escapeHtml(from)}" max="${escapeHtml(to)}" value="${escapeHtml(from)}" required></label>
     <label>Heim / Auswärts<select name="side"><option value="home">Heim</option><option value="away">Auswärts</option></select></label>
     <label>Halle<input name="venue" maxlength="100"></label>
-    ${resultMode?'<label>Ergebnis (SG : Gegner)<input name="score" required placeholder="24:25" pattern="[0-9]{1,3} *: *[0-9]{1,3}"></label>':'<label>Uhrzeit<input name="time" type="time" required></label>'}
+    ${resultMode?'<label>Ergebnis (SG : Gegner)<input name="score" required placeholder="24:25" pattern="[0-9]{1,3} *: *[0-9]{1,3}"></label><label>Uhrzeit (optional)<input name="time" type="time"></label>':'<label>Uhrzeit<input name="time" type="time" required></label>'}
     <button type="submit">Spiel hinzufügen</button>
   </form>
   <div class="editorial-removed">${removed.map(({k,match},i)=>`<div><span>${escapeHtml(ownTeam(match)?.teamLabel)} – ${escapeHtml(ownTeam(match)?.opponent?.name)} · ${escapeHtml(match.date)}</span> <button type="button" data-restore="${i}">Wiederherstellen</button></div>`).join("")}</div>`;
@@ -1565,7 +1565,7 @@ function editorialPanel({mode,from,to,resultMode,inclusionOnly,regularMode,incMo
     if((home||team===INCLUSION_TEAM_ID)&&!venue){setStatus("Bitte die Halle angeben.","error");return;}
     const score=resultMode?parseScoreOverride(f.get("score")):null;
     if(resultMode&&!score)return;
-    const time=resultMode?"00:00":String(f.get("time"));
+    const time=String(f.get("time") || (resultMode?"00:00":""));
     if(!/^\d{2}:\d{2}$/.test(time))return;
     const own={id:team,name:BRAND.clubName},other={id:null,name:opponent},day=new Date(date+"T12:00:00"),id="manual-"+crypto.randomUUID();
     const match={id,date,time,weekday:new Intl.DateTimeFormat("de-DE",{weekday:"long"}).format(day),dateText:new Intl.DateTimeFormat("de-DE",{day:"2-digit",month:"2-digit",year:"numeric"}).format(day),venue:{name:venue},home:home?own:other,away:home?other:own,result:{home:score?(home?score.first:score.second):null,away:score?(home?score.second:score.first):null},status:{finished:resultMode,live:false}};
