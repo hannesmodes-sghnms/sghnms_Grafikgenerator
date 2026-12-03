@@ -63,6 +63,35 @@ async function main(){
     // One representative ZIP per viewport, inspect CRC and entries with Python stdlib.
     if(mode==="inclusion-results"&&format==="post"){const q=page.waitForEvent("download",{timeout:60000});await page.locator(".download-all").click();const zip=path.join(tmp,viewport.width+".zip");await(await q).saveAs(zip);console.log("ZIP",execFileSync("python3",["-c","import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; assert len(z.namelist())>=2; assert all(x.endswith('.png') for x in z.namelist()); print(len(z.namelist()))",zip],{encoding:"utf8"}).trim());}
    }
+   // Editorial removal and restoration, plus new games in both overview modes.
+   for(const mode of ["gameday","results"]){
+    await page.locator("#from").fill(normalDay);await page.locator("#to").fill(normalDay);await page.locator("#mode").selectOption(mode);
+    await page.locator("#generator-form button").click();await page.locator("#status.success").waitFor();
+    const card=page.locator("#slides .slide-card").filter({has:page.locator("iframe")}).first();
+    await card.locator(".override-toggle").click();
+    const row=card.locator(".override-row").first(),id=await row.getAttribute("data-match-id");
+    const count=await page.locator("#slides .override-row").count();
+    await row.locator(".match-remove").click();
+    assert.equal(await page.locator("#slides .override-row").count(),count-1);
+    assert.equal(await page.locator('.override-row[data-match-id="'+id+'"]').count(),0);
+    await page.locator(".editorial-removed button").first().click();
+    assert.equal(await page.locator("#slides .override-row").count(),count);
+    const editor=page.locator(".editorial-form");
+    await editor.locator('[name="team"]').selectOption("87277");
+    await editor.locator('[name="opponent"]').fill("Testgegner");
+    await editor.locator('[name="venue"]').fill("KSV-HALLE");
+    if(mode==="results")await editor.locator('[name="score"]').fill("24:19");else await editor.locator('[name="time"]').fill("15:30");
+    await editor.locator('button[type="submit"]').click();
+    assert.equal(await page.locator("#slides .override-row").count(),count+1);
+    const manual=page.locator('.override-row[data-match-id^="manual-"]').last();
+    assert.match(await manual.textContent(),/WJC 2/);
+    const manualCard=manual.locator("xpath=ancestor::article");
+    await manualCard.locator("iframe").waitFor();
+    const frame=manualCard.locator("iframe").contentFrame();
+    await frame.locator(".opponent-text").filter({hasText:"Testgegner"}).waitFor();
+    assert.equal(await page.locator("#slides .sponsor-card").count(),1);
+    console.log("GRAPHICS_EDITORIAL_CASE",JSON.stringify({mode,viewport:viewport.width,removed:true,restored:true,manual:true}));
+   }
    for(const flag of ["","?reel=false","?reel=True","?reel=true&reel=true","?reel=true&reel=false","?reel=true"]){
     await page.goto(origin+"/"+flag);await page.waitForFunction(()=>!document.querySelector("#generator-form button").disabled);
     assert.equal(await page.locator("#mode option").count(),6);
