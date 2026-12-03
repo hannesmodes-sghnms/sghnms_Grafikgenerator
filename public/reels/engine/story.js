@@ -3,6 +3,7 @@
 import {freezeData,selectData,resultTotals,normalizeFilter,normalizeDataSnapshot,berlinDataDay} from "./data-catalog.js";
 import {selectUpcoming,createUpcomingView} from "./upcoming.js";
 import {flowFacts,recommendedFlowSeconds} from "./match-flow.js";
+import {recommendedStreakSeconds} from "./data-motion.js";
 import {recommendedStandingSeconds} from "./standings-timeline.js";
 const KEY="sghnms-reel-story-rotation-v1",MAX=500;
 const chronological=(a,b)=>a.date.localeCompare(b.date)||a.id.length-b.id.length||a.id.localeCompare(b.id);
@@ -56,7 +57,7 @@ export function storySuggestions(catalog,rawFilter={},rotation=[],snapshots=[]){
    let streak=0;for(let i=rows.length-1;i>=0&&rows[i].own>rows[i].other;i--)streak++;
    // Same-day results without kickoff order cannot prove a sequence.
    const eligible=selectData(catalog,{...filter,last:0,teamId}),distinctDates=new Set(rows.map(r=>r.date)).size===rows.length&&rows.every(r=>eligible.filter(x=>x.date===r.date).length===1);
-   if(distinctDates&&streak>=2)propose("wins",75,team+" · "+streak+" Siege in Folge","Letzte "+streak+" Spiele innerhalb der Auswahl gewonnen.",{type:streak<=12?"form":"tiles",key:""});
+   if(distinctDates&&streak>=2){propose("wins",75,team+" · "+streak+" Siege in Folge","Letzte "+streak+" Spiele innerhalb der Auswahl gewonnen.",{type:"streak-countup",key:teamId});const topic=topics.at(-1);topic.rows=rows.slice(-streak);topic.recommendedSeconds=recommendedStreakSeconds(streak);}
    if(distinctDates&&latest.own>=latest.other){let losses=0;for(let i=rows.length-2;i>=0&&rows[i].own<rows[i].other;i--)losses++;
     if(losses>=2)propose("loss-end",85,team+" · Niederlagenserie beendet",losses+" vorherige Niederlagen innerhalb der Auswahl; danach "+match.toLowerCase()+".",{type:losses<12?"form":"tiles",key:""});
    }
