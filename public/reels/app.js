@@ -297,7 +297,7 @@ function dataControls(){
  $("data-freeze").onclick=()=>task(async()=>{if(current.project.scenes.some(protectsData))throw Error("Datenszenen schützen den Datenstand.");if(current.project.dataSnapshot&&!confirm("Eingefrorenen Projekt-Datenstand ausdrücklich ersetzen?"))return;await save({...current.project,dataSnapshot:freezeData(catalogs[dataKind()],dataFilter())});status("Datenstand im Projekt eingefroren.");});
  $("data-detach").onclick=()=>task(async()=>{if(!confirm("Alle bisherigen Datenszenen behalten exakt ihren bisherigen Datenstand. Anschließend kann ein anderer gemeinsamer Datenstand gewählt werden. Fortfahren?"))return;await save(detachDataViews(current.project));status("Datenszenen unabhängig eingefroren.");});
  $("data-clear").onclick=()=>task(async()=>{if(current.project.scenes.some(protectsData))throw Error("Datenszenen schützen den Datenstand.");if(!confirm("Eingefrorenen Datenstand aus dem Projekt entfernen?"))return;await save({...current.project,dataSnapshot:null});status("Projekt-Datenstand entfernt.");});
- function controls(){for(const e of $("workspace").querySelectorAll("button,input,select,textarea"))e.disabled=busy;const ready=!!current&&compileTimeline(current.project).totalFrames>0;for(const id of ["preview-frame","preview-show","preview-play","cover-frame","export-cover","export-hevc","export-avc"])$(id).disabled=busy||!ready;$("render-cancel").disabled=!controller;$("export-zip").disabled=busy||!ready;$("scenes-clear").disabled=busy||!current||!(current.project.scenes.length||current.project.bookends);$("export-diagnostic").disabled=busy||!$("export-report").textContent;$("paste-zone").disabled=busy||!current;
+ function controls(){for(const e of $("workspace").querySelectorAll("button,input,select,textarea"))e.disabled=busy;const ready=!!current&&compileTimeline(current.project).totalFrames>0;for(const id of ["preview-frame","preview-show","preview-play","cover-frame","export-cover","export-hevc","export-avc"])$(id).disabled=busy||!ready;$("render-cancel").disabled=!controller;$("export-zip").disabled=busy||!ready;$("studio-export").disabled=busy||!ready;$("scenes-clear").disabled=busy||!current||!(current.project.scenes.length||current.project.bookends);$("export-diagnostic").disabled=busy||!$("export-report").textContent;$("paste-zone").disabled=busy||!current;
   $("draft-generate").disabled=busy||!current||!!current.project.scenes.length||(current.project.template.id==="data-motion"?!dataViewOptions(current.project.dataSnapshot).length:!current.project.media.length);$("draft-template").disabled=busy||!current||!!current.project.scenes.length;$("draft-template-save").disabled=$("draft-template").disabled;$("scrub-live").disabled=busy||!ready;if(scrubbing)$("preview-frame").disabled=false;
   const d=selectedDraft();$("draft-select").disabled=busy||!drafts.length;$("draft-show").disabled=$("draft-play").disabled=busy||!d;$("draft-apply").disabled=busy||!d;$("draft-cancel").disabled=!controller;
   $("annotation-save").disabled=busy||!current?.project.media.length;$("annotation-target").disabled=busy||!current?.project.media.length;$("annotation-team").disabled=$("annotation-caption").disabled=$("annotation-save").disabled;
@@ -348,7 +348,7 @@ function dataControls(){
  $("draft-select").onchange=draftDetails;
  $("draft-apply").onclick=()=>task(async()=>{
   const d=selectedDraft();if(!d||current.revision!==draftRevision||current.project.scenes.length)throw Error("Entwürfe veraltet. Bitte neu erstellen.");
-  await save(d.project,new Map(),new Map(draftDepth));const firstVideo=current.project.scenes.find(s=>s.trim);if(firstVideo)openSceneEditor(firstVideo.id,"trim");else jump("scenes");status("Entwurf übernommen.");
+  await save(d.project,new Map(),new Map(draftDepth));const firstVideo=current.project.scenes.find(s=>s.trim);if(firstVideo)openSceneEditor(firstVideo.id,"trim");else jump("scenes-title");status("Entwurf übernommen.");
  });
  async function showDraft(play){await rendering(async signal=>{
   const d=selectedDraft();if(!d||current.revision!==draftRevision)throw Error("Entwurf veraltet.");
@@ -380,7 +380,7 @@ function dataControls(){
  function sceneSettings(id){
   positioning=false;positionMarker();
   hideDepth();if(sceneId!==id)depthGuidance=null;sceneId=id;const s=current?.project.scenes.find(x=>x.id===id);
-  $("scene-form").hidden=!s;$("text-form").hidden=!s;$("data-text-form").hidden=!s?.dataView;if(!s){sceneId=null;clearTrimPreview();return;}$("scene-form").dataset.kind=s.trim?"video":s.dataView?"data":"photo";
+  $("studio-inspector-empty").hidden=!!s;$("scene-form").hidden=!s;$("text-form").hidden=!s;$("data-text-form").hidden=!s?.dataView;if(!s){sceneId=null;clearTrimPreview();return;}$("scene-form").dataset.kind=s.trim?"video":s.dataView?"data":"photo";
   populateText(s.textOverlays);if(s.dataView)populateDataText(s);
   const source=$("annotation-text-source");source.replaceChildren();option(source,"","Medienbeschriftung auswählen");for(const ref of s.mediaRefs){const text=mediaAnnotationText(current.project,ref);if(text)option(source,ref,text.replace(/\s+/g," ").slice(0,70));}
 
@@ -705,6 +705,7 @@ function dataControls(){
  $("draft-template-save").onclick=()=>task(async()=>{await save(selectDraftTemplate(current.project,$("draft-template").value));status("Template für neue Entwürfe gespeichert.");});
  $("rename-form").onsubmit=e=>{e.preventDefault();task(async()=>{const title=$("rename").value.trim();if(!title)throw Error("Bitte einen Projektnamen eingeben.");await save({...current.project,title});status("Projektname gespeichert.");});};
 
+ $("studio-projects").onclick=()=>jump("project-start-panel");$("studio-export").onclick=()=>jump("export-title");$("back-projects").onclick=()=>jump("project-start-panel");
  $("delete-project").onclick=()=>{if(!current)return;task(()=>removeProject(current.project.projectId,current.revision,current.project.title));};
  async function importFiles(files){if(!files.length||!current||busy)return;await task(async()=>{
   $("import-errors").replaceChildren();const project=current.project,metas=[],blobs=new Map();let archives=0;
