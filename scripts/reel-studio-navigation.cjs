@@ -31,7 +31,7 @@ function wrap(locator,hint){
    return wrap(value.apply(target,args),childHint||hint);
   };
   if(["click","fill","check","uncheck","selectOption","setInputFiles","press"].includes(key))return async(...args)=>{
-   await ensureRoute(target.page(),hint);
+   if(!await target.isVisible())await ensureRoute(target.page(),hint);
    return value.apply(target,args);
   };
   return value.bind(target);
