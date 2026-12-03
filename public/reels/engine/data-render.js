@@ -160,7 +160,7 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
    line(left,y(rank),right,y(rank),"rgba(255,255,255,.16)",2);
    text(rank,99,y(rank),36,rank===current.position?WHITE:MUTED,48,"center");
   }
-  const tracks=state.tracks?.length?state.tracks:[{teamId:own,name:s.team,clubId:"",visible:state.visible,current:state.current,displayPosition:state.displayPosition}];
+  const tracks=state.tracks?.some(t=>t.teamId===own)?state.tracks:[{teamId:own,name:s.team,clubId:"",visible:state.visible,current:state.current,displayPosition:state.displayPosition}];
   function drawPath(track,highlight){
    const points=track.visible;if(!points.length)return;
    const close=track.current&&Math.abs(track.current.position-current.position)<=2;
@@ -181,7 +181,7 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
   for(const track of tracks)if(track.teamId===own)drawPath(track,true);
   ctx.restore();
   line(x(state.day),top,x(state.day),bottom,"rgba(207,61,72,.72)",4);
-  // Mini-logos stay on the observed endpoints. Missing local assets use
+  // Mini-logos ease to each observed endpoint. Missing local assets use
   // initials; no remote image requests during the video export.
   const logoSize=Math.max(16,Math.min(42,Math.floor((bottom-top)/Math.max(1,s.teamCount-1)*.66)));
   for(const track of [...tracks.filter(t=>t.teamId!==own),...tracks.filter(t=>t.teamId===own)]){
