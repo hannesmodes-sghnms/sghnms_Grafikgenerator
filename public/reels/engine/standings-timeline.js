@@ -1,4 +1,4 @@
-// Event-paced standings motion: actual published observations are the only
+// Continuous standings motion: actual published observations are the only
 // position changes. A continuous visual cursor avoids day-sized frame jumps.
 const dayISO=day=>new Date(day*86400000).toISOString().slice(0,10);
 const limit=v=>Math.min(1,Math.max(0,v));
@@ -14,21 +14,9 @@ export function recommendedStandingSeconds(standing){
  return Math.max(12,Math.min(42,Math.round((10+count*1.25+(standing.leagueSnapshots?.length>25?2:0))*2)/2));
 }
 export function standingCursorDay(standing,phase){
- const t=limit(phase),marks=standingMoments(standing);
- if(!marks.length)return standing.lastDay;
- if(t>=.8)return standing.lastDay; // Full-season closing hold
- if(marks.length===1)return marks[0].day;
- const legs=[];
- for(let i=1;i<marks.length;i++){
-  legs.push({from:marks[i-1].day,to:marks[i].day,weight:Math.max(1,marks[i].day-marks[i-1].day)});
- }
- const total=legs.reduce((n,x)=>n+x.weight,0),cursor=t/.8*total;
- let start=0;
- for(const leg of legs){
-  if(cursor<=start+leg.weight){const p=limit((cursor-start)/leg.weight);return leg.from===leg.to?leg.to:Math.min(leg.to,leg.from+(leg.to-leg.from)*p);}
-  start+=leg.weight;
- }
- return standing.lastDay;
+ const t=limit(phase),first=standing.firstDay,last=standing.lastDay;
+ if(t>=.8)return last;
+ return first+(last-first)*(t/.8);
 }
 // Animate only the endpoint marker after a published rank change; the underlying
 // historical path and displayed rank/points remain discrete source observations.
@@ -39,8 +27,8 @@ function displayRank(standing,points,phase){
  let previous=i-1;while(previous>=0&&points[previous].position===current.position)previous--;
  if(previous<0)return current.position;
  const eventDay=points[previous+1].day;
- let lo=0,hi=.8;for(let j=0;j<20;j++){const mid=(lo+hi)/2;if(standingCursorDay(standing,mid)>=eventDay)hi=mid;else lo=mid;}
- const t=smooth(limit((phase-hi)/.025));
+ const eventPhase=.8*(eventDay-standing.firstDay)/Math.max(1,standing.lastDay-standing.firstDay);
+ const t=smooth(limit((phase-eventPhase)/.025));
  return points[previous].position+(current.position-points[previous].position)*t;
 }
 export function animatedStandingAt(standing,phase){
