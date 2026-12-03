@@ -243,3 +243,62 @@
 #workspace .studio-mobile-nav{display:none}
 @media(min-width:1021px){#workspace #editor>.studio-library,#workspace #editor>.studio-inspector,#workspace #editor>section[aria-labelledby="preview-title"]{grid-row:4;max-height:calc(100vh - 100px);overflow:auto;align-self:start}#workspace #scenes{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}}
 @media(max-width:1020px){#workspace #editor>section[aria-labelledby="preview-title"]{position:static;max-height:none;overflow:visible}#workspace .studio-mobile-nav{display:flex;order:8;position:sticky;bottom:0;z-index:5;gap:4px;background:#171f2c;padding:6px;border:1px solid var(--line);border-radius:10px}#workspace .studio-mobile-nav button{flex:1;min-width:0;padding:5px;font-size:.72rem}#workspace #scenes{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}}
+
+/* Studio workspace: one selected tool, a fixed-height editing surface and isolated player. */
+#workspace[data-studio-open=true] #editor{position:relative;display:grid;grid-template-columns:minmax(230px,1fr) minmax(260px,1.4fr) minmax(230px,1fr);grid-template-rows:auto minmax(0,1fr) auto;height:clamp(650px,calc(100dvh - 100px),1100px);min-height:0;gap:8px;overflow:hidden}
+#workspace[data-studio-open=true] .studio-top{grid-column:1/-1;grid-row:1}
+#workspace[data-studio-open=true] .workflow-nav,#workspace[data-studio-open=true] .workflow-toolbar,#workspace[data-studio-open=true] .studio-footer{display:none}
+#workspace[data-studio-open=true] .studio-library{grid-column:1;grid-row:2;height:100%;max-height:none;overflow:auto}
+#workspace[data-studio-open=true] #editor>section[aria-labelledby="preview-title"]{grid-column:2;grid-row:2;height:100%;max-height:none;overflow:auto}
+#workspace[data-studio-open=true] .studio-inspector{grid-column:3;grid-row:2;height:100%;max-height:none;overflow:auto}
+#workspace[data-studio-open=true] .studio-timeline{grid-column:1/-1;grid-row:3;max-height:32dvh;overflow:auto}
+#workspace[data-studio-open=true] .studio-timeline .history-quick{margin:5px 0;padding:4px 8px}
+#workspace .studio-track-actions,#workspace .studio-inspector-tabs{display:flex;flex-wrap:wrap;gap:5px;margin:5px 0}
+#workspace .studio-track-actions button,#workspace .studio-inspector-tabs button{min-height:30px;font-size:.75rem}
+#workspace [data-studio-jump][aria-pressed=true],#workspace [data-inspector-tab][aria-pressed=true]{background:#57313f;border-color:#cf6671}
+#workspace #editor:not([data-tool=media]) #production-media,#workspace #editor:not([data-tool=draft]) .draft-panel{display:none}
+#workspace #editor:not([data-tool=story]):not([data-tool=countup]):not([data-tool=wrapped]):not([data-tool=manual]) #production-data{display:none}
+#workspace #editor[data-tool=story] #production-data fieldset:not(#studio-story),#workspace #editor[data-tool=countup] #production-data fieldset:not(#result-countup),#workspace #editor[data-tool=wrapped] #production-data fieldset:not(#studio-wrapped),#workspace #editor[data-tool=manual] #production-data fieldset:not(#studio-manual){display:none}
+#workspace #editor:not([data-tool=bookends]) #bookends-form,#workspace #editor:not([data-tool=settings]) #production-tools,#workspace #editor:not([data-tool=settings]) #scene-global-tools,#workspace #editor:not([data-tool=scenes]) #scenes,#workspace #editor:not([data-tool=export]) #export-step{display:none!important}
+#workspace #editor:not([data-tool=scenes]):not([data-tool=bookends]):not([data-tool=settings]) #scenes-title{display:none}
+#workspace #editor[data-inspector=scene] #text-form,#workspace #editor[data-inspector=scene] #data-text-form,#workspace #editor[data-inspector=text] #scene-form,#workspace #editor[data-inspector=design] #scene-form,#workspace #editor[data-inspector=design] #text-form,#workspace #editor[data-inspector=design] #data-text-form{display:none}
+#workspace #editor:not([data-inspector=design]) #brand-form{display:none}
+#workspace #editor[data-tool=bookends] #bookends-form,#workspace #editor[data-tool=settings] #scene-global-tools,#workspace #editor[data-tool=settings] #production-tools{max-width:780px}
+#workspace .preview-wrap{width:min(100%,calc((100dvh - 330px)*.5625));min-width:120px;aspect-ratio:9/16;border:0}
+#workspace .preview-wrap #preview{width:100%;height:100%;object-fit:contain;aspect-ratio:9/16}
+#workspace #safe-guide{position:absolute;inset:0;width:100%;height:100%;border:0;box-shadow:none;pointer-events:none;z-index:2}#workspace #safe-guide svg{display:block;width:100%;height:100%}
+#workspace .preview-wrap:has(#preview-empty:not([hidden])) #safe-guide{display:none!important}
+#workspace #editor[data-advanced=false] #safe-guide:not([hidden]){display:block!important}
+#workspace #editor[data-advanced=false] .preview-wrap:has(#preview-empty:not([hidden])) #safe-guide{display:none!important}
+#workspace .studio-safe-control{display:flex;align-items:center;gap:6px;justify-content:space-between}
+#workspace .studio-safe-control select{width:auto;min-height:30px}
+#workspace .studio-native-selection{display:none}
+#workspace #editor[data-tool=scenes] .studio-timeline,#workspace #editor[data-tool=bookends] .studio-timeline,#workspace #editor[data-tool=settings] .studio-timeline{max-height:48dvh}
+@media(max-width:1020px){#workspace[data-studio-open=true] #editor{display:flex;height:auto;min-height:0;overflow:visible}#workspace[data-studio-open=true] .studio-library,#workspace[data-studio-open=true] .studio-inspector,#workspace[data-studio-open=true] #editor>section[aria-labelledby="preview-title"]{height:auto;max-height:none;overflow:visible}#workspace[data-studio-open=true] .studio-timeline{max-height:none}#workspace .preview-wrap{width:min(100%,245px)}}
+
+/* Reachable detail tools; ordinary studio retains its exclusive panels. */
+#workspace #editor[data-tool=data] #production-data{display:block!important}
+#workspace #editor[data-tool=data] #production-data #studio-story,#workspace #editor[data-tool=data] #production-data #result-countup,#workspace #editor[data-tool=data] #production-data #studio-wrapped,#workspace #editor[data-tool=data] #production-data #studio-manual{display:none}
+#workspace #editor[data-tool=settings] #studio-settings-panel{display:grid;gap:8px}
+#workspace #editor[data-tool=settings] #production-tools,#workspace #editor[data-tool=settings] #scene-global-tools{display:block}
+#workspace #editor[data-tool=settings] #delete-project{display:block}
+#workspace #editor[data-advanced=true] .studio-native-selection{display:grid}
+#workspace #editor[data-tool=export] #preview-step{display:block}
+#workspace #editor[data-inspector=design] #brand-form{display:grid}
+#workspace #editor[data-tool=scenes] .studio-timeline{max-height:48dvh}
+#workspace #editor[data-tool=settings] #scenes-title{display:none}
+#workspace #editor[data-tool=bookends] .studio-timeline{max-height:48dvh}
+
+/* Mobile studio: keep the header controls inside the viewport instead of relying on clipping. */
+#workspace .studio-top-actions{min-width:0;flex-wrap:wrap}
+#workspace .studio-top-actions button{min-width:0}
+@media(max-width:520px){
+ #workspace[data-studio-open=true] #editor,#workspace[data-studio-open=true] #editor>*{max-width:100%;min-width:0}
+ #workspace .studio-top-actions{display:grid;width:100%;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ #workspace .studio-top-actions button{width:100%;max-width:100%;white-space:normal;overflow-wrap:anywhere;padding-inline:6px}
+ #workspace .studio-tools,#workspace .studio-track-actions,#workspace .studio-inspector-tabs{max-width:100%;min-width:0}
+ #workspace .studio-tools button,#workspace .studio-track-actions button,#workspace .studio-inspector-tabs button{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ #workspace .studio-safe-control{flex-wrap:wrap;min-width:0}
+ #workspace .studio-safe-control select{width:100%;max-width:100%;min-width:0}
+ #workspace input,#workspace select,#workspace textarea{max-width:100%;min-width:0}
+}

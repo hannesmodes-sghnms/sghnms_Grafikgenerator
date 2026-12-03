@@ -1,6 +1,8 @@
 // Editorial guides, not asserted to be Instagram's current UI geometry.
 export const SAFE_ZONES=Object.freeze({
  reel:Object.freeze({left:72,right:180,top:240,bottom:400}),
+ // Symmetric editorial content margins are distinct from the asymmetric UI guide.
+ // Do not change the guide to match a centered template.
  feed:Object.freeze({left:0,right:0,top:285,bottom:285}),
  profile:Object.freeze({left:0,right:0,top:240,bottom:240})
 });
