@@ -130,6 +130,7 @@
         }
       }
       g.addEventListener("click",()=>select(false));r.addEventListener("click",()=>{select(true);void loadEditor();});select(false);
+      try{if(sessionStorage.getItem("sghnms-reel-resume-update")==="1"){sessionStorage.removeItem("sghnms-reel-resume-update");select(true);void loadEditor();}}catch{}
     })();
   </script>
   <script type="module" src="./app.js"></script>

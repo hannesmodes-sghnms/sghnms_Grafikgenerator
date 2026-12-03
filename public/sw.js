@@ -72,6 +72,22 @@ async function previouslyProvisioned(){
  }
  return false;
 }
+// Manual activation is allowed only from the sole open generator window.
+self.addEventListener("message",e=>{
+ if(e.data?.type!=="reel-update-activate"||!e.ports[0])return;
+ const port=e.ports[0];
+ e.waitUntil((async()=>{
+  try{
+   const source=e.source,u=source?.url?new URL(source.url):null;
+   if(!u||!isReelClient(u)||source.frameType==="nested")throw Error("Update nur aus dem Reelgenerator möglich.");
+   const windows=await self.clients.matchAll({type:"window",includeUncontrolled:true});
+   const others=windows.filter(c=>c.id!==source.id&&c.frameType!=="nested"&&c.url.startsWith(rootScope.href));
+   if(others.length)throw Error("Bitte zuerst alle anderen Generator-Tabs und PWA-Fenster schließen.");
+   port.postMessage({ok:true});
+   await self.skipWaiting();
+  }catch(error){port.postMessage({error:String(error.message||error)});}
+ })());
+});
 self.addEventListener("message",e=>{
  if(!e.ports[0]||!["reel-pack-status","reel-pack-provision"].includes(e.data?.type))return;
  const u=e.source?.url?new URL(e.source.url):null;

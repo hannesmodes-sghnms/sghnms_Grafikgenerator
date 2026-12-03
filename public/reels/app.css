@@ -118,3 +118,5 @@
 #editor[data-advanced="false"] #scene-form[data-kind="video"] .scene-transition-field{display:none!important}
 
 #editor[data-advanced="false"] #safe-guide{display:none!important}
+
+.reel-update-banner{background:#fff;border:1px solid var(--line);border-left:5px solid var(--red);border-radius:10px;padding:14px;margin:0 0 16px}.reel-update-banner p{margin:6px 0 12px;font-size:.92rem;color:var(--muted)}

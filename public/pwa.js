@@ -6,6 +6,8 @@ if ("serviceWorker" in navigator && window.isSecureContext) {
     if (!wasControlledOnLoad || reloadingForUpdate) return;
 
     reloadingForUpdate = true;
+    // The Reel editor handles its explicitly requested activation and reload itself.
+    if (document.querySelector("#reel-editor-host")?.shadowRoot?.getElementById("reel-update-banner") && document.querySelector("#reel-editor-host").shadowRoot.getElementById("reel-update-now")?.disabled) return;
     window.location.reload();
   });
 
