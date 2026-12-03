@@ -522,7 +522,7 @@ async function main(){
     }
    }return output;
   },{testResults,testStandings});
-  assert.equal(charts.length,10);for(const row of charts){assert.ok(row.last.redAccent>1000,row.type+" header accent");assert.ok(row.first.opaque&&row.last.opaque&&row.last.nonBackground>1000,row.type);assert.notEqual(row.first.hash,row.last.hash,row.type);}
+  assert.equal(charts.length,8);assert.ok(charts.some(c=>c.type==="milestone-countup"));assert.ok(charts.every(c=>!["bars","race","form"].includes(c.type)));for(const row of charts){assert.ok(row.last.redAccent>1000,row.type+" header accent");assert.ok(row.first.opaque&&row.last.opaque&&row.last.nonBackground>1000,row.type);assert.notEqual(row.first.hash,row.last.hash,row.type);}
   // Data-only project generated as a normal draft, adopted, edited and exported.
   await p.locator("#draft-template").selectOption("data-motion");await p.locator("#draft-template-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Template für neue Entwürfe gespeichert."&&!document.getElementById("draft-generate").disabled);
   await p.locator("#draft-seconds").fill("1");await p.locator("#draft-generate").click();await p.waitForFunction(()=>!document.getElementById("draft-apply").disabled);assert.equal(await p.locator("#draft-select option").count(),3);
@@ -558,9 +558,9 @@ async function main(){
   await p.locator("#story-select").selectOption("87110:latest");assert.equal(await p.locator("#story-select").inputValue(),"87110:latest");
   await p.locator("#data-last").fill("3");assert.equal(await p.locator("#story-select").inputValue(),"");assert.equal(await p.locator("#story-adopt").isDisabled(),true);
   await p.locator("#data-period").selectOption("month");assert.match(await p.locator("#data-summary").textContent(),/^3 Spiele · 1 S/);
-  await p.locator("#story-select").selectOption("87110:loss-end");assert.match(await p.locator("#story-detail").textContent(),/2 vorherige Niederlagen/);assert.deepEqual(await readStory(),initial);
+  await p.locator("#story-select").selectOption("87110:loss-end");assert.match(await p.locator("#story-detail").textContent(),/3 belegte Begegnungen.*SERIE MIT SIEG BEENDET/);assert.deepEqual(await readStory(),initial);
   await p.locator("#story-adopt").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Thema als Datenszene übernommen."&&!document.getElementById("files").disabled);
-  const adopted=await readStory();assert.equal(adopted.project.dataSnapshot.rows.length,3);assert.equal(adopted.project.dataSnapshot.filter.teamId,"87110");assert.equal(adopted.project.scenes[0].dataView.headline,"WJE 2 · Niederlagenserie beendet");assert.equal(await p.locator("#story-adopt").isDisabled(),true);
+  const adopted=await readStory();assert.equal(adopted.project.dataSnapshot.rows.length,3);assert.equal(adopted.project.dataSnapshot.filter.teamId,"87110");assert.equal(adopted.project.scenes[0].dataView.headline,"WJE 2 · Niederlagenserie beendet");assert.equal(adopted.project.scenes[0].dataView.type,"result-journey");assert.equal(await p.locator("#story-adopt").isDisabled(),true);
   await p.reload();await p.locator("#projects li").filter({hasText:"Story CI"}).getByRole("button",{name:"Öffnen"}).click();await p.waitForFunction(()=>document.getElementById("project-title").textContent==="Story CI"&&!document.getElementById("files").disabled);assert.deepEqual(await readStory(),adopted);
   const rotation=await p.evaluate(async()=>{const {readRotation}=await import("/reels/engine/story.js");return readRotation();});assert.equal(rotation.find(r=>r.teamId==="87110").count,1);
   await p.locator("#scenes li").first().locator("button.scene-primary").click();assert.equal(await p.locator("#scene-data-headline").inputValue(),"WJE 2 · Niederlagenserie beendet");
