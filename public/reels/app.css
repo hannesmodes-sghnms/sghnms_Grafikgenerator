@@ -277,7 +277,7 @@
 @media(max-width:1020px){#workspace[data-studio-open=true] #editor{display:flex;height:auto;min-height:0;overflow:visible}#workspace[data-studio-open=true] .studio-library,#workspace[data-studio-open=true] .studio-inspector,#workspace[data-studio-open=true] #editor>section[aria-labelledby="preview-title"]{height:auto;max-height:none;overflow:visible}#workspace[data-studio-open=true] .studio-timeline{max-height:none}#workspace .preview-wrap{width:min(100%,245px)}}
 
 /* Reachable detail tools; ordinary studio retains its exclusive panels. */
-#workspace #editor[data-tool=data] #production-data{display:block}
+#workspace #editor[data-tool=data] #production-data{display:block!important}
 #workspace #editor[data-tool=data] #production-data #studio-story,#workspace #editor[data-tool=data] #production-data #result-countup,#workspace #editor[data-tool=data] #production-data #studio-wrapped,#workspace #editor[data-tool=data] #production-data #studio-manual{display:none}
 #workspace #editor[data-tool=settings] #studio-settings-panel{display:grid;gap:8px}
 #workspace #editor[data-tool=settings] #production-tools,#workspace #editor[data-tool=settings] #scene-global-tools{display:block}
