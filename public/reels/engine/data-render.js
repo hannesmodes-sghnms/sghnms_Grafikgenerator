@@ -53,7 +53,7 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
   const wrap=()=>{ctx.save();ctx.font=(field.font==="Bebas Neue"?"700 ":"400 ")+size+'px "'+(field.font==="Bebas Neue"?"SGHNMS Bebas":"SGHNMS Edo")+'"';const out=[];let line="";for(const word of valueText.split(/\s+/)){const next=line?line+" "+word:word;if(ctx.measureText(next).width<=900||!line)line=next;else{out.push(line);line=word;}}if(line)out.push(line);ctx.restore();return out;};
   if(field.size){lines=wrap();}else for(;size>=72;size-=4){lines=wrap();if(lines.length<=2)break;}
   if(lines.length>2){lines=[lines.slice(0,-1).join(" "),lines.at(-1)];if(!field.size)size=72;}
-  const start=compact?(lines.length===1?325:286):(lines.length===1?415:365),step=size*1.12;
+  const start=compact?(lines.length===1?365:330):(lines.length===1?415:365),step=size*1.12;
   lines.forEach((line,i)=>{const y=start+i*step;if(field.font==="Bebas Neue"){ctx.save();ctx.font='700 '+size+'px "SGHNMS Bebas"';ctx.fillStyle=WHITE;ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(line,540,y,920);ctx.restore();}else drawEdo(ctx,line,540,y,size,920);});
  }
  function scoreOverview(own,other,clock,status,{active=false}={}){
@@ -65,13 +65,13 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
  }
  const label=model.upcoming?.team??(model.manual?(model.manual.original?"REDAKTIONELLE ÜBERSCHREIBUNG":"MANUELLE ANGABE"):model.pair?.team??model.standing?.team??model.match?.team??(model.filter.teamId?(model.bars?.[0]?.label??model.points?.[0]?.label??model.steps?.at(-1)?.bars?.[0]?.label??"MANNSCHAFT"):(GROUPS[model.filter.group]??"GESAMTE SG"))),team=model.upcoming?.team??model.pair?.team??model.match?.team??model.standing?.team??label,opponent=model.upcoming?.opponent??model.pair?.opponent??model.match?.opponent??"",opponentRelated=["upcoming-opponent","match-flow","opponent-check","result"].includes(type)&&!!opponent;
  const standingsChart=type==="standings-line";
- text("SG HANDBALL NEUMÜNSTER",72,standingsChart?175:220,42,MUTED,816,"left","club");
- rect(72,standingsChart?219:266,816,10,RED);
+ text("SG HANDBALL NEUMÜNSTER",72,220,42,MUTED,816,"left","club");
+ rect(72,266,816,10,RED);
  const proposed=cleanHeadline(model.title,team),oldPlacement=/^PLATZ\s+\d+\s*(?:→|->)\s*\d+$/i.test(proposed);
  edoHeadline(standingsChart&&(oldPlacement||!model.view.headline)?"TABELLENVERLAUF":proposed,standingsChart);
  if(standingsChart){
-  text(team.toUpperCase(),72,454,48,WHITE,816,"left","standing-team");
-  text(model.standing.phaseName,72,520,42,MUTED,900,"left","standing-league");
+  text(team.toUpperCase(),72,477,48,WHITE,816,"left","standing-team");
+  text(model.standing.phaseName,72,530,42,MUTED,900,"left","standing-league");
  }else if(opponentRelated)opponentContext(team,opponent,575);else text(label,72,575,48,MUTED,816);
  const period=(model.filter.from||model.filter.to?(model.filter.from||"…")+" – "+(model.filter.to||"…"):"Verfügbarer Datenstand")+(model.filter.last?" · MAX. "+model.filter.last+" SPIELE":"");
  if(type==="manual-count"){
@@ -87,11 +87,11 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
   }else text("REDAKTIONELL ERFASSTER WERT",72,1380,48,MUTED);
   text("QUELLE: "+m.source,72,1510,36,MUTED);
   text("ERFASST: "+new Intl.DateTimeFormat("de-DE",{timeZone:"Europe/Berlin"}).format(new Date(m.recordedAt)),72,1568,34,MUTED);
- }else if(["upcoming-opponent","match-flow","result","opponent-check"].includes(type)){
+ }else if(["upcoming-opponent","match-flow","result","opponent-check","standings-line"].includes(type)){
   // Opponent templates deliberately omit footer metadata and dates.
  }else{
- text(scopeLabel[model.scope]+" · "+period,72,standingsChart?1615:1510,32,MUTED,816);
- text("SG ANALYTICS · "+new Intl.DateTimeFormat("de-DE",{timeZone:"Europe/Berlin"}).format(new Date(model.generatedAt)),72,standingsChart?1670:1568,32,MUTED,816);
+ text(scopeLabel[model.scope]+" · "+period,72,1510,32,MUTED,816);
+ text("SG ANALYTICS · "+new Intl.DateTimeFormat("de-DE",{timeZone:"Europe/Berlin"}).format(new Date(model.generatedAt)),72,1568,32,MUTED,816);
  }
  if(type==="manual-count"){
   // Already rendered above; never fall through to official-data visuals.
@@ -146,7 +146,7 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
   state.points.forEach((p,i)=>{if(i)line(x(i-1),y(state.points[i-1].value),x(i),y(p.value),WHITE);dot(x(i),y(p.value),p.value>=0?GREEN:RED);});
   const last=state.points.at(-1);text(last.date+" · "+last.label,72,1390,40,MUTED);text((last.value>0?"+":"")+last.value,1008,1390,60,WHITE,170,"right");
  }else if(type==="standings-line"){
-  const s=model.standing,left=144,right=780,top=684,bottom=1414,final=!!state.final,span=Math.max(1,s.lastDay-s.firstDay);
+  const s=model.standing,left=144,right=780,top=684,bottom=1510,final=!!state.final,span=Math.max(1,s.lastDay-s.firstDay);
   const x=day=>left+(day-s.firstDay)/span*(right-left);
   const y=rank=>top+(rank-1)*(bottom-top)/Math.max(1,s.teamCount-1);
   const current=state.current,own=String(s.teamId);
@@ -160,7 +160,7 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
    line(left,y(rank),right,y(rank),"rgba(255,255,255,.16)",2);
    text(rank,99,y(rank),36,rank===current.position?WHITE:MUTED,48,"center");
   }
-  const tracks=state.tracks?.length?state.tracks:[{teamId:own,name:s.team,clubId:"",visible:state.visible,current:state.current}];
+  const tracks=state.tracks?.some(t=>t.teamId===own)?state.tracks:[{teamId:own,name:s.team,clubId:"",visible:state.visible,current:state.current,displayPosition:state.displayPosition}];
   function drawPath(track,highlight){
    const points=track.visible;if(!points.length)return;
    const close=track.current&&Math.abs(track.current.position-current.position)<=2;
@@ -181,32 +181,29 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
   for(const track of tracks)if(track.teamId===own)drawPath(track,true);
   ctx.restore();
   line(x(state.day),top,x(state.day),bottom,"rgba(207,61,72,.72)",4);
-  // Mini-logos stay on the observed endpoints. Missing local assets use
+  // Mini-logos ease to each observed endpoint. Missing local assets use
   // initials; no remote image requests during the video export.
   const logoSize=Math.max(16,Math.min(42,Math.floor((bottom-top)/Math.max(1,s.teamCount-1)*.66)));
-  for(const track of tracks){
+  for(const track of [...tracks.filter(t=>t.teamId!==own),...tracks.filter(t=>t.teamId===own)]){
    if(!track.current)continue;
-   const highlight=track.teamId===own,cx=Math.min(861,x(state.day)+34),cy=y(track.current.position),r=logoSize/2+4;
-   ctx.fillStyle=highlight?RED:"rgba(11,35,67,.94)";ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fill();
-   ctx.strokeStyle=highlight?WHITE:"rgba(255,255,255,.48)";ctx.lineWidth=highlight?3:1.5;ctx.stroke();
+   const highlight=track.teamId===own,cx=Math.min(861,x(state.day)+34),cy=y(track.displayPosition??track.current.position),size=highlight?logoSize*1.3:logoSize,r=size/2+4;
+   ctx.fillStyle=highlight?"#ffffff":"rgba(11,35,67,.94)";ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fill();
+   if(!highlight){ctx.strokeStyle="rgba(255,255,255,.48)";ctx.lineWidth=1.5;ctx.stroke();}
    const image=logos.teams?.get(track.teamId)??(highlight?logos.sg:null);
    if(image?.naturalWidth&&image?.naturalHeight){
-    const z=Math.min(logoSize/image.naturalWidth,logoSize/image.naturalHeight);
+    const z=Math.min(size/image.naturalWidth,size/image.naturalHeight);
     ctx.drawImage(image,cx-image.naturalWidth*z/2,cy-image.naturalHeight*z/2,image.naturalWidth*z,image.naturalHeight*z);
    }else{
     const letters=(track.name??"").split(/[\s/-]+/).filter(Boolean).map(w=>w[0]).join("").slice(0,3)||"?";
-    text(letters,cx,cy,Math.max(12,logoSize*.48),WHITE,logoSize,"center");
+    text(letters,cx,cy,Math.max(12,size*.48),highlight?NAVY:WHITE,size,"center");
    }
   }
   const ticks=[s.firstDay,s.firstDay+Math.round(span/2),s.lastDay];
-  for(const d of [...new Set(ticks)])text(shortDate(dayISO(d)),x(d),1484,35,MUTED,130,"center");
-  const lastPublished=state.current?.date??state.date;
+  for(const d of [...new Set(ticks)])text(shortDate(dayISO(d)),x(d),1560,35,MUTED,130,"center");
   if(final){
    const first=s.points[0]?.position,last=s.points.at(-1)?.position;
    const summary=first===last?"PLATZ "+last+" BESTÄTIGT":"VON PLATZ "+first+" AUF "+last;
-   text(summary,72,1551,49,WHITE,860,"left","standing-final");
-  }else{
-   text("STAND "+shortDate(state.date)+" · "+(state.observed?"VERÖFFENTLICHT":"LETZTE BEOBACHTUNG "+shortDate(lastPublished)),72,1551,37,MUTED,900,"left","standing-status");
+   text(summary,72,1620,49,WHITE,860,"left","standing-final");
   }
  }else if(type==="standings-table"){
   text(model.standing.phaseName,72,520,48,MUTED);text("DATUM",90,625,40,MUTED);text("PLATZ",460,625,40,MUTED);text("PUNKTE",990,625,40,MUTED,180,"right");

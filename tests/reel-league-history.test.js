@@ -70,3 +70,17 @@ test("checked-in archive has real historical rivals and never relies on SG rank 
  assert.ok(men.at(-1).teams.find(t=>t[0]==="86805")?.[2]===1);
  assert.ok(!JSON.stringify(archive).includes("players"));
 });
+
+test("standings visual cursor advances sub-day per frame and logos ease without changing observed ranks",()=>{
+ const archive=leagueArchiveFromPayload(oldest);
+ const model=prepareDataView(freezeData(adaptCatalog("standings",live,archive)),{type:"standings-line",key:"86805:12963"}),s=model.standing;
+ const frames=Array.from({length:661},(_,i)=>dataViewAt(model,i/660));
+ const moving=frames.slice(0,528);
+ assert.ok(moving.some(f=>!Number.isInteger(f.day)),"fractional cursor");
+ assert.ok(moving.every((f,i)=>!i||f.day>moving[i-1].day),"continuous movement before finale");
+ assert.ok(frames.every(f=>Number.isInteger(f.current.position)),"no invented rank values");
+ const own=f=>f.tracks.find(t=>t.teamId==="86805");
+ assert.ok(frames.some(f=>own(f).displayPosition>1&&own(f).displayPosition<7),"interpolated marker");
+ assert.equal(own(frames.at(-1)).displayPosition,1);
+ assert.equal(frames.at(-1).day,s.lastDay);
+});

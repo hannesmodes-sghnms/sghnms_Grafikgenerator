@@ -29,6 +29,11 @@ test("full-height standings renderer draws multiple stepped paths, moving mini-l
  assert.ok(calls.some(c=>c.fn==="strokeText"&&c.args[0]==="TABELLENVERLAUF"),"legacy arrow headline is replaced");
  assert.ok(calls.some(c=>c.fn==="fillText"&&String(c.args[0]).includes("VON PLATZ 2 AUF 1")),"closing summary is visible");
  assert.ok(calls.some(c=>c.fn==="fillText"&&String(c.args[0]).includes("4 PUNKTE")),"final rank and points remain source-derived");
- const lines=calls.filter(c=>c.fn==="lineTo"&&c.args[1]>=684&&c.args[1]<=1414);
- assert.ok(lines.length>=5,"large 730px chart renders multiple rank steps");
+ assert.ok(calls.some(c=>c.fn==="fillText"&&c.args[0]==="SG HANDBALL NEUMÜNSTER"&&c.args[2]===220));
+ assert.ok(calls.some(c=>c.fn==="fillRect"&&c.args[0]===72&&c.args[1]===266&&c.fillStyle==="#bf0b0f"));
+ assert.ok(!calls.some(c=>c.fn==="fillText"&&/SG ANALYTICS|LETZTE BEOBACHTUNG|VERÖFFENTLICHT|VERFÜGBARER DATENSTAND/i.test(String(c.args[0]))));
+ assert.ok(!calls.some(c=>c.fn==="fill"&&c.fillStyle==="#bf0b0f"),"no red logo backing");
+ const sizes=calls.filter(c=>c.fn==="drawImage").map(c=>c.args[3]);assert.ok(sizes.at(-1)>sizes[0],"SG logo is larger and drawn last");
+ const lines=calls.filter(c=>c.fn==="lineTo"&&c.args[1]>=684&&c.args[1]<=1510);
+ assert.ok(lines.length>=5,"large 826px chart renders multiple rank steps");
 });
