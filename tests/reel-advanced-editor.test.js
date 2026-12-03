@@ -1,7 +1,7 @@
 import test from "node:test";import assert from "node:assert/strict";
 import {createProject,createScene,normalizeProject} from "../public/reels/engine/project.js";
 import {recordHistory,moveHistory,HISTORY_LIMIT,readHistory} from "../public/reels/engine/history.js";
-import {editScenes,setTiming} from "../public/reels/engine/edit.js";
+import {clearScenes,editScenes,setTiming} from "../public/reels/engine/edit.js";
 import {photoSettings} from "../public/reels/engine/photo.js";
 const image=id=>({id,storageKey:"p/"+id,kind:"image",mime:"image/png",bytes:100,width:1600,height:900,sourceFrames:null,hasAudio:false});
 const base=()=>normalizeProject({...createProject({projectId:"p"}),media:["a","b","c"].map(image),scenes:["a","b","c"].map(id=>createScene({sceneId:"s"+id,mediaId:id,durationFrames:60})),cover:{type:"frame",frame:0}});
@@ -33,4 +33,10 @@ test("batch motion, transition and photo corrections preserve nonselected media 
  const settings={brightness:.3,contrast:0,saturation:0,sharpness:0},s=editScenes(r,["sa","sb"],{type:"photo",settings});assert.deepEqual(photoSettings(s,"a"),settings);assert.equal(photoSettings(s,"c").brightness,0);
  const shared=normalizeProject({...p,scenes:[...p.scenes,createScene({sceneId:"repeat",mediaId:"a",durationFrames:10})]});assert.throws(()=>editScenes(shared,["sa"],{type:"photo",settings}),/nicht ausgewählten/);
  assert.equal(photoSettings(editScenes(shared,["sa","repeat"],{type:"photo",settings}),"a").brightness,.3);
+});
+
+test("clear entire timeline atomically and retain media, with exact undo and redo",()=>{
+ const p=normalizeProject({...setTiming(base(),"fixed",180),bookends:{intro:{text:"INTRO",frames:60},outro:{text:"OUTRO",frames:75}},scenes:base().scenes.map((s,i)=>i===0?{...s,locked:true}:s),cover:{type:"designed",frame:60,overlays:[{id:"cover-title",text:"Titel",font:"Edo",x:.5,y:.5,size:.12,fill:"#FFFFFF",stroke:"#000000",wrap:true}]}});
+ const q=clearScenes(p);assert.deepEqual(q.media,p.media);assert.equal(q.dataSnapshot,p.dataSnapshot);assert.equal(q.scenes.length,0);assert.equal(q.bookends,undefined);assert.equal(q.timingMode,"flexible");assert.equal(q.fixedFrames,null);assert.deepEqual(q.cover,{type:"frame",frame:null});
+ const h=recordHistory(p,q,null),undo=moveHistory(q,h,"undo");assert.deepEqual(undo.project,p);assert.deepEqual(moveHistory(undo.project,undo.history,"redo").project,q);
 });

@@ -48,3 +48,5 @@ test("all teams use the same CountUp entry without claiming invented goal times"
  for(const code of ['import {fetchVerifiedFlow} from "./engine/flow-client.js"','const rows=resultRows(),cached=new Map()','verified=candidate?.snapshot??null','verified=await fetchVerifiedFlow(row)'])assert.ok(app.includes(code),code);
  assert.ok(!app.includes("Bitte verifiziertes Seniorenspiel auswählen"));
 });
+
+test("bookends precede scene selection and bulk removal belongs to preview",()=>{assert.ok(html.indexOf('id="bookends-form"')<html.indexOf('id="scenes"'));assert.ok(html.indexOf('id="preview-title"')<html.indexOf('id="scenes-clear"')&&html.indexOf('id="scenes-clear"')<html.indexOf('id="export-title"'));assert.ok(!html.includes('id="refresh-projects"'));assert.match(app,/save\(clearScenes\(current\.project\)\)/);});
