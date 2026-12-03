@@ -33,7 +33,7 @@ test("stories remain factual and round-robin includes a losing team before anoth
 test("manual adoption freezes only the selected evidence and never writes rotation until explicitly recorded",()=>{
  const map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)};
  const f={last:2},topics=storySuggestions(catalog,f,readRotation(storage)),item=topics.find(s=>s.teamId==="1");
- const adopted=adoptStory(catalog,f,[],item.id);assert.deepEqual(adopted.snapshot.rows.map(r=>r.id),["4"]);assert.equal(adopted.snapshot.filter.last,2);assert.equal(prepareDataView(adopted.snapshot,adopted.view).title,item.headline);assert.deepEqual(readRotation(storage),[]);
+ const adopted=adoptStory(catalog,f,[],item.id);assert.ok(adopted.snapshot.rows.some(r=>r.id==="4"));assert.ok(adopted.snapshot.rows.every(r=>r.date<="2026-11-22"));assert.equal(adopted.snapshot.filter.to,"2026-11-22");assert.equal(prepareDataView(adopted.snapshot,adopted.view).title,item.headline);assert.deepEqual(readRotation(storage),[]);
  assert.equal(recordRotation(item.teamId,storage,100),true);assert.deepEqual(readRotation(storage),[{teamId:"1",count:1,last:100}]);assert.equal(storySuggestions(catalog,f,readRotation(storage))[0].teamId,"2");assert.throws(()=>adoptStory(catalog,f,[],"unknown"));
 });
 test("standings stories use dated observations and never claim change from round-only history",()=>{
@@ -50,3 +50,6 @@ test("winning story adopts only consecutive wins and deterministic countup",()=>
 });
 
 test('new journey variants freeze their exact result evidence',()=>{const cut={to:'2026-11-15'};for(const rule of ['first-win','loss-end']){const topic=storySuggestions(catalog,cut).find(t=>t.rule===rule);assert.ok(topic);const a=adoptStory(catalog,cut,[],topic.id);const m=prepareDataView(a.snapshot,a.view);assert.equal(m.streak.variant,rule);assert.deepEqual(m.streak.rows.map(r=>r.id),['1','2','3']);}});
+
+test("weekend selects trigger, not historical context",()=>{const f={from:"2026-11-22",to:"2026-11-22"},t=storySuggestions(catalog,f).find(s=>s.rule==="wins");assert.equal(t.triggerDate,"2026-11-22");assert.deepEqual(t.rows.map(r=>r.id),["3","4"]);assert.equal(adoptStory(catalog,f,[],t.id).snapshot.rows.length,2);});
+test("first point after three losses, no later result in historical context",()=>{const matches=[...Array.from({length:3},(_,i)=>match(i+1,"2026-11-0"+(i+1),1,"WJE 2",10,20)),match(4,"2026-11-08",1,"WJE 2",20,20),match(5,"2026-11-15",1,"WJE 2",21,20)];const c=adaptCatalog("results",{generatedAt,matches}),f={from:"2026-11-08",to:"2026-11-08"};const t=storySuggestions(c,f).find(s=>s.rule==="first-points");assert.ok(t);assert.equal(t.rows.length,4);assert.ok(!storySuggestions(c,f).some(s=>s.rule==="loss-end"));assert.equal(prepareDataView(adoptStory(c,f,[],t.id).snapshot,t.view).streak.variant,"first-points");});

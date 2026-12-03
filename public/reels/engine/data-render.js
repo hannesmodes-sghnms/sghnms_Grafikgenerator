@@ -58,7 +58,8 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
  }
  function scoreOverview(own,other,clock,status,{active=false}={}){
   rect(48,640,984,860,"rgba(0,31,68,.48)");
-  matchupLogos(825,300);
+  matchupLogos(model.view.ranks?795:825,model.view.ranks?250:300);
+  if(model.view.ranks){text("PLATZ "+model.view.ranks.own,260,970,50,WHITE,400,"center","own-rank");text("PLATZ "+model.view.ranks.other,820,970,50,WHITE,400,"center","opponent-rank");text("VOR DEM SPIEL · "+shortDate(model.view.ranks.date),540,1020,30,MUTED,936,"center","rank-date");}
   text(n(own)+" : "+n(other),540,1110,232,WHITE,650,"center","score");
   if(clock)text(clock,540,1260,74,MUTED,430,"center","clock");
   if(status){const y=clock?1360:1305;rect(110,y,860,132,active?RED:"rgba(255,255,255,.14)");text(status,540,y+66,active?60:54,WHITE,800,"center",type==="match-flow"&&state.active?"moment-"+state.active.seconds:"moment");}
@@ -72,7 +73,8 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
   text(model.streak.team.toUpperCase(),leftEdge,338,82,WHITE,width,"left","streak-team");
   const custom=textStyles.headline?.text;
   drawEdo(ctx,custom??model.streak.headline??"SIEGE IN FOLGE",center,447,100,width);
-  text(state.counter??state.count,center,650,320,WHITE,width,"center","streak-count");
+  if(model.streak.counter!=="none")text(state.counter??state.count,center,650,320,WHITE,width,"center","streak-count");
+  else text(rows[0].opponent,center,630,74,WHITE,width,"center","revenge-opponent");
   rect(leftEdge,815,width,9,RED);
   // Fill the vertical content area, not just the first 440 pixels.
   // Eight wins now have four generous rows; larger series still fit six.
@@ -87,7 +89,7 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
     const initials=row.opponent.split(/[\s/-]+/).filter(Boolean).map(w=>w[0]).join("").slice(0,3)||"?";text(initials,x+14+sz/2,cy,Math.min(38,sz*.5),NAVY,sz-6,"center","streak-logo-"+row.id);
    }
    const left=x+sz+26,scoreW=cols===2?128:200,nameW=cellW-(left-x)-scoreW-12;
-   text(row.opponent,left,cy-19,cols===2?42:52,WHITE,nameW,"left","streak-opponent-"+row.id);
+   text(model.streak.variant==="revenge"?(index===0?"HINSPIEL":"RÜCKSPIEL"):row.opponent,left,cy-19,cols===2?42:52,WHITE,nameW,"left","streak-opponent-"+row.id);
    text(shortDate(row.date),left,cy+24,33,MUTED,nameW,"left","streak-date-"+row.id);
    text(row.own+":"+row.other,x+cellW-12,cy,cols===2?62:78,WHITE,scoreW,"right","streak-score-"+row.id);
    ctx.restore();

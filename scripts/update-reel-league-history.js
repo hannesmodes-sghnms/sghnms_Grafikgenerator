@@ -20,7 +20,7 @@ async function json(url,options={}){
 }
 const currentDay=archive=>Object.values(archive.phases).flatMap(rows=>rows.map(r=>r.date)).sort().at(-1)??"2026-10-01";
 async function backfill(base,{list=json,load=json}={}){
- const start=currentDay(base),since=new Date(Date.parse(start+"T00:00:00Z")-2*86400000).toISOString(),heads=[];
+ const start=Object.values(base.phases).some(rows=>rows.some(s=>s.teams.some(t=>t.length===5)))?"2026-10-01":currentDay(base),since=new Date(Date.parse(start+"T00:00:00Z")-2*86400000).toISOString(),heads=[];
  for(let page=1;page<=6;page++){
   const commits=await list(API+"/commits?path=data%2Fstandings.json&per_page=100&page="+page+"&since="+encodeURIComponent(since),{api:true});
   if(!Array.isArray(commits))throw Error("Tabellenarchiv: Commitliste ungültig");

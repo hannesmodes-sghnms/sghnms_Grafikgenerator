@@ -53,9 +53,10 @@ function checkRows(kind,generatedAt,rows){
   const byId=new Map(rows.map(r=>[r.id,r]));
   return cacheCatalog(restored).matches.map(r=>{
    const opponentId=byId.get(r.id).opponentId;
-   if(opponentId===undefined)return r; // legacy projects have no verified identity
-   if(!id(opponentId)||opponentId===r.teamId)fail("Ungültige Gegner-ID.");
-   return {...r,opponentId};
+   const phaseId=byId.get(r.id).phaseId;
+   if(phaseId!==undefined&&!id(phaseId))fail("Ungültige Ligaphase.");
+   if(opponentId!==undefined&&(!id(opponentId)||opponentId===r.teamId))fail("Ungültige Gegner-ID.");
+   return {...r,...(opponentId!==undefined?{opponentId}:{}),...(phaseId!==undefined?{phaseId}:{})};
   });
  }
  if(rows.length>500)fail("Zu viele Ligaphasen.");
@@ -80,7 +81,8 @@ export function adaptCatalog(kind,payload,archive=null){
   // A malformed completed result or duplicate ID must not silently reduce a total.
   if(c.matches.length!==eligible.length)fail("Unvollständige oder widersprüchliche Ergebnisse.");
   const identities=new Map(eligible.map(m=>[String(m.id),String(String(m.home?.id)===String(m.ownTeamId)?m.away?.id:m.home?.id)]));
-  const rows=cacheCatalog(c).matches.map(r=>{const opponentId=identities.get(r.id);return id(opponentId)&&opponentId!==r.teamId?{...r,opponentId}:r;});
+  const phases=new Map(eligible.map(m=>[String(m.id),String(m.phase?.id??"")]));
+  const rows=cacheCatalog(c).matches.map(r=>{const opponentId=identities.get(r.id),phaseId=phases.get(r.id);return {...r,...(id(opponentId)&&opponentId!==r.teamId?{opponentId}:{}),...(id(phaseId)?{phaseId}:{})};});
   return normalizeCatalog({schema:DATA_VERSION,kind,generatedAt:c.generatedAt,rows});
  }
  const c=readStandings(payload);

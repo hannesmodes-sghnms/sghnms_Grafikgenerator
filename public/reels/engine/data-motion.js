@@ -3,7 +3,7 @@
 import {resultTotals,normalizeDataSnapshot} from "./data-catalog.js";
 import {flowAt,flowFacts} from "./match-flow.js";
 import {normalizeUpcomingView} from "./upcoming.js";
-import {leagueTracks} from "./league-history.js";
+import {leagueTracks,normalizeLeagueArchive} from "./league-history.js";
 import {animatedStandingAt,recommendedStandingSeconds} from "./standings-timeline.js";
 export {recommendedStandingSeconds} from "./standings-timeline.js";
 
@@ -47,6 +47,11 @@ export function resultJourneys(rows){
   const u=suffix(g,unbeaten);
   if(u.length>=2&&u.some(r=>r.own===r.other))add("unbeaten",u,"games","SPIELE UNGESCHLAGEN",u.filter(win).length+" SIEGE. "+u.filter(r=>r.own===r.other).length+" REMIS.");
   if(win(last)&&g.length>=2&&g.filter(win).length===1)add("first-win",g,"wins","ERSTER SIEG DER AUSWAHL","ERSTER SIEG DER AUSWAHL");
+  if(last.scope==="league"&&g.length>=4&&last.own===last.other&&g.slice(0,-1).every(r=>r.scope==="league"&&r.own<r.other))add("first-points",g,"points","ERSTE PUNKTE","DER ERSTE PUNKT.");
+  if(last.scope==="league"&&last.phaseId&&last.opponentId&&win(last)){
+   const pair=g.filter(r=>r.scope==="league"&&r.phaseId===last.phaseId&&r.opponentId===last.opponentId);
+   if(pair.length===2&&pair[0].own<pair[0].other&&pair[0].home!==last.home)add("revenge",pair,"none","REVANCHE GEGLÜCKT","REVANCHE GEGLÜCKT");
+  }
   if(unbeaten(last)){
    const losses=suffix(g.slice(0,-1),r=>r.own<r.other);
    if(losses.length>=2)add("loss-end",[...losses,last],"games","NIEDERLAGENSERIE BEENDET",win(last)?"SERIE MIT SIEG BEENDET":"SERIE MIT REMIS BEENDET");
@@ -135,10 +140,18 @@ export function normalizeDataView(raw,snapshot){
  }
  if(raw?.type==="upcoming-opponent")return normalizeUpcomingView(raw);
  if(raw?.type==="manual-count")return normalizeManualView(raw,snapshot);
- if(!snapshot||!raw||Object.getPrototypeOf(raw)!==Object.prototype||Object.keys(raw).some(k=>!["type","key","headline"].includes(k))||!dataViewOptions(snapshot,{includeLegacy:true}).some(o=>o.type===raw.type)||typeof raw.key!=="string")throw Error("Ungültige Datenszene oder fehlender Projekt-Datenstand.");
+ if(!snapshot||!raw||Object.getPrototypeOf(raw)!==Object.prototype||Object.keys(raw).some(k=>!["type","key","headline","ranks"].includes(k))||!dataViewOptions(snapshot,{includeLegacy:true}).some(o=>o.type===raw.type)||typeof raw.key!=="string")throw Error("Ungültige Datenszene oder fehlender Projekt-Datenstand.");
  if(raw.type==="result-journey"?!resultJourneys(snapshot.rows).some(j=>j.key===raw.key):raw.type==="streak-countup"?!winningStreaks(snapshot.rows).some(s=>s.key===raw.key):raw.type==="opponent-check"?!opponentPairs(snapshot.rows).some(p=>p.key===raw.key):raw.type==="match-flow"?snapshot.flow?.matchId!==raw.key:raw.type==="result"?!snapshot.rows.some(r=>r.id===raw.key):standingTypes.includes(raw.type)?!snapshot.rows.some(r=>r.key===raw.key&&r.dateHistory?.length):raw.key!=="")throw Error("Datenszene verweist nicht auf eingefrorene Daten.");
  if(raw.headline!==undefined&&(typeof raw.headline!=="string"||raw.headline.length>100||!raw.headline.trim()))throw Error("Ungültige Themenüberschrift.");
- return {type:raw.type,key:raw.key,...(raw.headline?{headline:raw.headline.trim()}:{})};
+ let ranks;
+ if(raw.ranks!==undefined){
+  const r=raw.ranks,m=snapshot.rows.find(x=>x.id===raw.key);
+  if(!["result","match-flow"].includes(raw.type)||!m||m.scope!=="league"||m.own<=m.other||!m.phaseId||r?.phaseId!==m.phaseId)throw Error("Ungültige Favoritenbelege.");
+  const table=normalizeLeagueArchive({schema:1,phases:{[m.teamId+":"+m.phaseId]:[r.table]}}).phases[m.teamId+":"+m.phaseId][0],own=table.teams.find(t=>t[0]===m.teamId),other=table.teams.find(t=>t[0]===m.opponentId);
+  if(table.date>=m.date||table.teams.length!==table.teamCount||table.teams.some(t=>!Number.isSafeInteger(t[5])||t[5]<3)||!own||!other||other[2]>Math.ceil(table.teamCount/3)||own[2]-other[2]<Math.max(3,Math.ceil(table.teamCount/3)))throw Error("Ungültige Favoritenbelege.");
+  ranks={phaseId:m.phaseId,date:table.date,teamCount:table.teamCount,own:own[2],other:other[2],table};
+ }
+ return {type:raw.type,key:raw.key,...(raw.headline?{headline:raw.headline.trim()}:{}),...(ranks?{ranks}:{})};
 }
 export function defaultDataView(snapshot,variant=0){
  if(!snapshot)throw Error("Bitte zuerst einen Datenstand einfrieren.");
@@ -196,7 +209,7 @@ export function datedStandingAt(standing,phase){
 }
 export function dataViewAt(model,phase){
  const t=Math.max(0,Math.min(1,phase)),progress=Math.min(1,t/.75),ease=1-(1-progress)**3,rounded=n=>Math.round(n*ease),type=model.view.type;
- if(type==="streak-countup"||type==="result-journey"){const state=streakAt(model.streak.rows,t);return {...state,counter:model.streak.counter==="wins"?state.visible.filter(r=>r.own>r.other).length:state.count};}
+ if(type==="streak-countup"||type==="result-journey"){const state=streakAt(model.streak.rows,t);return {...state,counter:model.streak.counter==="wins"?state.visible.filter(r=>r.own>r.other).length:model.streak.counter==="points"?state.visible.reduce((n,r)=>n+(r.own>r.other?2:r.own===r.other?1:0),0):state.count};}
  if(type==="milestone-countup")return {value:rounded(model.totals.goalsFor),progress:ease};
  if(type==="upcoming-opponent"){const s=model.upcoming.profile.season;return {wins:rounded(s.wins),draws:rounded(s.draws),losses:rounded(s.losses),goalsFor:rounded(s.goalsFor),goalsAgainst:rounded(s.goalsAgainst),progress:ease};}
  if(type==="manual-count")return {value:Math.round(model.manual.value*1000*ease)/1000||0,progress:ease};

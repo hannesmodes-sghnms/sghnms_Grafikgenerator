@@ -11,12 +11,13 @@ function rows(raw,capacity){
  if(!Array.isArray(raw)||!Number.isInteger(capacity)||capacity<1||capacity>40||raw.length<1||raw.length>capacity)fail();
  const seen=new Set(),ranks=new Set();
  return raw.map(r=>{
-  if(!Array.isArray(r)||r.length!==5)fail();
-  const [id,club,position,points,name]=r;
+  if(!Array.isArray(r)||![5,6].includes(r.length))fail();
+  const [id,club,position,points,name,played]=r;
+  if(played!==undefined&&(!Number.isSafeInteger(played)||played<0||played>100))fail();
   if(!idOK(id)||typeof club!=="string"||club.length>64||!/^[A-Za-z0-9_-]*$/.test(club)||
      !Number.isSafeInteger(position)||position<1||position>capacity||!Number.isSafeInteger(points)||points<0||points>500||
      typeof name!=="string"||!name.trim()||name.length>150||seen.has(id)||ranks.has(position))fail();
-  seen.add(id);ranks.add(position);return [id,club,position,points,name];
+  seen.add(id);ranks.add(position);return [id,club,position,points,name,...(played===undefined?[]:[played])];
  }).sort((a,b)=>a[2]-b[2]);
 }
 export function normalizeLeagueArchive(raw){
@@ -62,7 +63,7 @@ export function leagueArchiveFromPayload(payload){
    const teams=p.table.map(e=>[
     String(e?.team?.id??""),
     String(e?.team?.club?.id??""),
-    e?.position,e?.points,String(e?.team?.name??"")
+    e?.position,e?.points,String(e?.team?.name??""),...(Number.isSafeInteger(e?.played)?[e.played]:[])
    ]);
    const key=String(t.teamId)+":"+String(p.phaseId);
    phases[key]=[{date,observedAt:new Date(payload.generatedAt).toISOString(),teamCount:p.teamCount,teams:rows(teams,p.teamCount)}];
