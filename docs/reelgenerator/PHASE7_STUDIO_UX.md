@@ -15,3 +15,6 @@ CI-first: retain root opt-in and graphics isolation, test online/offline and exi
 
 ## Extended package (7.2–7.5 partial)
 Owner requested direct inclusion in PR #151. Added live story cards and cluster chips with shared selection, direct editorial navigation, local image thumbnails, duration-weighted timeline and linked seek, selection/keyboard shortcuts, save-state feedback, mobile tool navigation. Fixed preview overlap by keeping it inside its grid row and restored wrapping scene cards for native drag. Full automatic field saves, video thumbnails, bottom sheets and actual-device acceptance remain open. No external dependencies or uploads.
+
+## Workspace redesign follow-up
+Separate project view and editor, selected-tool visibility, contextual inspector tabs, compact timeline with secondary scene management, SVG safe-zone geometry from SAFE_ZONES. The reel UI guide retains asymmetric protection; feed/profile crop guides retain their own geometry. No claim of current Instagram UI measurement. Browser regression and actual device acceptance pending. Legacy controls remain in contextual panels, not removed from the engine.
