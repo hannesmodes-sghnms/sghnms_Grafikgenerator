@@ -35,7 +35,7 @@ test("only real complete league-table observations yield rival positions and loc
  assert.equal(last.final,true);
  assert.equal(last.tracks.find(t=>t.teamId==="81720").current.position,2);
  assert.ok(recommendedStandingSeconds(model.standing)>=12);
- assert.deepEqual(storySuggestions(catalog,{teamId:"86805"})[0].headline,"HERREN 1 · Tabellenverlauf");
+ assert.deepEqual(storySuggestions(catalog,{teamId:"86805"}).find(t=>t.rule==="standing").headline,"HERREN 1 · Tabellenverlauf");
 });
 test("duplicate rankings, fictitious calendar dates and future observations fail closed",()=>{
  const correct=leagueArchiveFromPayload(live),key="86805:12963";

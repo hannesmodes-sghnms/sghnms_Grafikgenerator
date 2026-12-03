@@ -15,9 +15,9 @@ const ids=p=>p.views.map((_,i)=>"w"+i);
 test("calendar wrapped is a bounded editorial sequence with exact totals and filter",()=>{
  const p=planWrapped(catalog,filter,"month",anchor,"extended");
  assert.equal(p.partial,false);assert.equal(p.asOf,anchor);assert.equal(p.teamCount,2);assert.deepEqual(p.totals,{games:3,wins:1,draws:1,losses:1,goalsFor:42,goalsAgainst:44,goalDifference:-2});
- assert.deepEqual(p.views.map(v=>v.type),["tiles","count-up","ring","bars","race"]);
+ assert.deepEqual(p.views.map(v=>v.type),["tiles","count-up","ring","milestone-countup"]);
  assert.equal(p.snapshot.rows.length,3);assert.equal(p.subject,"Gesamte SG");
- const youth=planWrapped(catalog,{...filter,scope:"all",group:"youth"},"month",anchor,"extended");assert.equal(youth.subject,"Jugend");assert.equal(youth.totals.games,2);assert.equal(youth.totals.goalsFor,15);assert.deepEqual(youth.views.map(v=>v.type),["tiles","count-up","ring","race","form"]);
+ const youth=planWrapped(catalog,{...filter,scope:"all",group:"youth"},"month",anchor,"extended");assert.equal(youth.subject,"Jugend");assert.equal(youth.totals.games,2);assert.equal(youth.totals.goalsFor,15);assert.deepEqual(youth.views.map(v=>v.type),["tiles","count-up","ring","milestone-countup"]);
  const season=planWrapped(catalog,{...filter,...periodBounds("season",anchor)},"season",anchor);
  assert.equal(season.partial,true);assert.match(season.views[0].headline,/Zwischenstand/);assert.equal(season.totals.games,4);
  assert.throws(()=>planWrapped(catalog,{...filter,last:3},"month",anchor));assert.throws(()=>planWrapped(catalog,filter,"year",anchor));assert.throws(()=>planWrapped(catalog,{...filter,teamId:"123"},"month",anchor));assert.throws(()=>planWrapped(catalog,filter,"month",anchor,"unknown"));
