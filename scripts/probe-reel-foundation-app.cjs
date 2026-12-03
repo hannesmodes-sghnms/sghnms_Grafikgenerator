@@ -486,7 +486,7 @@ async function main(){
  }
  if(process.env.FOUNDATION_RENDER==="1"){
   await studioLocator(p,"#new-title").fill("Data Foundation CI");await studioLocator(p,"#template").selectOption("documentary");await studioLocator(p,"#create-project").click();await p.waitForFunction(()=>document.getElementById("project-title").textContent==="Data Foundation CI"&&!document.getElementById("files").disabled);
-   if(await studioLocator(p,"#production-data").getAttribute("open")===null)await studioLocator(p,"#production-data summary").click();
+   if(await studioLocator(p,"#production-data").getAttribute("open")===null)await studioLocator(p,"#studio-data-tools").click();assert.equal(await studioLocator(p,"#production-data").getAttribute("open"),"");
   await p.waitForFunction(()=>document.getElementById("data-source").textContent.startsWith("Aktuell geladen")&&!document.getElementById("data-freeze").disabled);
   assert.match(await studioLocator(p,"#data-summary").textContent(),/^1 Spiele · 1 S/);
   assert.match(await studioLocator(p,"#coverage-summary").textContent(),/2 abgeschlossene Spiele.*1 freigegeben \/ 1 ausgeschlossen/);
