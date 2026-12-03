@@ -556,7 +556,7 @@ async function main(){
   // Immediate update before blur, followed by selection of the changed evidence.
   await p.locator("#data-period").selectOption("last");await p.locator("#data-last").fill("1");assert.match(await p.locator("#data-summary").textContent(),/^1 Spiele · 1 S/);
   await p.locator("#story-select").selectOption("87110:latest");assert.equal(await p.locator("#story-select").inputValue(),"87110:latest");
-  await p.locator("#data-last").fill("3");assert.equal(await p.locator("#story-select").inputValue(),"");assert.equal(await p.locator("#story-adopt").isDisabled(),true);
+  await p.locator("#data-last").fill("3");assert.equal(await p.locator("#story-select").inputValue(),"87110:latest","Same trigger and frozen evidence preserve selection");assert.equal(await p.locator("#story-adopt").isEnabled(),true);assert.deepEqual(await readStory(),initial);
   await p.locator("#data-period").selectOption("month");assert.match(await p.locator("#data-summary").textContent(),/^3 Spiele · 1 S/);
   await p.locator("#story-select").selectOption("87110:loss-end");assert.match(await p.locator("#story-detail").textContent(),/3 belegte Begegnungen.*SERIE MIT SIEG BEENDET/);assert.deepEqual(await readStory(),initial);
   await p.locator("#story-adopt").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Thema als Datenszene übernommen."&&!document.getElementById("files").disabled);
