@@ -58,7 +58,8 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
  }
  function scoreOverview(own,other,clock,status,{active=false}={}){
   rect(48,640,984,860,"rgba(0,31,68,.48)");
-  matchupLogos(825,300);
+  matchupLogos(model.view.ranks?795:825,model.view.ranks?250:300);
+  if(model.view.ranks){text("PLATZ "+model.view.ranks.own,260,970,50,WHITE,400,"center","own-rank");text("PLATZ "+model.view.ranks.other,820,970,50,WHITE,400,"center","opponent-rank");text("VOR DEM SPIEL · "+shortDate(model.view.ranks.date),540,1020,30,MUTED,936,"center","rank-date");}
   text(n(own)+" : "+n(other),540,1110,232,WHITE,650,"center","score");
   if(clock)text(clock,540,1260,74,MUTED,430,"center","clock");
   if(status){const y=clock?1360:1305;rect(110,y,860,132,active?RED:"rgba(255,255,255,.14)");text(status,540,y+66,active?60:54,WHITE,800,"center",type==="match-flow"&&state.active?"moment-"+state.active.seconds:"moment");}

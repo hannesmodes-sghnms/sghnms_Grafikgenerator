@@ -79,7 +79,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  $("story-select").onchange=showStoryDetails;
  function renderStories(){
   const sel=$("story-select"),previous=stories.find(s=>s.id===sel.value);let next=[];
-  try{if(catalogs[dataKind()])next=storySuggestions(catalogs[dataKind()],dataFilter(),readRotation(),storyEvidence());}catch{}
+  try{if(catalogs[dataKind()])next=storySuggestions(catalogs[dataKind()],dataFilter(),readRotation(),storyEvidence(),catalogs.standings);}catch{}
   // Input and subsequent change/blur may describe the same filter. Do not
   // rebuild the select during a no-op event while the user is selecting.
   if(sel.options.length&&JSON.stringify(next)===JSON.stringify(stories))return;
@@ -91,9 +91,9 @@ export async function start({root=document,packVersion=document.querySelector('m
  $("story-adopt").onclick=()=>task(async()=>{
   if(dataBusy||current.project.scenes.some(protectsData))throw Error("Datenszenen schützen den vorhandenen Datenstand.");
   const filter=dataFilter(),rotation=readRotation(),catalog=catalogs[dataKind()],selected=stories.find(s=>s.id===$("story-select").value);
-  const fresh=storySuggestions(catalog,filter,rotation,storyEvidence()).find(s=>s.id===selected?.id);
+  const fresh=storySuggestions(catalog,filter,rotation,storyEvidence(),catalogs.standings).find(s=>s.id===selected?.id);
   if(!selected||!fresh||JSON.stringify(fresh)!==JSON.stringify(selected)){renderStories();throw Error("Datenauswahl geändert. Bitte Thema erneut auswählen.");}
-  const item=adoptStory(catalog,filter,rotation,selected.id,storyEvidence());
+  const item=adoptStory(catalog,filter,rotation,selected.id,storyEvidence(),catalogs.standings);
   if(current.project.dataSnapshot&&!confirm("Vorhandenen Datenstand für dieses Thema ersetzen?"))return;
   const next=appendScene({...current.project,dataSnapshot:item.snapshot},createDataScene({sceneId:uid(),dataView:item.view,durationFrames:secondsToFrames($("story-seconds").value,"Dauer")}));
   await save(next);const persisted=recordRotation(item.teamId);$("story-select").value="";renderStories();showStoryDetails();status("Thema als Datenszene übernommen."+(persisted?"":" Themenhistorie konnte nicht gespeichert werden."));
@@ -647,7 +647,7 @@ function dataControls(){
  $("scene-trim-use-end").onclick=()=>{const s=currentVideoScene();if(!s)return;const m=current.project.media.find(m=>m.id===s.mediaRefs[0]),frame=Math.round($("scene-trim-preview").currentTime*30);updateTrimUi(Number($("scene-trim-start").value),frame,m.sourceFrames);};$("scene-motion").onchange=()=>{controls();renderDepthGuidance();};$("scene-intensity").oninput=$("scene-depth").oninput=renderDepthGuidance;$("scene-audio-enabled").onchange=controls;
  $("scene-form").onsubmit=e=>{e.preventDefault();task(async()=>{
   if(!sceneId)return;const selected=current.project.scenes.find(s=>s.id===sceneId);if(selected?.dataView){
-   const view=selected.dataView.type==="manual-count"?readManual("scene-manual",$("scene-data-headline").value.trim(),selected.dataView):selected.dataView.type==="upcoming-opponent"?{type:selected.dataView.type,key:selected.dataView.key,upcoming:selected.dataView.upcoming,...($("scene-data-headline").value.trim()?{headline:$("scene-data-headline").value.trim()}:{})}:{...dataSceneView("scene-data"),...(selected.dataView.snapshot?{snapshot:selected.dataView.snapshot}:{})};
+   const view=selected.dataView.type==="manual-count"?readManual("scene-manual",$("scene-data-headline").value.trim(),selected.dataView):selected.dataView.type==="upcoming-opponent"?{type:selected.dataView.type,key:selected.dataView.key,upcoming:selected.dataView.upcoming,...($("scene-data-headline").value.trim()?{headline:$("scene-data-headline").value.trim()}:{})}:{...dataSceneView("scene-data"),...(selected.dataView.ranks&&$("scene-data-view").value===selected.dataView.type&&$("scene-data-key").value===selected.dataView.key?{ranks:selected.dataView.ranks}:{}),...(selected.dataView.snapshot?{snapshot:selected.dataView.snapshot}:{})};
    if(view.manual?.original&&JSON.stringify(view.manual)!==JSON.stringify(selected.dataView.manual)&&!confirm("Manuellen Wert dieser Szene ausdrücklich ändern?"))return;
    await mutateScene(sceneId,{type:"data-settings",durationFrames:secondsToFrames($("scene-data-seconds").value,"Dauer"),transition:$("scene-transition").value,dataView:view},"Szeneneinstellungen gespeichert.");return;}
   const [motionType,direction]=$("scene-motion").value.split(":"),s=currentVideoScene();

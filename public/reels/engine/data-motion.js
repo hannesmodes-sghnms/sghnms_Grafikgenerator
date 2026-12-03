@@ -3,7 +3,7 @@
 import {resultTotals,normalizeDataSnapshot} from "./data-catalog.js";
 import {flowAt,flowFacts} from "./match-flow.js";
 import {normalizeUpcomingView} from "./upcoming.js";
-import {leagueTracks} from "./league-history.js";
+import {leagueTracks,normalizeLeagueArchive} from "./league-history.js";
 import {animatedStandingAt,recommendedStandingSeconds} from "./standings-timeline.js";
 export {recommendedStandingSeconds} from "./standings-timeline.js";
 
@@ -140,10 +140,18 @@ export function normalizeDataView(raw,snapshot){
  }
  if(raw?.type==="upcoming-opponent")return normalizeUpcomingView(raw);
  if(raw?.type==="manual-count")return normalizeManualView(raw,snapshot);
- if(!snapshot||!raw||Object.getPrototypeOf(raw)!==Object.prototype||Object.keys(raw).some(k=>!["type","key","headline"].includes(k))||!dataViewOptions(snapshot,{includeLegacy:true}).some(o=>o.type===raw.type)||typeof raw.key!=="string")throw Error("Ungültige Datenszene oder fehlender Projekt-Datenstand.");
+ if(!snapshot||!raw||Object.getPrototypeOf(raw)!==Object.prototype||Object.keys(raw).some(k=>!["type","key","headline","ranks"].includes(k))||!dataViewOptions(snapshot,{includeLegacy:true}).some(o=>o.type===raw.type)||typeof raw.key!=="string")throw Error("Ungültige Datenszene oder fehlender Projekt-Datenstand.");
  if(raw.type==="result-journey"?!resultJourneys(snapshot.rows).some(j=>j.key===raw.key):raw.type==="streak-countup"?!winningStreaks(snapshot.rows).some(s=>s.key===raw.key):raw.type==="opponent-check"?!opponentPairs(snapshot.rows).some(p=>p.key===raw.key):raw.type==="match-flow"?snapshot.flow?.matchId!==raw.key:raw.type==="result"?!snapshot.rows.some(r=>r.id===raw.key):standingTypes.includes(raw.type)?!snapshot.rows.some(r=>r.key===raw.key&&r.dateHistory?.length):raw.key!=="")throw Error("Datenszene verweist nicht auf eingefrorene Daten.");
  if(raw.headline!==undefined&&(typeof raw.headline!=="string"||raw.headline.length>100||!raw.headline.trim()))throw Error("Ungültige Themenüberschrift.");
- return {type:raw.type,key:raw.key,...(raw.headline?{headline:raw.headline.trim()}:{})};
+ let ranks;
+ if(raw.ranks!==undefined){
+  const r=raw.ranks,m=snapshot.rows.find(x=>x.id===raw.key);
+  if(!["result","match-flow"].includes(raw.type)||!m||m.scope!=="league"||m.own<=m.other||!m.phaseId||r?.phaseId!==m.phaseId)throw Error("Ungültige Favoritenbelege.");
+  const table=normalizeLeagueArchive({schema:1,phases:{[m.teamId+":"+m.phaseId]:[r.table]}}).phases[m.teamId+":"+m.phaseId][0],own=table.teams.find(t=>t[0]===m.teamId),other=table.teams.find(t=>t[0]===m.opponentId);
+  if(table.date>=m.date||table.teams.length!==table.teamCount||table.teams.some(t=>!Number.isSafeInteger(t[5])||t[5]<3)||!own||!other||other[2]>Math.ceil(table.teamCount/3)||own[2]-other[2]<Math.max(3,Math.ceil(table.teamCount/3)))throw Error("Ungültige Favoritenbelege.");
+  ranks={phaseId:m.phaseId,date:table.date,teamCount:table.teamCount,own:own[2],other:other[2],table};
+ }
+ return {type:raw.type,key:raw.key,...(raw.headline?{headline:raw.headline.trim()}:{}),...(ranks?{ranks}:{})};
 }
 export function defaultDataView(snapshot,variant=0){
  if(!snapshot)throw Error("Bitte zuerst einen Datenstand einfrieren.");

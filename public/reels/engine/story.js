@@ -32,7 +32,18 @@ function verifiedFlows(snapshots){
  for(const id of conflicts)byId.delete(id);
  return byId;
 }
-export function storySuggestions(catalog,rawFilter={},rotation=[],snapshots=[]){
+// Require a complete pre-match table with at least three games for every
+// participant. No inference from points, today's ranks or partial tables.
+export function favoriteEvidence(match,standings){
+ if(match.scope!=="league"||!match.phaseId||!match.opponentId||match.own<=match.other)return null;
+ const phase=standings?.rows?.find(p=>p.teamId===match.teamId&&p.phaseId===match.phaseId);
+ const table=phase?.leagueSnapshots?.filter(s=>s.date<match.date).at(-1);
+ if(!table||table.teams.length!==table.teamCount||table.teams.some(t=>!Number.isSafeInteger(t[5])||t[5]<3))return null;
+ const own=table.teams.find(t=>t[0]===match.teamId),other=table.teams.find(t=>t[0]===match.opponentId);
+ if(!own||!other||other[2]>Math.ceil(table.teamCount/3)||own[2]-other[2]<Math.max(3,Math.ceil(table.teamCount/3)))return null;
+ return {phaseId:match.phaseId,date:table.date,teamCount:table.teamCount,own:own[2],other:other[2],table};
+}
+export function storySuggestions(catalog,rawFilter={},rotation=[],snapshots=[],standings=null){
  if(!["results","standings"].includes(catalog?.kind))return [];
  const filter=normalizeFilter(catalog.kind,rawFilter),selection=selectData(catalog,filter),groups=new Map(),history=new Map(rotation.map(r=>[r.teamId,r]));
  for(const r of selection){const rows=groups.get(r.teamId)??[];rows.push(r);groups.set(r.teamId,rows);}
@@ -58,6 +69,8 @@ export function storySuggestions(catalog,rawFilter={},rotation=[],snapshots=[]){
   const contextFilter={scope:filter.scope,teamId,...(filter.group?{group:filter.group}:{}),from:season.from,to:latest.date};
   const eligible=selectData(catalog,contextFilter),rows=[...eligible].sort(chronological),totals=resultTotals(rows),eventTotals=resultTotals(events);
   const propose=(rule,priority,headline,detail,view)=>topics.push({id:teamId+":"+rule,teamId,team,rule,priority,headline,detail,view,rows,triggerDate:latest.date,contextScope:"season",filter:contextFilter,source:catalog.generatedAt});
+  const favorite=favoriteEvidence(latest,standings);
+  if(favorite){propose("favorite",95,team+" · Favorit geschlagen","Vor dem Spiel: Platz "+favorite.own+" gegen Platz "+favorite.other+" · Tabelle vom "+favorite.date,{type:"result",key:latest.id,ranks:favorite});topics.at(-1).rows=[latest];topics.at(-1).contextScope="match";}
   const match=latest.own>latest.other?"Sieg":latest.own===latest.other?"Remis":"Niederlage";
   propose("latest",30,team+": "+match,latest.date+" · "+latest.opponent+" · "+latest.own+":"+latest.other,{type:"result",key:latest.id});
   topics.at(-1).rows=[latest];topics.at(-1).contextScope="match";
@@ -110,8 +123,8 @@ export function storySuggestions(catalog,rawFilter={},rotation=[],snapshots=[]){
  buckets.sort((a,b)=>a.count-b.count||a.last-b.last||b.topics[0].priority-a.topics[0].priority||a.team.localeCompare(b.team,"de")||a.teamId.localeCompare(b.teamId));
  const output=[];for(let i=0;i<Math.max(0,...buckets.map(b=>b.topics.length));i++)for(const b of buckets)if(b.topics[i])output.push(b.topics[i]);return output;
 }
-export function adoptStory(catalog,filter,rotation,id,snapshots=[]){
- const story=storySuggestions(catalog,filter,rotation,snapshots).find(s=>s.id===id);if(!story)throw Error("Thema nicht mehr verfügbar. Bitte erneut auswählen.");
+export function adoptStory(catalog,filter,rotation,id,snapshots=[],standings=null){
+ const story=storySuggestions(catalog,filter,rotation,snapshots,standings).find(s=>s.id===id);if(!story)throw Error("Thema nicht mehr verfügbar. Bitte erneut auswählen.");
  // Freeze exactly the selected rows, not a new unfiltered query. A global
  // last-X selection can contain fewer than X matches for the chosen team.
  const snapshot=story.evidence??freezeData({...catalog,rows:story.rows},story.filter);
