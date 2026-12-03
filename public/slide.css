@@ -111,7 +111,9 @@
   transform: translateY(92px);
 }
 
-.slide-title-fallback {
+.slide .slide-title-fallback {
+  font-family: "SGHNMS Edo", "Bebas Neue", sans-serif;
+  font-weight: 400;
   margin-top: 96px;
   color: #fff;
   font-size: 110px;

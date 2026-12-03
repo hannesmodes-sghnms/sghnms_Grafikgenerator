@@ -14,7 +14,7 @@ export const APPLICATION_ASSETS=Object.freeze([
  "../vendor/reel-person/v1/yolox_nano.onnx","../vendor/reel-person/v1/LICENSE","../vendor/reel-person/v1/NOTICE.md",
  "../reel-poc/compat/compat-core.js","../reel-poc/shared/edo.js","../reel-poc/encoding/core.js","../reel-poc/encoding/deterministic.js","../reel-poc/encoding/deterministic-core.js","../reel-poc/mixed/audio-core.js",
  "../vendor/mediabunny/1.66.5/mediabunny.min.mjs","../vendor/mediabunny/1.66.5/LICENSE","../vendor/mediabunny/1.66.5/NOTICE.md",
- "../vendor/reel-fonts/v1/edo.ttf","../vendor/reel-fonts/v1/1001fonts-edo-eula.txt",
+ "../vendor/sg-fonts/v2/edosz.ttf","../vendor/sg-fonts/v2/1001fonts-edo-sz-eula.txt",
  "../assets/fonts/BebasNeue-Bold.ttf","../assets/fonts/OFL.txt","../assets/fonts/About.txt"
 ]);
 const CLUB_LOGO_ASSET=/^assets\/club-logos\/(?:overrides|raw)\/[A-Za-z0-9._-]+$/;

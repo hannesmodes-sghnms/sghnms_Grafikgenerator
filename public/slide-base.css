@@ -51,3 +51,12 @@ body {
   background-size: cover, cover;
   transform-origin: top left;
 }
+
+/* Shared original Edo SZ, also loaded by the Reel canvas renderer. */
+@font-face {
+  font-family: "SGHNMS Edo";
+  src: url("vendor/sg-fonts/v2/edosz.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+}

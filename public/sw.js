@@ -14,6 +14,7 @@ const APP_SHELL = [
   "./story-format.js",
   "./pwa.js",
   "./manifest.json",
+  "./vendor/sg-fonts/v2/edosz.ttf",
   "./assets/app/favicon-48.png",
   "./assets/app/apple-touch-icon.png",
   "./assets/app/icon-192.png",
