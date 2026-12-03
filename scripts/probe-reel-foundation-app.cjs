@@ -522,7 +522,7 @@ async function main(){
     }
    }return output;
   },{testResults,testStandings});
-  assert.equal(charts.length,8);assert.ok(charts.some(c=>c.type==="milestone-countup"));assert.ok(charts.every(c=>!["bars","race","form"].includes(c.type)));for(const row of charts){assert.ok(row.last.redAccent>1000,row.type+" header accent");assert.ok(row.first.opaque&&row.last.opaque&&row.last.nonBackground>1000,row.type);assert.notEqual(row.first.hash,row.last.hash,row.type);}
+  assert.equal(charts.length,7);assert.ok(charts.some(c=>c.type==="milestone-countup"));assert.ok(charts.every(c=>!["bars","race","form","opponent-check"].includes(c.type)));for(const row of charts){assert.ok(row.last.redAccent>1000,row.type+" header accent");assert.ok(row.first.opaque&&row.last.opaque&&row.last.nonBackground>1000,row.type);assert.notEqual(row.first.hash,row.last.hash,row.type);}
   // Data-only project generated as a normal draft, adopted, edited and exported.
   await p.locator("#draft-template").selectOption("data-motion");await p.locator("#draft-template-save").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Template für neue Entwürfe gespeichert."&&!document.getElementById("draft-generate").disabled);
   await p.locator("#draft-seconds").fill("1");await p.locator("#draft-generate").click();await p.waitForFunction(()=>!document.getElementById("draft-apply").disabled);assert.equal(await p.locator("#draft-select option").count(),3);

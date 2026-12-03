@@ -31,11 +31,11 @@ test("one Spiel-CountUp chooses verified evidence or an honest result animation"
 });
 
 test("visible data-reel duration inputs use seconds while the renderer keeps frame timing internally",()=>{
- for(const id of ["wrapped-frames","upcoming-frames","manual-frames","data-scene-frames"]){
+ for(const id of ["wrapped-frames","manual-frames","data-scene-frames"]){
   assert.match(html,new RegExp('Dauer[^<]*\\(Sekunden\\)<input id="'+id+'"'));
  }
  assert.match(app,/secondsToFrames\(\$\("wrapped-frames"\)\.value/);
- assert.match(app,/secondsToFrames\(\$\("upcoming-frames"\)\.value/);
+ assert.ok(!html.includes('id="upcoming-add"'));
  assert.match(app,/secondsToFrames\(\$\("manual-frames"\)\.value/);
  assert.match(app,/secondsToFrames\(\$\("data-scene-frames"\)\.value/);
 });

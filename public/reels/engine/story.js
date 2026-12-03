@@ -15,7 +15,6 @@ export const STORY_CLUSTERS=Object.freeze([
  {id:"match",label:"Spielgeschichten",rules:["comeback","draw-recovery"]},
  {id:"standings",label:"Tabellenentwicklung",rules:["lead-taken","lead-held","places-gained","top-three","standing"]},
  {id:"milestones",label:"Meilensteine",rules:["goals"]},
- {id:"opponents",label:"Gegnerbilanzen",rules:["opponent"]},
  {id:"overview",label:"Ergebnisse & Bilanzen",rules:["latest","balance"]},
  {id:"other",label:"Weitere Themen",rules:[]}
 ]);
@@ -110,14 +109,6 @@ export function storySuggestions(catalog,rawFilter={},rotation=[],snapshots=[],s
    }
    const before=totals.goalsFor-latest.own,threshold=[100,250,500,1000,2000,3000,4000,5000].filter(n=>before<n&&totals.goalsFor>=n).at(-1);
    if(distinctDates&&threshold)propose("goals",80,team+" · "+threshold+" Tore erreicht","Kumulierte Tore ausschließlich im gewählten Datenausschnitt: "+totals.goalsFor+".",{type:"milestone-countup",key:""});
-  }
-  // Pair identities, not similar club names; no full-history claim.
-  const pairs=new Map();
-  for(const r of rows){if(!r.opponentId)continue;const group=pairs.get(r.opponentId)??[];group.push(r);pairs.set(r.opponentId,group);}
-  for(const [opponentId,pair] of pairs){
-   if(pair.length<2||!events.some(r=>r.id===pair.at(-1).id))continue;
-   const t=resultTotals(pair),opponent=pair.at(-1).opponent;
-   propose("opponent:"+opponentId,55,team+" · Bilanz gegen "+opponent,pair.length+" direkte Duelle innerhalb der Auswahl · "+t.wins+" Siege · "+t.draws+" Remis · "+t.losses+" Niederlagen · "+t.goalsFor+":"+t.goalsAgainst+" Tore.",{type:"opponent-check",key:teamId+":"+opponentId});
   }
   for(const r of events){
    const evidence=flows.get(r.id);
