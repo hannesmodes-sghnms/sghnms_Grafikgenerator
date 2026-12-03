@@ -208,3 +208,38 @@
 }
 @media(max-width:520px){#workspace{padding:7px;border-radius:10px}#workspace #editor{padding:8px}#workspace #project-start-panel #create-form{grid-template-columns:1fr}#workspace .studio-top{align-items:flex-start;flex-wrap:wrap}#workspace .studio-top-actions{width:100%}#workspace .studio-top-actions button{flex:1}#workspace .studio-library,#workspace .studio-inspector,#workspace .studio-timeline,#workspace #editor>section[aria-labelledby="preview-title"]{padding:10px}#workspace .workflow-nav button{font-size:.66rem;padding:5px 2px}}
 @media(prefers-reduced-motion:reduce){#workspace button{transition:none}}
+
+/* Studio controls and non-overlapping layout: preview stays in its own grid cell. */
+#workspace #editor>section[aria-labelledby="preview-title"]{position:relative;top:auto;align-self:start;z-index:0}
+#workspace .studio-timeline{position:relative;z-index:1;min-width:0}
+#workspace #scenes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));overflow:visible;scroll-snap-type:none}
+#workspace #scenes li{min-width:0;max-width:100%}
+#workspace .studio-tools,#workspace .studio-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
+#workspace .studio-tools button,#workspace .studio-chip{min-height:32px;padding:5px 9px;font-size:.73rem}
+#workspace .studio-chip{border-radius:999px}
+#workspace .studio-chip[aria-pressed=true]{background:#b93340;border-color:#e67b86}
+#workspace .studio-story-grid{display:grid;grid-template-columns:1fr;gap:8px;max-height:420px;overflow:auto;padding:2px}
+#workspace .studio-story-card{display:grid;text-align:left;gap:5px;padding:10px;background:linear-gradient(145deg,#244262,#263347 65%);border-color:#49617b;white-space:normal;overflow-wrap:anywhere}
+#workspace .studio-story-card[aria-pressed=true]{border-color:#f47d88;box-shadow:inset 3px 0 #cf3d48;background:#392f42}
+#workspace .studio-story-card strong{font-size:.92rem;line-height:1.3}
+#workspace .studio-story-kind{font-size:.68rem;color:#c4d5e9;font-weight:700;letter-spacing:.03em}
+#workspace .studio-story-card small{font-size:.72rem;color:#bfccdc;font-weight:400;line-height:1.4}
+#workspace .studio-native-selection{font-size:.72rem}
+#workspace #studio-save-state{display:inline-block;color:#9bd5b9;font-size:.72rem;margin-top:3px}
+#workspace .studio-track-wrap{background:#121b28;border:1px solid var(--line);border-radius:10px;padding:10px}
+#workspace .studio-track{display:flex;gap:4px;overflow-x:auto;min-width:0;align-items:stretch}
+#workspace .studio-track p{color:var(--studio-muted);font-size:.82rem;margin:10px}
+#workspace .studio-clip{flex-basis:0;min-width:58px;display:grid;align-content:center;gap:4px;text-align:left;min-height:68px;padding:7px;overflow:hidden;background:#264b73}
+#workspace .studio-clip[data-kind=title]{background:#475871}
+#workspace .studio-clip[data-kind=video]{background:#36554e}
+#workspace .studio-clip[data-kind=photo]{background:#4b4068}
+#workspace .studio-clip strong{font-size:.72rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#workspace .studio-clip small{font-size:.68rem;color:#c7d7e9}
+#workspace .studio-clip.playing{box-shadow:inset 0 -3px #f17b87}
+#workspace .studio-clip[aria-pressed=true]{border-color:#ff9da7}
+#workspace #studio-seek{width:100%;min-height:25px;margin-top:5px}
+#workspace .studio-media-thumb{height:92px;background:#131d2b;border-radius:7px;display:grid;place-items:center;overflow:hidden;color:#aab8ca}
+#workspace .studio-media-thumb img{width:100%;height:100%;object-fit:contain}
+#workspace .studio-mobile-nav{display:none}
+@media(min-width:1021px){#workspace #editor>.studio-library,#workspace #editor>.studio-inspector,#workspace #editor>section[aria-labelledby="preview-title"]{grid-row:4;max-height:calc(100vh - 100px);overflow:auto;align-self:start}#workspace #scenes{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}}
+@media(max-width:1020px){#workspace #editor>section[aria-labelledby="preview-title"]{position:static;max-height:none;overflow:visible}#workspace .studio-mobile-nav{display:flex;order:8;position:sticky;bottom:0;z-index:5;gap:4px;background:#171f2c;padding:6px;border:1px solid var(--line);border-radius:10px}#workspace .studio-mobile-nav button{flex:1;min-width:0;padding:5px;font-size:.72rem}#workspace #scenes{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}}
