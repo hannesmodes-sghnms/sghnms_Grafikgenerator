@@ -17,9 +17,13 @@ async function main(){
  const shared=await p.evaluate(async()=>{
   const frame=document.createElement("iframe");
   const ready=new Promise(resolve=>frame.onload=resolve);
-  frame.srcdoc='<base href="'+location.origin+'/"><link rel="stylesheet" href="slide.css"><div class="slide"><div class="slide-title-fallback">ÄÖÜ äöü ß</div></div>';
+  frame.srcdoc='<!doctype html><html><head><meta charset="utf-8"><base href="'+location.origin+'/"></head><body><div class="slide"><div class="slide-title-fallback">ÄÖÜ äöü ß</div></div></body></html>';
   document.body.append(frame);await ready;
   const d=frame.contentDocument,e=d.querySelector(".slide-title-fallback"),sample="ÄÖÜ äöü ß";
+  // Wait for the stylesheet and its @import explicitly; the iframe's load
+  // event alone is not sufficient evidence that the cascade is ready.
+  const link=d.createElement("link");link.rel="stylesheet";link.href=location.origin+"/slide.css";
+  await new Promise((resolve,reject)=>{link.onload=resolve;link.onerror=()=>reject(Error("Graphics slide stylesheet failed to load"));d.head.append(link);});
   const loaded=await d.fonts.load('400 100px "SGHNMS Edo"',sample);await d.fonts.ready;
   const g=d.createElement("canvas").getContext("2d"),r=document.createElement("canvas").getContext("2d");
   g.font=r.font='400 100px "SGHNMS Edo"';
