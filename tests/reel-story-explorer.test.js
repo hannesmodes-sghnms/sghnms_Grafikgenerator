@@ -41,10 +41,12 @@ test("standings stories use dated observations and never claim change from round
  const make=phase=>adaptCatalog("standings",{generatedAt,teams:[{teamId:"1",team:{label:"WJE 2"},phases:[phase]}]});
  assert.deepEqual(storySuggestions(make(p)),[]);
  const dated=make({...p,dateHistory:[{date:"2026-11-01",observedAt:"2026-11-01T10:00:00Z",position:5,played:1,points:2,teamCount:8},{date:"2026-11-30",observedAt:generatedAt,position:2,played:2,points:4,teamCount:8}]});
- const s=storySuggestions(dated)[0];assert.match(s.headline,/Tabellenverlauf/);assert.match(s.detail,/von Platz 5 auf 2/);assert.equal(s.view.type,"standings-line");assert.equal(adoptStory(dated,{},[],s.id).snapshot.rows.length,1);
+ const s=storySuggestions(dated)[0];assert.equal(s.view.type,"standings-line");assert.ok(storySuggestions(dated).some(t=>t.rule==="lead-taken"));assert.match(storySuggestions(dated).find(t=>t.rule==="standing").detail,/von Platz 5 auf 2/);assert.equal(s.view.type,"standings-line");assert.equal(adoptStory(dated,{},[],s.id).snapshot.rows.length,1);
 });
 
 test("winning story adopts only consecutive wins and deterministic countup",()=>{
  const topic=storySuggestions(catalog).find(s=>s.rule==="wins");assert.equal(topic.view.type,"streak-countup");assert.deepEqual(topic.rows.map(r=>r.id),["3","4"]);assert.ok(topic.recommendedSeconds>=6);
  const adopted=adoptStory(catalog,{},[],topic.id);const model=prepareDataView(adopted.snapshot,adopted.view);assert.deepEqual(model.streak.rows.map(r=>r.id),["3","4"]);
 });
+
+test('new journey variants freeze their exact result evidence',()=>{const cut={to:'2026-11-15'};for(const rule of ['first-win','loss-end']){const topic=storySuggestions(catalog,cut).find(t=>t.rule===rule);assert.ok(topic);const a=adoptStory(catalog,cut,[],topic.id);const m=prepareDataView(a.snapshot,a.view);assert.equal(m.streak.variant,rule);assert.deepEqual(m.streak.rows.map(r=>r.id),['1','2','3']);}});
