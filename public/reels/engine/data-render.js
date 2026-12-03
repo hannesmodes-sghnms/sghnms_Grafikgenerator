@@ -63,7 +63,7 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
   if(clock)text(clock,540,1260,74,MUTED,430,"center","clock");
   if(status){const y=clock?1360:1305;rect(110,y,860,132,active?RED:"rgba(255,255,255,.14)");text(status,540,y+66,active?60:54,WHITE,800,"center",type==="match-flow"&&state.active?"moment-"+state.active.seconds:"moment");}
  }
- const label=model.upcoming?.team??(model.manual?(model.manual.original?"REDAKTIONELLE ÜBERSCHREIBUNG":"MANUELLE ANGABE"):model.pair?.team??model.standing?.team??model.match?.team??(model.filter.teamId?(model.bars?.[0]?.label??model.points?.[0]?.label??model.steps?.at(-1)?.bars?.[0]?.label??"MANNSCHAFT"):(GROUPS[model.filter.group]??"GESAMTE SG"))),team=model.upcoming?.team??model.pair?.team??model.match?.team??model.standing?.team??label,opponent=model.upcoming?.opponent??model.pair?.opponent??model.match?.opponent??"",opponentRelated=["upcoming-opponent","match-flow","opponent-check","result"].includes(type)&&!!opponent;
+ const label=model.upcoming?.team??(model.manual?(model.manual.original?"REDAKTIONELLE ÜBERSCHREIBUNG":"MANUELLE ANGABE"):model.pair?.team??model.standing?.team??model.match?.team??(model.filter?.teamId?(model.bars?.[0]?.label??model.points?.[0]?.label??model.steps?.at(-1)?.bars?.[0]?.label??"MANNSCHAFT"):(GROUPS[model.filter?.group]??"GESAMTE SG"))),team=model.upcoming?.team??model.pair?.team??model.match?.team??model.standing?.team??label,opponent=model.upcoming?.opponent??model.pair?.opponent??model.match?.opponent??"",opponentRelated=["upcoming-opponent","match-flow","opponent-check","result"].includes(type)&&!!opponent;
  const standingsChart=type==="standings-line";
  if(type==="streak-countup"){
   const rows=model.streak.rows,total=rows.length;
