@@ -110,12 +110,12 @@ async function main(){
   // authoring controls must be absent, but existing exports remain readable.
   assert.equal(await p.locator("#upcoming-add").count(),0);
   assert.equal(hits.filter(x=>/\/upcoming(?:-team)?-matches\.json$/.test(x)).length,0);
-  await p.evaluate(async fixture=>{
-   const {adaptCatalog}=await import("/reels/engine/data-catalog.js"),{createUpcomingView}=await import("/reels/engine/upcoming.js"),{createProject,createDataScene}=await import("/reels/engine/project.js"),{appendScene}=await import("/reels/engine/edit.js"),{saveProject}=await import("/reels/storage/projects.js");
-   const catalog=adaptCatalog("upcoming",fixture),view=createUpcomingView(catalog,"91","");
+  await p.evaluate(async ({base,fixture})=>{
+   const {adaptUpcoming,createUpcomingView,UPCOMING_SOURCE}=await import(base+"/reels/engine/upcoming.js"),{createProject,createDataScene}=await import(base+"/reels/engine/project.js"),{appendScene}=await import(base+"/reels/engine/edit.js"),{saveProject}=await import(base+"/reels/storage/projects.js");
+   const catalog=adaptUpcoming("upcoming",fixture,UPCOMING_SOURCE),view=createUpcomingView(catalog,"91","",fixture.generatedAt.slice(0,10));
    const project=appendScene(createProject({projectId:"legacy-upcoming-ci",title:"Upcoming Offline CI",templateId:"data-motion"}),createDataScene({sceneId:"legacy-upcoming-scene",dataView:view,durationFrames:30}));
    await saveProject(project);
-  },upcomingFixture);
+  },{base:prefix,fixture:upcomingFixture});
   const rawCached=await p.evaluate(async()=>{const keys=await caches.keys();for(const key of keys){const c=await caches.open(key);if((await c.keys()).some(r=>r.url.includes("/sghnms_analytics/data/")))return true;}return false;});assert.equal(rawCached,false,"Raw analytics responses must not enter graphics or reel caches");
   await p.close();await c.setOffline(true);await new Promise(r=>{server.close(r);server.closeAllConnections();});await assert.rejects(fetch(origin+app,{signal:AbortSignal.timeout(2000)}));const before=hits.length;
   p=await page();await p.goto(origin+app);assert.equal(await p.locator("#workspace").isVisible(),false);assert.equal(await p.locator("link[rel=manifest]").count(),0);

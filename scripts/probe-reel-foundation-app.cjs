@@ -503,7 +503,7 @@ async function main(){
   await p.reload();await p.locator("#projects li").filter({hasText:"Data Foundation CI"}).getByRole("button",{name:"Öffnen"}).click();await p.waitForFunction(()=>document.getElementById("project-title").textContent==="Data Foundation CI"&&!document.getElementById("files").disabled);assert.deepEqual(await readData(),frozen);
   await p.locator("#history-undo").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Änderung rückgängig gemacht."&&!document.getElementById("history-redo").disabled);assert.equal((await readData()).project.dataSnapshot,null);
   await p.locator("#history-redo").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Änderung wiederhergestellt."&&!document.getElementById("history-undo").disabled);assert.deepEqual((await readData()).project,frozen.project);
-  assert.ok(requests.filter(u=>u.includes("/sghnms_analytics/data/")).every(u=>/\/(matches|standings|coverage|quality|upcoming-team-matches|senior-match-flows)\.json$/.test(u)));
+  assert.ok(requests.filter(u=>u.includes("/sghnms_analytics/data/")).every(u=>/\/(matches|standings|coverage|quality|senior-match-flows)\.json$/.test(u)));
   console.log("DATA_FOUNDATION_RESULT",JSON.stringify({autoRefresh:true,scope:true,period:true,standings:true,frozen:true,refreshIsolation:true,invalidRetained:true,reopen:true,undo:true,redo:true,teamOnly:true}));
   // All ten aggregate chart variants are actually rasterized by the shared renderer.
   // Two independent fixture snapshots; no extra backend calls or media.
