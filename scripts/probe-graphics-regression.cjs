@@ -126,7 +126,7 @@ async function main(){
      await page.locator("#reel-tab").click();await page.locator("#reel-editor-host").locator("#project-title").waitFor();
      assert.equal(await page.locator("#reel-editor-host").locator("#project-title").textContent(),"Tab CI "+viewport.width);
      assert.equal(requests.filter(u=>/\/reels\//.test(u)).length,n,"Editor not remounted");
-     assert.equal(analyticsRequests(requests).length,analytics.size,"No duplicate catalog refresh on tab switch");
+     assert.deepEqual(analyticsRequests(requests).map(u=>new URL(u).pathname).sort(),[...analytics.keys()].sort(),"No unexpected or duplicate catalog refresh on tab switch");
      await page.locator("#graphics-tab").click();
     }
    }

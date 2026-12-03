@@ -18,7 +18,12 @@ const img={id:"a",storageKey:"p/a",kind:"image",mime:"image/png",bytes:100,width
 const vid={id:"b",storageKey:"p/b",kind:"video",mime:"video/mp4",bytes:100,width:1600,height:900,sourceFrames:12,hasAudio:false};
 const base=(media=[],snap=result)=>normalizeProject({...createProject({projectId:"p",templateId:"data-motion",seed:0}),dataSnapshot:snap,media});
 test("registry validates source and individual selected record; exact final counts and coherent intermediate totals",()=>{
- assert.equal(Object.keys(DATA_VIEWS).length,16);assert.deepEqual(dataViewOptions(result).map(o=>o.type),["count-up","tiles","ring","result","milestone-countup","result-journey"]);assert.ok(["bars","race","form","opponent-check"].every(type=>dataViewOptions(result,{includeLegacy:true}).some(o=>o.type===type)));assert.equal(dataViewOptions(standings).length,2);assert.equal(dataViewKeys(result,"result").length,3);
+ const active=dataViewOptions(result).map(o=>o.type),legacy=dataViewOptions(result,{includeLegacy:true}).map(o=>o.type),table=dataViewOptions(standings).map(o=>o.type);
+ for(const type of ["count-up","tiles","ring","result","milestone-countup","result-journey"])assert.ok(active.includes(type),"Missing active result template: "+type);
+ for(const type of ["bars","race","form","opponent-check"]){assert.ok(!active.includes(type),"Retired template exposed: "+type);assert.ok(legacy.includes(type),"Legacy template unreadable: "+type);}
+ for(const type of ["standings-line","standings-table"])assert.ok(table.includes(type),"Missing table template: "+type);
+ for(const types of [active,legacy,table]){assert.equal(new Set(types).size,types.length);for(const type of types)assert.ok(DATA_VIEWS[type],"Unregistered template: "+type);}
+ assert.deepEqual(new Set(dataViewKeys(result,"result").map(o=>o.key)),new Set(result.rows.map(r=>r.id)));
  for(const type of ["tiles","count-up","bars","ring"]){const m=model(type),first=dataViewAt(m,0),last=dataViewAt(m,1);assert.equal(first.totals.games,0);assert.deepEqual(last.totals,resultTotals(result.rows));for(const t of [.1,.2,.3,.5]){const v=dataViewAt(m,t).totals;assert.equal(v.games,v.wins+v.draws+v.losses);assert.equal(v.goalDifference,v.goalsFor-v.goalsAgainst);}}
  assert.deepEqual(dataViewAt(model("result","2"),1),{own:9,other:10,progress:1});assert.throws(()=>normalizeDataView(view("result","99"),result));assert.throws(()=>normalizeDataView(view("standings-line","1:1"),result));assert.throws(()=>normalizeDataView(view("tiles"),null));
 });
