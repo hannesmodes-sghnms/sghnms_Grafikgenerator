@@ -36,7 +36,7 @@ test("comebacks and draw recoveries require matching canonical event evidence",(
  const alternate=evidence(1,"oxxxooo");assert.ok(!storySuggestions(catalog,{},[],[win,alternate]).some(s=>s.id===w.id));
  assert.ok(!storySuggestions(catalog,{},[],[{...win,flow:{...win.flow,goals:[]}}]).some(s=>s.rule==="comeback"));
 });
-test("lead changes are derived from distinct verified score checkpoints",()=>{
+test("lead changes alone do not generate editorial stories",()=>{
  const flow=evidence(1,"oxxoo xo".replaceAll(" ","")); // 4 own, 3 other: +1, -1, +1
- const s=storySuggestions(catalog,{},[],[flow]).find(s=>s.rule==="lead-changes");assert.ok(s);assert.match(s.headline,/2 Führungswechsel/);
+ assert.ok(!storySuggestions(catalog,{},[],[flow]).some(s=>s.rule==="lead-changes"));
 });

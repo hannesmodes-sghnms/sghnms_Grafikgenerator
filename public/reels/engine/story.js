@@ -12,7 +12,7 @@ const KEY="sghnms-reel-story-rotation-v1",MAX=500;
 export const STORY_CLUSTERS=Object.freeze([
  {id:"series",label:"Serien",rules:["wins","unbeaten","home-wins","away-wins"]},
  {id:"turning-points",label:"Wendepunkte & Erfolge",rules:["first-win","first-points","loss-end","revenge","favorite"]},
- {id:"match",label:"Spielgeschichten",rules:["comeback","draw-recovery","lead-changes","close"]},
+ {id:"match",label:"Spielgeschichten",rules:["comeback","draw-recovery"]},
  {id:"standings",label:"Tabellenentwicklung",rules:["lead-taken","lead-held","places-gained","top-three","standing"]},
  {id:"milestones",label:"Meilensteine",rules:["goals"]},
  {id:"opponents",label:"Gegnerbilanzen",rules:["opponent"]},
@@ -123,13 +123,13 @@ export function storySuggestions(catalog,rawFilter={},rotation=[],snapshots=[],s
    const evidence=flows.get(r.id);
    if(!evidence||JSON.stringify(evidence.rows[0])!==JSON.stringify(r))continue;
    const facts=flowFacts(evidence.flow),drawRecovery=facts.maxDeficit>=3&&r.own===r.other;
-   const rule=facts.comeback?"comeback":drawRecovery?"draw-recovery":facts.leadChanges>=2?"lead-changes":null;
+   const rule=facts.comeback?"comeback":drawRecovery?"draw-recovery":null;
    if(!rule)continue;
-   const headline=facts.comeback?"Aufholjagd nach "+facts.maxDeficit+" Toren Rückstand":drawRecovery?"Aufholjagd zum Remis nach "+facts.maxDeficit+" Toren Rückstand":facts.leadChanges+" Führungswechsel";
-   topics.push({id:teamId+":"+rule+":"+r.id,teamId,team,rule,priority:rule==="lead-changes"?72:90,recommendedSeconds:recommendedFlowSeconds(evidence.flow),headline,detail:r.date+" · "+r.opponent+" · "+r.own+":"+r.other+" · "+facts.maxDeficit+" Tore maximaler Rückstand · "+facts.leadChanges+" Führungswechsel",view:{type:"match-flow",key:r.id},rows:[r],filter:evidence.filter,source:evidence.generatedAt,evidence});
+   const headline=facts.comeback?"Aufholjagd nach "+facts.maxDeficit+" Toren Rückstand":"Aufholjagd zum Remis nach "+facts.maxDeficit+" Toren Rückstand";
+   topics.push({id:teamId+":"+rule+":"+r.id,teamId,team,rule,priority:90,recommendedSeconds:recommendedFlowSeconds(evidence.flow),headline,detail:r.date+" · "+r.opponent+" · "+r.own+":"+r.other+" · "+facts.maxDeficit+" Tore maximaler Rückstand · "+facts.leadChanges+" Führungswechsel",view:{type:"match-flow",key:r.id},rows:[r],filter:evidence.filter,source:evidence.generatedAt,evidence});
   }
-  if(Math.abs(latest.own-latest.other)<=2){propose("close",60,team+" · Enges Spiel",latest.date+" · "+latest.opponent+" · "+latest.own+":"+latest.other+"; maximal zwei Tore Differenz.",{type:"result",key:latest.id});topics.at(-1).rows=[latest];topics.at(-1).contextScope="match";}
-  for(const topic of topics.filter(t=>["latest","close"].includes(t.rule))){
+
+  for(const topic of topics.filter(t=>t.rule==="latest")){
    const evidence=flows.get(latest.id);
    if(evidence&&JSON.stringify(evidence.rows[0])===JSON.stringify(latest)){
     topic.view={type:"match-flow",key:latest.id};topic.rows=[latest];topic.evidence=evidence;topic.filter=evidence.filter;topic.source=evidence.generatedAt;topic.recommendedSeconds=recommendedFlowSeconds(evidence.flow);
@@ -137,7 +137,7 @@ export function storySuggestions(catalog,rawFilter={},rotation=[],snapshots=[],s
   }
   // A return-leg or first-point story is more specific than the generic duplicate.
   const specific=new Set(topics.map(t=>t.rule));
-  if(specific.has("revenge")||specific.has("first-points")||specific.has("favorite")){for(let i=topics.length-1;i>=0;i--)if(["latest","close"].includes(topics[i].rule))topics.splice(i,1);}
+  if(specific.has("revenge")||specific.has("first-points")||specific.has("favorite")){for(let i=topics.length-1;i>=0;i--)if(topics[i].rule==="latest")topics.splice(i,1);}
   topics.sort((a,b)=>b.priority-a.priority||a.rule.localeCompare(b.rule));
   const h=history.get(teamId);buckets.push({teamId,team,count:h?.count??0,last:h?.last??0,topics});
  }
