@@ -288,3 +288,17 @@
 #workspace #editor[data-tool=scenes] .studio-timeline{max-height:48dvh}
 #workspace #editor[data-tool=settings] #scenes-title{display:none}
 #workspace #editor[data-tool=bookends] .studio-timeline{max-height:48dvh}
+
+/* Mobile studio: keep the header controls inside the viewport instead of relying on clipping. */
+#workspace .studio-top-actions{min-width:0;flex-wrap:wrap}
+#workspace .studio-top-actions button{min-width:0}
+@media(max-width:520px){
+ #workspace[data-studio-open=true] #editor,#workspace[data-studio-open=true] #editor>*{max-width:100%;min-width:0}
+ #workspace .studio-top-actions{display:grid;width:100%;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ #workspace .studio-top-actions button{width:100%;max-width:100%;white-space:normal;overflow-wrap:anywhere;padding-inline:6px}
+ #workspace .studio-tools,#workspace .studio-track-actions,#workspace .studio-inspector-tabs{max-width:100%;min-width:0}
+ #workspace .studio-tools button,#workspace .studio-track-actions button,#workspace .studio-inspector-tabs button{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ #workspace .studio-safe-control{flex-wrap:wrap;min-width:0}
+ #workspace .studio-safe-control select{width:100%;max-width:100%;min-width:0}
+ #workspace input,#workspace select,#workspace textarea{max-width:100%;min-width:0}
+}
