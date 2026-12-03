@@ -135,6 +135,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  function viewSelect(prefix,{view=null}={}){
   const snapshot=prefix==="scene-data"?dataViewSnapshot(view??selectedView(),current?.project.dataSnapshot):current?.project.dataSnapshot,sel=$(prefix+"-view"),old=view?.type??sel.value;sel.replaceChildren();
   for(const item of dataViewOptions(snapshot))option(sel,view?.type==="match-flow"&&item.type==="result"?"match-flow":item.type,view?.type==="match-flow"&&item.type==="result"?DATA_VIEWS["match-flow"]:item.label);
+  if(view&&["bars","race","form"].includes(view.type)&&![...sel.options].some(o=>o.value===view.type))option(sel,view.type,DATA_VIEWS[view.type]+" (Altbestand)");
   if([...sel.options].some(o=>o.value===old))sel.value=old;
   const keys=$(prefix+"-key"),prior=view?.key??keys.value;keys.replaceChildren();
   for(const item of dataViewKeys(snapshot,sel.value))option(keys,item.key,item.label);

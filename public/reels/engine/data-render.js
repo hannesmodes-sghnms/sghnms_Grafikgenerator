@@ -65,14 +65,14 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
  }
  const label=model.upcoming?.team??(model.manual?(model.manual.original?"REDAKTIONELLE ÜBERSCHREIBUNG":"MANUELLE ANGABE"):model.pair?.team??model.standing?.team??model.match?.team??(model.filter?.teamId?(model.bars?.[0]?.label??model.points?.[0]?.label??model.steps?.at(-1)?.bars?.[0]?.label??"MANNSCHAFT"):(GROUPS[model.filter?.group]??"GESAMTE SG"))),team=model.upcoming?.team??model.pair?.team??model.match?.team??model.standing?.team??label,opponent=model.upcoming?.opponent??model.pair?.opponent??model.match?.opponent??"",opponentRelated=["upcoming-opponent","match-flow","opponent-check","result"].includes(type)&&!!opponent;
  const standingsChart=type==="standings-line";
- if(type==="streak-countup"){
+ if(type==="streak-countup"||type==="result-journey"){
   const rows=model.streak.rows,total=rows.length,leftEdge=72,rightEdge=1008,width=rightEdge-leftEdge,center=(leftEdge+rightEdge)/2;
   text("SG HANDBALL NEUMÜNSTER",leftEdge,220,42,MUTED,width-110,"left","club");rect(leftEdge,266,width,10,RED);
   if(logos.sg?.naturalWidth){ctx.fillStyle=WHITE;ctx.beginPath();ctx.arc(rightEdge-47,214,47,0,Math.PI*2);ctx.fill();transparentLogo(logos.sg,rightEdge-47,214,86,86);}
   text(model.streak.team.toUpperCase(),leftEdge,338,82,WHITE,width,"left","streak-team");
   const custom=textStyles.headline?.text;
-  drawEdo(ctx,custom??"SIEGE IN FOLGE",center,447,100,width);
-  text(state.count,center,650,320,WHITE,width,"center","streak-count");
+  drawEdo(ctx,custom??model.streak.headline??"SIEGE IN FOLGE",center,447,100,width);
+  text(state.counter??state.count,center,650,320,WHITE,width,"center","streak-count");
   rect(leftEdge,815,width,9,RED);
   // Fill the vertical content area, not just the first 440 pixels.
   // Eight wins now have four generous rows; larger series still fit six.
@@ -81,7 +81,7 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
    const index=start+i;if(index>=state.count)return;
    const x=leftEdge+(i%cols)*(cellW+gap),y=860+Math.floor(i/cols)*cellH;
    ctx.save();ctx.globalAlpha*=index===state.count-1&&!state.final?state.reveal:1;
-   rect(x,y,cellW,cellH-10,"rgba(0,31,68,.76)");rect(x,y,6,cellH-10,RED);
+   rect(x,y,cellW,cellH-10,"rgba(0,31,68,.76)");rect(x,y,6,cellH-10,row.own>row.other?GREEN:row.own===row.other?GRAY:RED);
    const cy=y+(cellH-10)/2,sz=Math.min(94,cellH-26);rect(x+14,cy-sz/2,sz,sz,WHITE);
    if(!transparentLogo(logos.streak?.get(row.id),x+14+sz/2,cy,sz-8,sz-8)){
     const initials=row.opponent.split(/[\s/-]+/).filter(Boolean).map(w=>w[0]).join("").slice(0,3)||"?";text(initials,x+14+sz/2,cy,Math.min(38,sz*.5),NAVY,sz-6,"center","streak-logo-"+row.id);
@@ -93,9 +93,15 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
    ctx.restore();
   });
   const finaleY=Math.min(1555,860+rowCount*cellH+65);
-  if(state.final)drawEdo(ctx,total+" SPIELE. "+total+" SIEGE.",center,finaleY,76,width);
-  else text(state.count+" / "+total,center,finaleY,44,MUTED,width,"center","streak-progress");
-  if(rows.length>pageSize)text((page+1)+" / "+Math.ceil(rows.length/pageSize),center,finaleY+60,32,MUTED,width,"center","streak-page");
+  if(state.final)drawEdo(ctx,model.streak.final??(total+" SPIELE. "+total+" SIEGE."),center,finaleY,76,width);
+  ctx.restore();return;
+ }
+ if(type==="milestone-countup"){
+  text("SG HANDBALL NEUMÜNSTER",72,220,42,MUTED,816,"left","club");rect(72,266,936,10,RED);
+  if(logos.sg?.naturalWidth){ctx.fillStyle=WHITE;ctx.beginPath();ctx.arc(961,214,47,0,Math.PI*2);ctx.fill();transparentLogo(logos.sg,961,214,86,86);}
+  text(label,72,338,82,WHITE,936,"left","milestone-team");drawEdo(ctx,"TORE IM ZEITRAUM",540,470,94,936);
+  text(n(state.value),540,875,320,WHITE,936,"center","milestone-count");rect(72,1060,936,10,RED);
+  if(state.progress>=.999)drawEdo(ctx,model.view.headline?cleanHeadline(model.view.headline,label):"TORE ERZIELT",540,1250,80,936);
   ctx.restore();return;
  }
  text("SG HANDBALL NEUMÜNSTER",72,220,42,MUTED,816,"left","club");

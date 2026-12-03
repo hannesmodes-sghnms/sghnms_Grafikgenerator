@@ -3,7 +3,7 @@
 import {freezeData,selectData,resultTotals,normalizeFilter,normalizeDataSnapshot,berlinDataDay} from "./data-catalog.js";
 import {selectUpcoming,createUpcomingView} from "./upcoming.js";
 import {flowFacts,recommendedFlowSeconds} from "./match-flow.js";
-import {recommendedStreakSeconds} from "./data-motion.js";
+import {recommendedStreakSeconds,resultJourneys} from "./data-motion.js";
 import {recommendedStandingSeconds} from "./standings-timeline.js";
 const KEY="sghnms-reel-story-rotation-v1",MAX=500;
 const chronological=(a,b)=>a.date.localeCompare(b.date)||a.id.length-b.id.length||a.id.localeCompare(b.id);
@@ -43,6 +43,11 @@ export function storySuggestions(catalog,rawFilter={},rotation=[],snapshots=[]){
     const first=phase.dateHistory[0],last=phase.dateHistory.at(-1),change=first.position-last.position;
     const timed={points:phase.dateHistory.map(p=>({day:Math.floor(Date.parse(p.date+"T00:00:00Z")/86400000),position:p.position})),leagueSnapshots:phase.leagueSnapshots};
      const recommendation=recommendedStandingSeconds(timed);
+     const prior=phase.dateHistory.at(-2),add=(rule,headline,priority)=>topics.push({id:teamId+":"+rule+":"+phase.phaseId,teamId,team:phase.team,rule,priority,recommendedSeconds:recommendation,headline:phase.team+" · "+headline,detail:phase.phaseName+" · veröffentlichte Platzierungen "+first.position+" → "+last.position,view:{type:"standings-line",key:phase.key},rows:[phase],filter:{...filter,teamId},source:catalog.generatedAt});
+     if(prior&&prior.position>1&&last.position===1)add("lead-taken","Tabellenführung übernommen",90);
+     if(prior&&prior.position===1&&last.position===1&&last.played>prior.played)add("lead-held","Tabellenführung verteidigt",80);
+     if(change>0)add("places-gained",change+" Plätze gutgemacht",75);
+     if(prior&&prior.position>3&&last.position<=3)add("top-three","Sprung in die Top 3",80);
      topics.push({id:teamId+":standing:"+phase.phaseId,teamId,team:phase.team,rule:"standing",priority:change!==0?70:35,recommendedSeconds:recommendation,headline:phase.team+" · Tabellenverlauf",detail:phase.phaseName+" · "+first.date+" bis "+last.date+" · von Platz "+first.position+" auf "+last.position+" · "+phase.dateHistory.length+" veröffentlichte SG-Stände"+(phase.leagueSnapshots?.length?" · Ligavergleich aus archivierten Tabellen":" · noch kein archivierter Ligavergleich"),view:{type:"standings-line",key:phase.key},rows:[phase],filter:{...filter,teamId},source:catalog.generatedAt});
    }
    if(topics.length){topics.sort((a,b)=>b.priority-a.priority||a.id.localeCompare(b.id));const h=history.get(teamId);buckets.push({teamId,team:topics[0].team,count:h?.count??0,last:h?.last??0,topics});}
@@ -58,12 +63,14 @@ export function storySuggestions(catalog,rawFilter={},rotation=[],snapshots=[]){
    // Same-day results without kickoff order cannot prove a sequence.
    const eligible=selectData(catalog,{...filter,last:0,teamId}),distinctDates=new Set(rows.map(r=>r.date)).size===rows.length&&rows.every(r=>eligible.filter(x=>x.date===r.date).length===1);
    if(distinctDates&&streak>=2){propose("wins",75,team+" · "+streak+" Siege in Folge","Letzte "+streak+" Spiele innerhalb der Auswahl gewonnen.",{type:"streak-countup",key:teamId});const topic=topics.at(-1);topic.rows=rows.slice(-streak);topic.recommendedSeconds=recommendedStreakSeconds(streak);}
-   if(distinctDates&&latest.own>=latest.other){let losses=0;for(let i=rows.length-2;i>=0&&rows[i].own<rows[i].other;i--)losses++;
-    if(losses>=2)propose("loss-end",85,team+" · Niederlagenserie beendet",losses+" vorherige Niederlagen innerhalb der Auswahl; danach "+match.toLowerCase()+".",{type:losses<12?"form":"tiles",key:""});
+   if(distinctDates)for(const j of resultJourneys(rows)){
+    const names={"first-win":"Erster Sieg der Auswahl","loss-end":"Niederlagenserie beendet",unbeaten:j.rows.length+" Spiele ungeschlagen","home-wins":j.rows.length+" Heimsiege in Folge","away-wins":j.rows.length+" Auswärtssiege in Folge"};
+    const detail=j.variant==="first-win"?"Erster belegter Sieg im gewählten Datenausschnitt, nicht zwingend der Saison.":j.rows.length+" belegte Begegnungen innerhalb der Auswahl · "+j.final;
+    propose(j.variant,j.variant==="loss-end"?85:j.variant==="first-win"?80:70,team+" · "+names[j.variant],detail,{type:"result-journey",key:j.key});
+    const topic=topics.at(-1);topic.rows=j.rows;topic.recommendedSeconds=recommendedStreakSeconds(j.rows.length);
    }
-   if(distinctDates&&latest.own>latest.other&&totals.wins===1)propose("first-win",80,team+" · Erster Sieg der Auswahl","Erster belegter Sieg im gewählten Datenausschnitt, nicht zwingend der Saison.",{type:"result",key:latest.id});
    const before=totals.goalsFor-latest.own,threshold=[100,250,500,1000,2000,3000,4000,5000].filter(n=>before<n&&totals.goalsFor>=n).at(-1);
-   if(distinctDates&&threshold)propose("goals",80,team+" · "+threshold+" Tore erreicht","Kumulierte Tore ausschließlich im gewählten Datenausschnitt: "+totals.goalsFor+".",{type:"count-up",key:""});
+   if(distinctDates&&threshold)propose("goals",80,team+" · "+threshold+" Tore erreicht","Kumulierte Tore ausschließlich im gewählten Datenausschnitt: "+totals.goalsFor+".",{type:"milestone-countup",key:""});
   }
   // Pair identities, not similar club names; no full-history claim.
   const pairs=new Map();
@@ -83,6 +90,12 @@ export function storySuggestions(catalog,rawFilter={},rotation=[],snapshots=[]){
    topics.push({id:teamId+":"+rule+":"+r.id,teamId,team,rule,priority:rule==="lead-changes"?72:90,recommendedSeconds:recommendedFlowSeconds(evidence.flow),headline,detail:r.date+" · "+r.opponent+" · "+r.own+":"+r.other+" · "+facts.maxDeficit+" Tore maximaler Rückstand · "+facts.leadChanges+" Führungswechsel",view:{type:"match-flow",key:r.id},rows:[r],filter:evidence.filter,source:evidence.generatedAt,evidence});
   }
   if(Math.abs(latest.own-latest.other)<=2)propose("close",60,team+" · Enges Spiel",latest.date+" · "+latest.opponent+" · "+latest.own+":"+latest.other+"; maximal zwei Tore Differenz.",{type:"result",key:latest.id});
+  for(const topic of topics.filter(t=>["latest","close"].includes(t.rule))){
+   const evidence=flows.get(latest.id);
+   if(evidence&&JSON.stringify(evidence.rows[0])===JSON.stringify(latest)){
+    topic.view={type:"match-flow",key:latest.id};topic.rows=[latest];topic.evidence=evidence;topic.filter=evidence.filter;topic.source=evidence.generatedAt;topic.recommendedSeconds=recommendedFlowSeconds(evidence.flow);
+   }
+  }
   topics.sort((a,b)=>b.priority-a.priority||a.rule.localeCompare(b.rule));
   const h=history.get(teamId);buckets.push({teamId,team,count:h?.count??0,last:h?.last??0,topics});
  }
