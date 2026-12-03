@@ -35,10 +35,14 @@ export async function start({root=document,packVersion=document.querySelector('m
  const studio=$("editor"),workspace=$("workspace");
  let studioTool="media";
  const settingsPanel=$("studio-settings-panel");settingsPanel.append($("rename-form"),$("production-tools"),$("scene-global-tools"),$("delete-project"));
+ const studioTools=studio.querySelector(".studio-tools");
+ studioTools.append($("studio-settings"),$("studio-advanced"));
+ $("studio-settings").classList.add("studio-utility");
+ $("studio-advanced").classList.add("studio-utility");
  function studioMode(tool){studioTool=tool;studio.dataset.tool=tool;settingsPanel.hidden=tool!=="settings";const names={media:"Medien",draft:"Entwurf",story:"Story Engine",countup:"Spiel-CountUp",wrapped:"SG Wrapped",manual:"Manuelle Statistik",bookends:"Intro / Outro",settings:"Projekteinstellungen",data:"Datenwerkzeuge",scenes:"Szenen verwalten",export:"Export"};$("studio-tool-title").textContent=names[tool]||"Bibliothek";for(const b of studio.querySelectorAll("[data-studio-jump]")){const map={"studio-story":"story","result-countup":"countup","studio-wrapped":"wrapped","studio-manual":"manual","drop-zone":"media","draft-title":"draft","bookends-form":"bookends","production-data":"data"};b.setAttribute("aria-pressed",String(map[b.dataset.studioJump]===tool));}if(["story","countup","wrapped","manual","data"].includes(tool))$("production-data").open=true;}
  function inspectorTab(tab){studio.dataset.inspector=tab;for(const b of studio.querySelectorAll("[data-inspector-tab]"))b.setAttribute("aria-pressed",String(b.dataset.inspectorTab===tab));}
  for(const b of studio.querySelectorAll("[data-inspector-tab]"))b.onclick=()=>inspectorTab(b.dataset.inspectorTab);
- $("studio-settings").onclick=()=>studioMode("settings");$("studio-advanced").onclick=()=>setAdvanced(!advancedMode);$("studio-bookends").onclick=()=>studioMode("bookends");$("studio-scene-list").onclick=()=>studioMode("scenes");$("studio-clear").onclick=()=>$("scenes-clear").click();
+ $("studio-settings").onclick=()=>studioMode("settings");$("studio-advanced").onclick=()=>setAdvanced(!advancedMode);$("studio-settings").textContent="Setup";$("studio-advanced").textContent="Details";$("studio-bookends").onclick=()=>studioMode("bookends");$("studio-scene-list").onclick=()=>studioMode("scenes");$("studio-clear").onclick=()=>$("scenes-clear").click();
  function studioRoute(el){if(!el)return;const id=el.id;if(el.closest("#export-step"))studioMode("export");else if(el.closest("#bookends-form"))studioMode("bookends");else if(el.closest("#studio-settings-panel"))studioMode("settings");else if(el.closest("#studio-story"))studioMode("story");else if(el.closest("#result-countup"))studioMode("countup");else if(el.closest("#studio-wrapped"))studioMode("wrapped");else if(el.closest("#studio-manual"))studioMode("manual");else if(el.closest("#production-data")){if(!["story","countup","wrapped","manual","data"].includes(studioTool))studioMode("story");}else if(el.closest(".draft-panel"))studioMode("draft");else if(el.closest("#production-media"))studioMode("media");else if(id==="scenes"||id==="scenes-title")studioMode("scenes");else if(el.closest("#text-form,#data-text-form"))inspectorTab("text");else if(el.closest("#scene-form"))inspectorTab("scene");}
 
  const studioMediaUrls=new Set();let studioMediaToken=0;
@@ -715,7 +719,7 @@ function dataControls(){
    li.ondrop=e=>{if(!dragged||busy)return;e.preventDefault();$("scenes").classList.remove("scene-drag-active");li.classList.remove("scene-drop");const d=dragged;dragged=null;if(d.revision!==current.revision||d.id===s.id)return;void task(()=>mutateScene(d.id,{type:"move-to",targetId:s.id},"Szene verschoben."));};
   });
   if(p.bookends?.outro)item($("scenes"),"Outro",p.bookends.outro.text+" · "+(p.bookends.outro.frames/FPS).toLocaleString("de-DE")+" s · SG-Layout mit Edo",[button("Outro bearbeiten",()=>{jump("bookends-form");$("outro-text").focus({preventScroll:true});})]);
-  studioTrack(p,t);sceneSettings(sceneId);
+  if(!sceneId&&p.scenes.length)sceneId=p.scenes[0].id;studioTrack(p,t);sceneSettings(sceneId);
  }
  async function save(p,newMedia=new Map(),newDepth=new Map()){$("studio-save-state").textContent="Speichert …";try{current=await saveProject(p,{expectedRevision:current.revision,newMedia,newDepth});previewSeen=false;previewStage=false;render();await refresh();$("studio-save-state").textContent="Lokal gespeichert";}catch(e){$("studio-save-state").textContent="Nicht gespeichert";throw e;}}
  async function createLocal(templateId){const p=createProject({projectId:uid(),title:$("new-title").value.trim(),templateId,seed:crypto.getRandomValues(new Uint32Array(1))[0]});current=await saveProject(p);sceneId=null;$("import-errors").replaceChildren();render();await refresh();status("Projekt lokal angelegt.");}
