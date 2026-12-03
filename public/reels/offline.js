@@ -26,7 +26,31 @@ async function waitInstalled(worker){
 export function attachOffline({task,status,root=document,packVersion}){
  const version=()=>packVersion;
  const text=root.getElementById("offline-state"),button=root.getElementById("offline-action");
- let watched=null,checking=0;
+ const banner=root.getElementById("reel-update-banner"),updateButton=root.getElementById("reel-update-now"),updateStatus=root.getElementById("reel-update-status");
+ let watched=null,checking=0,activating=false;
+ const notify=reg=>{banner.hidden=!(reg?.waiting&&reg.active);};
+ function checkUpdates(){if(navigator.onLine)void registration().then(reg=>{watch(reg);if(reg&&!reg.waiting&&!reg.installing)return reg.update();}).catch(()=>{});}
+ updateButton.onclick=()=>task(async()=>{
+  const reg=await registration(),worker=reg?.waiting;
+  if(!worker){await refresh();return;}
+  if(!navigator.onLine){updateStatus.textContent="Bitte online gehen, um zu aktualisieren.";return;}
+  if(!window.confirm("Reelgenerator jetzt aktualisieren? Gespeicherte Projekte bleiben erhalten. Nicht gespeicherte Eingaben gehen verloren."))return;
+  activating=true;updateStatus.textContent="Aktualisierung wird aktiviert …";
+  let timer,listener;
+  try{
+   await new Promise((resolve,reject)=>{
+    const channel=new MessageChannel();
+    listener=()=>resolve();
+    navigator.serviceWorker.addEventListener("controllerchange",listener,{once:true});
+    timer=setTimeout(()=>{channel.port1.close();reject(Error("Aktualisierung konnte nicht aktiviert werden. Bitte erneut versuchen."));},20000);
+    channel.port1.onmessage=e=>{channel.port1.close();if(e.data?.error)reject(Error(e.data.error));};
+    worker.postMessage({type:"reel-update-activate"},[channel.port2]);
+   });
+   try{sessionStorage.setItem("sghnms-reel-resume-update","1");}catch{}
+   location.reload();
+  }catch(e){updateStatus.textContent=String(e.message||e);activating=false;}
+  finally{clearTimeout(timer);if(listener)navigator.serviceWorker.removeEventListener("controllerchange",listener);}
+ });
  function watch(reg){
   if(!reg||watched===reg)return;watched=reg;
   const observe=w=>{if(w)w.addEventListener("statechange",()=>void refresh());};
@@ -39,7 +63,8 @@ export function attachOffline({task,status,root=document,packVersion}){
    if(version()==="development"){if(ticket===checking)text.textContent="Offline-Paket nicht gebaut. Online-Entwicklungsversion.";return;}
    const reg=await registration();watch(reg);const s=await request();
    if(ticket!==checking)return;
-   if(reg?.waiting&&reg.active){text.textContent="Update bereit · alle Generator-Tabs schließen und neu öffnen. Laufende Produktion bleibt unverändert.";button.textContent="Offline-Status prüfen";return;}
+   notify(reg);
+   if(reg?.waiting&&reg.active){text.textContent="Update bereit · oben manuell aktivieren.";button.textContent="Offline-Status prüfen";return;}
    if(s&&s.version!==version()){text.textContent="Versionswechsel · Reel-Seite neu öffnen, bevor Offlinebetrieb genutzt wird.";button.textContent="Offline-Status prüfen";return;}
    if(s?.complete){text.textContent="Offline-Paket vollständig · "+s.assets+" Ressourcen · "+(s.bytes/1048576).toFixed(2)+" MiB · "+s.version;button.textContent="Updates prüfen";return;}
    if(s?.provisioned){text.textContent="Offline-Paket unvollständig · online reparieren.";button.textContent="Offline-Paket reparieren";return;}
@@ -54,7 +79,7 @@ export function attachOffline({task,status,root=document,packVersion}){
   if(!reg)reg=await navigator.serviceWorker.register(swUrl,{scope,updateViaCache:"none"});
   else if(!reg.installing&&!reg.waiting)await reg.update();
   watch(reg);await waitInstalled(reg.installing||reg.waiting);
-  if(reg.waiting&&reg.active){await refresh();status("Update bereit. Alle Generator-Tabs schließen und neu öffnen.");return;}
+  if(reg.waiting&&reg.active){await refresh();status("Update bereit. Über den Update-Hinweis aktivieren.");return;}
   for(let i=0;i<80;i++){
    const s=await request();
    if(s){
@@ -70,7 +95,9 @@ export function attachOffline({task,status,root=document,packVersion}){
   if(!navigator.storage?.persist)throw Error("Dauerhafter Speicher nicht verfügbar.");
   status(await navigator.storage.persist()?"Dauerhafter Speicher gewährt.":"Browser hat dauerhaften Speicher nicht gewährt. Lokale Projekte können durch den Browser entfernt werden.");
  });
- navigator.serviceWorker?.addEventListener("controllerchange",()=>void refresh());void refresh();
+ navigator.serviceWorker?.addEventListener("controllerchange",()=>{if(!activating)void refresh();});void refresh();
+ window.addEventListener("focus",checkUpdates);window.addEventListener("online",checkUpdates);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkUpdates();});
+ setInterval(()=>{if(document.visibilityState==="visible")checkUpdates();},60000);
  // The shared registration is updated on root navigation by pwa.js; direct Reel entry also checks it.
  if(navigator.onLine)void registration().then(reg=>{if(reg&&!reg.waiting&&!reg.installing)return reg.update();}).catch(()=>{});
 }
