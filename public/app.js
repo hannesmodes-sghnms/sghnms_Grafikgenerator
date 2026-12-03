@@ -1,4 +1,4 @@
-import { BRAND } from "./config.js";
+import { BRAND, TEAM_LABELS, INCLUSION_TEAM_ID } from "./config.js";
 import {
   chunkMatches,
   escapeHtml,
@@ -47,6 +47,11 @@ let dataSet = null;
 let inclusionDataSet = null;
 let logoManifest = { generatedAt: null, clubs: {}, teams: {} };
 const matchOverrides = new Map();
+const editorialMatches = new Map();
+const excludedMatches = new Map();
+let overviewContext = null;
+let bulkExporting = false;
+const editorialKey = (mode, id) => `${mode}:${id}`;
 const INCLUSION_GAMEDAY_OPTION_PREFIX = "inclusion-gameday:";
 const INCLUSION_RESULT_OPTION_PREFIX = "inclusion-result:";
 
@@ -310,6 +315,7 @@ function sponsorSlideCard(format) {
 async function downloadAllSlides(button, { mode, format, from, to }) {
   const originalText = button.textContent;
   button.disabled = true;
+  bulkExporting = true;
 
   try {
     const cards = [...slides.querySelectorAll(".slide-card[data-download-kind]")];
@@ -359,6 +365,7 @@ async function downloadAllSlides(button, { mode, format, from, to }) {
   } finally {
     button.disabled = false;
     button.textContent = originalText;
+    bulkExporting = false;
   }
 }
 
@@ -973,7 +980,7 @@ function renderOverrideRow(match, mode) {
         >
       </label>
 
-      <button class="override-reset" type="button">Zurücksetzen</button>
+      <div class="override-row__actions"><button class="override-reset" type="button">Zurücksetzen</button>${overviewContext ? '<button class="match-remove" type="button">Spiel entfernen</button>' : ""}</div>
     </div>
   `;
 }
@@ -1138,6 +1145,12 @@ function slideCard(slide, mode) {
   });
 
   overridePanel.addEventListener("click", (event) => {
+    const removeButton = event.target.closest(".match-remove");
+    if (removeButton && overviewContext && !bulkExporting) {
+      const id = removeButton.closest(".override-row")?.dataset.matchId;
+      if (id) { excludedMatches.set(editorialKey(mode,id),true); renderOverview(); }
+      return;
+    }
     const resetButton = event.target.closest(".override-reset");
     if (!resetButton) return;
 
@@ -1384,6 +1397,8 @@ form.addEventListener("submit", (event) => {
     to
   );
 
+  if (bulkExporting) return;
+  overviewContext = null;
   slides.innerHTML = "";
 
   if (mode === "single" || mode === "single-result") {
@@ -1460,6 +1475,23 @@ form.addEventListener("submit", (event) => {
     return;
   }
 
+  overviewContext = {mode,format,from,to};
+  renderOverview();
+});
+
+function renderOverview() {
+  if (!overviewContext || bulkExporting) return;
+  const {mode,format,from,to} = overviewContext;
+  const openKeys = new Set([...slides.querySelectorAll(".slide-card")].filter(c=>c.querySelector(".override-panel:not([hidden])")).map(c=>c.dataset.downloadFilename));
+  slides.replaceChildren();
+  const resultMode = mode === "results" || mode === "inclusion-results";
+  const inclusionOnly = mode === "inclusion" || mode === "inclusion-results";
+  const regularMode = resultMode ? "results" : "gameday";
+  const incMode = resultMode ? "inclusion-results" : "inclusion";
+  const sourceFor = (source,renderMode) => matchesInRange([...source,...[...editorialMatches.values()].filter(x=>x.mode===renderMode).map(x=>x.match)],from,to).filter(m=>!excludedMatches.has(editorialKey(renderMode,m.id)));
+  const filteredMatches = sourceFor(dataSet.matches,regularMode);
+  const filteredInclusionMatches = sourceFor(inclusionDataSet?.matches || [],incMode);
+  slides.appendChild(editorialPanel({mode,from,to,resultMode,inclusionOnly,regularMode,incMode}));
   const inclusionRenderMode = mode === "gameday" || mode === "inclusion"
     ? "inclusion"
     : mode === "results" || mode === "inclusion-results"
@@ -1486,7 +1518,9 @@ form.addEventListener("submit", (event) => {
   slides.appendChild(bulkDownloadBar({ mode, format, from, to }));
 
   generatedSlides.forEach(({ slide, renderMode }) => {
-    slides.appendChild(slideCard(slide, renderMode));
+    const card = slideCard(slide, renderMode);
+    slides.appendChild(card);
+    if(openKeys.has(slide.filename)) card.querySelector(".override-toggle").click();
   });
 
   slides.appendChild(sponsorSlideCard(format));
@@ -1498,7 +1532,55 @@ form.addEventListener("submit", (event) => {
     `${generatedSlides.length} ${generatedSlideLabel} + 1 Sponsoren-Slide erzeugt.`,
     "success"
   );
-});
+}
+
+function editorialPanel({mode,from,to,resultMode,inclusionOnly,regularMode,incMode}) {
+  const panel=document.createElement("details");
+  panel.className="editorial-panel";
+  panel.open=true;
+  const teams=Object.entries(TEAM_LABELS).filter(([id])=>!inclusionOnly||id===INCLUSION_TEAM_ID);
+  const modes=inclusionOnly?[incMode]:[regularMode,incMode];
+  const removed=[...excludedMatches.keys()].filter(k=>modes.some(m=>k.startsWith(m+":"))).map(k=>{
+    const i=k.indexOf(":"),renderMode=k.slice(0,i),id=k.slice(i+1);
+    const match=[...(renderMode.startsWith("inclusion")?inclusionDataSet?.matches||[]:dataSet.matches),...Array.from(editorialMatches.values()).filter(x=>x.mode===renderMode).map(x=>x.match)].find(m=>String(m.id)===id&&m.date>=from&&m.date<=to);
+    return match?{k,match}:null;
+  }).filter(Boolean);
+  panel.innerHTML=`<summary>Spiele bearbeiten · manuell hinzufügen / entfernte Spiele wiederherstellen</summary>
+  <p>Nur für diese Grafik-Auswahl. Offizielle Spieldaten bleiben unverändert. Änderungen gelten bis zum Neuladen der Seite.</p>
+  <form class="editorial-form">
+    <label>Mannschaft<select name="team" required>${teams.map(([id,label])=>`<option value="${escapeHtml(id)}">${escapeHtml(label)}</option>`).join("")}</select></label>
+    <label>Gegner<input name="opponent" required maxlength="100"></label>
+    <label>Datum<input name="date" type="date" min="${escapeHtml(from)}" max="${escapeHtml(to)}" value="${escapeHtml(from)}" required></label>
+    <label>Heim / Auswärts<select name="side"><option value="home">Heim</option><option value="away">Auswärts</option></select></label>
+    <label>Halle<input name="venue" maxlength="100"></label>
+    ${resultMode?'<label>Ergebnis (SG : Gegner)<input name="score" required placeholder="24:25" pattern="[0-9]{1,3} *: *[0-9]{1,3}"></label><label>Uhrzeit (optional)<input name="time" type="time"></label>':'<label>Uhrzeit<input name="time" type="time" required></label>'}
+    <button type="submit">Spiel hinzufügen</button>
+  </form>
+  <div class="editorial-removed">${removed.map(({k,match},i)=>`<div><span>${escapeHtml(ownTeam(match)?.teamLabel)} – ${escapeHtml(ownTeam(match)?.opponent?.name)} · ${escapeHtml(match.date)}</span> <button type="button" data-restore="${i}">Wiederherstellen</button></div>`).join("")}</div>`;
+  panel.querySelector(".editorial-form").addEventListener("submit",event=>{
+    event.preventDefault();
+    if(bulkExporting)return;
+    const f=new FormData(event.currentTarget),team=String(f.get("team")),opponent=String(f.get("opponent")).trim(),date=String(f.get("date")),venue=String(f.get("venue")).trim(),home=f.get("side")==="home";
+    if(!TEAM_LABELS[team]||!opponent||date<from||date>to||!/^\d{4}-\d{2}-\d{2}$/.test(date))return;
+    if((home||team===INCLUSION_TEAM_ID)&&!venue){setStatus("Bitte die Halle angeben.","error");return;}
+    const score=resultMode?parseScoreOverride(f.get("score")):null;
+    if(resultMode&&!score)return;
+    const time=String(f.get("time") || (resultMode?"00:00":""));
+    if(!/^\d{2}:\d{2}$/.test(time))return;
+    const own={id:team,name:BRAND.clubName},other={id:null,name:opponent},day=new Date(date+"T12:00:00"),id="manual-"+crypto.randomUUID();
+    const match={id,date,time,weekday:new Intl.DateTimeFormat("de-DE",{weekday:"long"}).format(day),dateText:new Intl.DateTimeFormat("de-DE",{day:"2-digit",month:"2-digit",year:"numeric"}).format(day),venue:{name:venue},home:home?own:other,away:home?other:own,result:{home:score?(home?score.first:score.second):null,away:score?(home?score.second:score.first):null},status:{finished:resultMode,live:false}};
+    editorialMatches.set(id,{mode:team===INCLUSION_TEAM_ID?incMode:regularMode,match});
+    renderOverview();
+  });
+  panel.addEventListener("click",event=>{
+    const button=event.target.closest("[data-restore]");
+    if(!button||bulkExporting)return;
+    const row=removed[Number(button.dataset.restore)];
+    if(row){excludedMatches.delete(row.k);renderOverview();}
+  });
+  return panel;
+}
+
 
 modeInput.addEventListener("change", refreshSingleMatchOptions);
 fromInput.addEventListener("change", refreshSingleMatchOptions);
