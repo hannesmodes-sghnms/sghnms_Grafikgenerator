@@ -10,6 +10,8 @@ function routeFor(selector=""){
  if(/#studio-advanced\b/.test(s))return "advanced";
  if(/#(?:studio-settings\b|production-tools\b|studio-settings-panel\b|rename\b|save-title\b|preset-|timing-|global-motion\b|global-motion-save\b|motion-regenerate\b|transition-regenerate\b|staging-regenerate\b|arrangement-regenerate\b|smart-crop-|depth-prepare\b|depth-cancel\b|batch-|history-target\b|history-jump\b|delete-project\b)/.test(s))return "settings";
  if(/#(?:media\b|files\b|drop-zone\b|photo-|annotation-target\b|annotation-team\b|annotation-caption\b|annotation-save\b)/.test(s))return "media";
+ if(/\.studio-create-choice\b/.test(s))return "create-hub";
+ if(/\.studio-data-nav\b/.test(s))return "data-nav";
  if(/#draft-/.test(s))return "draft";
  if(/#story-/.test(s))return "story";
  if(/#result-countup/.test(s))return "countup";
@@ -69,6 +71,8 @@ async function ensureRoute(scope,hint){
  if(hint==="export")return primary("export");
  if(hint==="preview")return primary("preview");
  if(hint==="scenes")return primary("scenes");
+ if(hint==="create-hub")return primary("create");
+ if(hint==="data-nav")return create("story");
  if(hint==="bookends")return create("bookends");
  if(hint==="settings"){
   const settings=scope.locator("#studio-settings");
