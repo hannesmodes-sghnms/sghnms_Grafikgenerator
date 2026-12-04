@@ -42,25 +42,30 @@ async function ensureRoute(scope,hint){
  if(!hint)return;
  const click=async selector=>{
   const nav=scope.locator(selector);
-  if(await nav.count()&&await nav.first().isVisible())await nav.first().click();
+  if(await nav.count()&&await nav.first().isVisible()){await nav.first().click();return true;}
+  return false;
+ };
+ const create=async tool=>{
+  await click('.studio-tools [data-primary-tool="create"]');
+  return click('.studio-create-choice[data-create-tool="'+tool+'"]');
+ };
+ const dataTool=async tool=>{
+  await create("story");
+  return click('.studio-data-nav [data-data-tool="'+tool+'"]');
  };
  if(hint==="projects")return click("#studio-projects");
- if(hint==="export")return click("#studio-export");
- if(hint==="preview")return click("#studio-scene-list");
- if(hint==="scenes")return click("#studio-scene-list");
- if(hint==="bookends")return click("#studio-bookends");
+ if(hint==="export")return click('.studio-tools [data-primary-tool="export"]');
+ if(hint==="preview")return click('.studio-tools [data-primary-tool="preview"]');
+ if(hint==="scenes")return click('.studio-tools [data-primary-tool="scenes"]');
+ if(hint==="bookends")return create("bookends");
  if(hint==="settings")return click("#studio-settings");
- if(hint==="media")return click('.studio-tools [data-studio-jump="drop-zone"]');
- if(hint==="draft")return click('.studio-tools [data-studio-jump="draft-title"]');
- if(hint==="story")return click('.studio-tools [data-studio-jump="studio-story"]');
- if(hint==="countup")return click('.studio-tools [data-studio-jump="result-countup"]');
- if(hint==="wrapped")return click('.studio-tools [data-studio-jump="studio-wrapped"]');
- if(hint==="manual")return click('.studio-tools [data-studio-jump="studio-manual"]');
- if(hint==="data"){
-  const detail=scope.locator("#studio-data-tools");
-  if(await detail.count()&&await detail.first().isVisible())return detail.first().click();
-  return click('.studio-tools [data-studio-jump="studio-story"]');
- }
+ if(hint==="media")return create("media");
+ if(hint==="draft")return create("draft");
+ if(hint==="story")return create("story");
+ if(hint==="countup")return dataTool("countup");
+ if(hint==="wrapped")return dataTool("wrapped");
+ if(hint==="manual")return dataTool("manual");
+ if(hint==="data")return create("story");
  if(hint==="text")return click('[data-inspector-tab="text"]');
  if(hint==="design")return click('[data-inspector-tab="design"]');
  if(hint==="scene")return click('[data-inspector-tab="scene"]');
