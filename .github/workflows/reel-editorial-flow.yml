@@ -1,7 +1,7 @@
 name: Reel editorial score checkpoints
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feat/reel-ux-overhaul]
     paths:
       - 'public/reels/engine/match-flow.js'
       - 'public/reels/engine/data-render.js'
