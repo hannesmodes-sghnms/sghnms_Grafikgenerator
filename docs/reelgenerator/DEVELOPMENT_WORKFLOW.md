@@ -48,8 +48,3 @@ Owner replied “ok, weiter” to the conditional Phase 3 acceptance recommendat
 Owner explicitly authorized Phase 5 on 2026-11-30 (“Ok, Start Phase 5”). Scope is PRODUCT_SPECIFICATION Block 7 / Roadmap Phase 5 only: complete agreed 3D motions, corrections, suggestions and device-dependent optimization where not already delivered. Preserve exact ?reel=true, existing graphics default, local-only depth processing and all privacy/data gates. Physical-device/Instagram gates remain separate; this authorization does not start Phase 6 or public release.
 
 
-## Temporary Reel Studio UX integration branch (owner decision 2026-12-04)
-
-For the approved UX overhaul only, use `feat/reel-ux-overhaul` as a temporary integration branch. P0, P1 and P2 are developed on separate short-lived branches and merged by PR into this integration branch. All relevant PR workflows must run for both `main` and `feat/reel-ux-overhaul`; the static CI contract in `scripts/verify-reel-ux-ci.cjs` enforces that coverage.
-
-No GitHub Pages production deployment may originate from the integration branch. The final integration PR to `main` is created/merged only after P0–P2 are integrated and the combined fast QA, application, PWA, audio, graphics isolation and first-time UX browser evidence are green on the exact integration head. This is a temporary delivery exception, not a permanent preview branch.
