@@ -7,7 +7,7 @@ function routeFor(selector=""){
  if(/#(?:preview(?:-|\b)|safe-zone\b|cover-frame\b|cover-(?:text|font|x|y|size|design-|preview\b))/.test(s))return "preview";
  if(/#(?:scenes\b|scene-workflow-marker\b)/.test(s))return "scenes";
  if(/#(?:bookends-|intro-|outro-)/.test(s))return "bookends";
- if(/#(?:production-tools\b|studio-settings-panel\b|rename\b|save-title\b|preset-|timing-|global-motion\b|global-motion-save\b|motion-regenerate\b|transition-regenerate\b|staging-regenerate\b|arrangement-regenerate\b|smart-crop-|depth-prepare\b|depth-cancel\b|batch-|history-target\b|history-jump\b|delete-project\b)/.test(s))return "settings";
+ if(/#(?:studio-settings\b|studio-advanced\b|production-tools\b|studio-settings-panel\b|rename\b|save-title\b|preset-|timing-|global-motion\b|global-motion-save\b|motion-regenerate\b|transition-regenerate\b|staging-regenerate\b|arrangement-regenerate\b|smart-crop-|depth-prepare\b|depth-cancel\b|batch-|history-target\b|history-jump\b|delete-project\b)/.test(s))return "settings";
  if(/#(?:media\b|files\b|drop-zone\b|photo-|annotation-target\b|annotation-team\b|annotation-caption\b|annotation-save\b)/.test(s))return "media";
  if(/#draft-/.test(s))return "draft";
  if(/#story-/.test(s))return "story";
@@ -58,7 +58,11 @@ async function ensureRoute(scope,hint){
  if(hint==="preview")return click('.studio-tools [data-primary-tool="preview"]');
  if(hint==="scenes")return click('.studio-tools [data-primary-tool="scenes"]');
  if(hint==="bookends")return create("bookends");
- if(hint==="settings")return click("#studio-settings");
+ if(hint==="settings"){
+  const settings=scope.locator("#studio-settings");
+  if(await settings.count()&&!await settings.first().isVisible())await click(".studio-utility-menu>summary");
+  return click("#studio-settings");
+ }
  if(hint==="media")return create("media");
  if(hint==="draft")return create("draft");
  if(hint==="story")return create("story");
