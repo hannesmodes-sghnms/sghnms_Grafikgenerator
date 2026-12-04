@@ -57,7 +57,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  createPanel.append(createIntro,createChoices);library.append(createPanel);
  const dataPanel=$("production-data"),dataBody=dataPanel.querySelector(".data-panel-body"),dataNav=document.createElement("nav");
  dataNav.className="studio-data-nav";dataNav.setAttribute("aria-label","Datenstory auswählen");
- for(const [tool,label] of [["story","Vorschläge"],["countup","Spielverlauf"],["wrapped","Rückblick"],["manual","Eigene Zahl"]]){const b=document.createElement("button");b.type="button";b.dataset.dataTool=tool;b.textContent=label;b.onclick=()=>studioMode(tool);dataNav.append(b);}
+ for(const [tool,label] of [["story","Vorschläge"],["countup","Spielverlauf"],["wrapped","Rückblick"],["manual","Eigene Zahl"],["data","Diagnose"]]){const b=document.createElement("button");b.type="button";b.dataset.dataTool=tool;b.textContent=label;if(tool==="data")b.classList.add("advanced-only");b.onclick=()=>studioMode(tool);dataNav.append(b);}
  dataBody.prepend(dataNav);
  for(const old of legacyTools)old.remove();
  const historyQuick=studio.querySelector(".history-quick"),historyUndo=$("history-undo"),historyRedo=$("history-redo");
