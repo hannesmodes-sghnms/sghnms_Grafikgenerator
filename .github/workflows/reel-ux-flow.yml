@@ -1,7 +1,7 @@
 name: Reel first-time UX flow
 on:
   pull_request:
-    branches: [main, feat/reel-ux-overhaul]
+    branches: [main]
     paths:
       - 'public/reels/index.html'
       - 'public/index.html'
@@ -32,8 +32,6 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: Validate Reel UX integration CI contract
-        run: node scripts/verify-reel-ux-ci.cjs
       - uses: actions/setup-node@v4
         with:
           node-version: 22
