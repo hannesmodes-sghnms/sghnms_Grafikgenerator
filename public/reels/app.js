@@ -743,7 +743,7 @@ function dataControls(){
   if(!sceneId&&p.scenes.length)sceneId=p.scenes[0].id;
    p.scenes.forEach((s,i)=>{
    const action=(label,a,message,cls="")=>button(label,()=>task(()=>mutateScene(s.id,a,message)),cls);
-   const primaryLabel=s.trim?"Ausschnitt":s.dataView?"Visualisierung":"Bild & Bewegung";
+   const primaryLabel=s.trim?"Ausschnitt wählen":s.dataView?"Visualisierung":"Bild & Bewegung";
    const primaryActions=[button(primaryLabel,()=>openSceneEditor(s.id,s.trim?"trim":"scene"),"scene-primary"),button(s.dataView?"Beschriftung":"Text",()=>{if(!busy){sceneSettings(s.id);if(s.dataView){jump("data-text-form");$("data-text-value").focus({preventScroll:true});setMobilePanel("edit");}else{$("text-select").value="new";fillText();jump("text-form");$("text-value").focus({preventScroll:true});setMobilePanel("edit");}}},"scene-text")];
    const menuActions=[];
    if(i>0)menuActions.push(action("Nach oben",{type:"move",delta:-1},"Szene verschoben."));
@@ -753,7 +753,7 @@ function dataControls(){
     action(s.locked?"Entsperren":"Sperren",{type:"lock"},"Szenensperre gespeichert."),
     action("Szene entfernen",{type:"remove"},"Szene entfernt. Originalmedium bleibt erhalten.","danger"));
    const names=s.dataView?DATA_VIEWS[s.dataView.type]:s.mediaRefs.map(id=>{const n=p.media.findIndex(m=>m.id===id);return (p.media[n].kind==="image"?"Foto ":"Video ")+(n+1);}).join(", ");
-   const seconds=(s.durationFrames/30).toLocaleString("de-DE",{maximumFractionDigits:1}),clip=s.trim?" · "+clipClock(s.trim.startFrame)+"–"+clipClock(s.trim.endFrameExclusive)+(s.originalAudioEnabled?" · Ton":""):"";
+   const seconds=(s.durationFrames/30).toLocaleString("de-DE",{maximumFractionDigits:1}),clip=s.trim?" · Ausschnitt "+clipClock(s.trim.startFrame)+"–"+clipClock(s.trim.endFrameExclusive)+(s.originalAudioEnabled?" · Ton":""):"";
     const flow=s.dataView?.type==="match-flow"?(s.dataView.snapshot?.flow??p.dataSnapshot?.flow):null,flowShort=s.enabled&&!!flow&&flow.matchId===s.dataView?.key&&s.durationFrames/FPS<minimumReadableFlowSeconds(flow);
    const li=item($("scenes"),"Szene "+(i+1)+(s.enabled?"":" · deaktiviert")+(s.locked?" · gesperrt":""),names+" · "+seconds+" s"+(flowShort?" · ZU KURZ FÜR EXPORT":"")+clip,primaryActions);
    li.dataset.sceneId=s.id;li.classList.toggle("scene-selected",s.id===sceneId);
