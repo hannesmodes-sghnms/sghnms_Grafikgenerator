@@ -151,7 +151,7 @@ async function main(){
  // the target into view after starting a drag can move it under the cursor.
  await p.setViewportSize({width:1280,height:1400});const movedId=exchanged.project.scenes[2].id;
  const sourceGrip=studioLocator(p,"#scenes li").nth(2).locator(".scene-grip"),targetGrip=studioLocator(p,"#scenes li").first().locator(".scene-grip");
- await p.locator("#studio-scene-list").click();await studioLocator(p,"#scenes").evaluate(el=>el.scrollIntoView({block:"start",behavior:"instant"}));
+ await studioLocator(p,'.studio-tools [data-primary-tool="scenes"]').click();await studioLocator(p,"#scenes").evaluate(el=>el.scrollIntoView({block:"start",behavior:"instant"}));
  await p.evaluate(()=>{window.__sceneDragTrace=[];const list=document.getElementById("scenes");for(const type of ["dragstart","dragenter","dragover","drop","dragend"])list.addEventListener(type,e=>{if(window.__sceneDragTrace.length<60)window.__sceneDragTrace.push({type,target:e.target.className,prevented:e.defaultPrevented,active:list.classList.contains("scene-drag-active")});});});
  const src=await sourceGrip.boundingBox(),dst=await targetGrip.boundingBox();assert.ok(src&&dst&&src.y>=0&&dst.y>=0&&src.y+src.height<1400&&dst.y+dst.height<1400,"Both grips visible");
  const sx=src.x+Math.min(50,src.width/2),sy=src.y+src.height/2,dx=dst.x+Math.min(50,dst.width/2),dy=dst.y+dst.height/2;
@@ -571,7 +571,7 @@ async function main(){
   await studioLocator(p,"#new-title").fill("Verified Flow CI");await studioLocator(p,"#template").selectOption("data-motion");await studioLocator(p,"#create-project").click();await p.waitForFunction(()=>document.getElementById("project-title").textContent==="Verified Flow CI"&&!document.getElementById("files").disabled);
   await studioLocator(p,"#data-refresh").click();await p.waitForFunction(()=>document.getElementById("data-source").textContent.startsWith("Aktuell geladen")&&!document.getElementById("data-refresh").disabled);
   await studioLocator(p,"#data-group").selectOption("");await studioLocator(p,"#data-period").selectOption("free");await studioLocator(p,"#data-from").fill("");await studioLocator(p,"#data-to").fill("");
-  await studioLocator(p,"#result-countup-match").selectOption("1");assert.equal(await studioLocator(p,"#scenes li").count(),0);
+  await studioLocator(p,'.studio-data-nav [data-data-tool="countup"]').click();assert.equal(await studioLocator(p,"#result-countup").isVisible(),true);await studioLocator(p,"#result-countup-match").selectOption("1");assert.equal(await studioLocator(p,"#scenes li").count(),0);
   await studioLocator(p,"#result-countup-add").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Spiel-CountUp mit echten Torzeiten und Zeitmarken hinzugefügt."&&!document.getElementById("files").disabled);
   const readFlowProject=()=>p.evaluate(async()=>{const api=await import("/reels/storage/projects.js");const row=(await api.listProjects()).find(x=>x.title==="Verified Flow CI");return api.getProject(row.projectId);});
   const flowSaved=await readFlowProject();assert.equal(flowSaved.project.scenes[0].dataView.type,"match-flow");assert.equal(flowSaved.project.scenes[0].dataView.snapshot.flow.goals.length,3);assert.ok(!JSON.stringify(flowSaved).includes("not stored"));
