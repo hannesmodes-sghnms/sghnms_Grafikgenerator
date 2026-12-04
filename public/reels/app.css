@@ -763,3 +763,60 @@
   bottom:auto!important;
  }
 }
+
+/* Timeline is now track-only; scene management lives in the tool rail. */
+@media(min-width:1021px){
+ #workspace[data-studio-open=true] .studio-timeline{
+  grid-template-columns:auto minmax(0,1fr) auto;
+  grid-template-rows:24px 54px;
+  height:96px;
+  max-height:96px;
+  overflow:hidden;
+ }
+ #workspace[data-studio-open=true] .studio-timeline>.studio-panel-label,
+ #workspace[data-studio-open=true] .studio-timeline>.history-quick{
+  position:relative;
+  z-index:3;
+ }
+ #workspace[data-studio-open=true] .studio-track-actions{
+  grid-column:2;
+  grid-row:1;
+  position:relative;
+  z-index:3;
+  min-height:0;
+  overflow:hidden;
+ }
+ #workspace[data-studio-open=true] .studio-track-actions #studio-bookends,
+ #workspace[data-studio-open=true] .studio-track-actions #studio-scene-list{display:none!important}
+ #workspace[data-studio-open=true] .studio-track-wrap{
+  grid-column:1/-1;
+  grid-row:2;
+  position:relative;
+  z-index:1;
+  height:54px;
+  min-height:54px;
+  max-height:54px;
+  box-sizing:border-box;
+  overflow:hidden;
+ }
+ #workspace[data-studio-open=true] .studio-track{
+  height:34px;
+  min-height:34px;
+  max-height:34px;
+  overflow-x:auto;
+  overflow-y:hidden;
+ }
+ #workspace[data-studio-open=true] .studio-clip{
+  min-height:34px;
+  height:34px;
+  padding:3px 6px;
+ }
+ #workspace[data-studio-open=true] #studio-seek{
+  display:block;
+  height:12px;
+  min-height:12px;
+  margin:2px 0 0;
+ }
+ #workspace[data-studio-open=true] .studio-tools #studio-scene-list,
+ #workspace[data-studio-open=true] .studio-tools #studio-bookends{display:block!important}
+}
