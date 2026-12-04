@@ -708,3 +708,58 @@
  font-weight:700;
  text-decoration:none;
 }
+
+/* Keep legacy management forms out of the timeline: they are contextual library panels. */
+@media(min-width:1021px){
+ #workspace[data-studio-open=true] .studio-library>.studio-context-panel{
+  grid-column:2;
+  grid-row:2;
+  min-width:0;
+  min-height:0;
+  max-height:none;
+  margin:0;
+  padding:12px 14px 16px;
+  overflow:auto;
+  border:0;
+  border-radius:0;
+  background:#151f2d;
+ }
+ #workspace[data-studio-open=true] .studio-library>.studio-context-panel[hidden]{display:none!important}
+ #workspace[data-studio-open=true] #studio-scenes-panel #scenes{
+  display:grid;
+  grid-template-columns:1fr;
+  gap:8px;
+  margin:0;
+  overflow:visible;
+ }
+ #workspace[data-studio-open=true] #studio-scenes-panel #scenes li{
+  min-width:0;
+  max-width:100%;
+ }
+ #workspace[data-studio-open=true] #studio-scenes-panel #scenes-title{
+  display:block;
+  margin:0 0 10px;
+ }
+ #workspace[data-studio-open=true] #studio-bookends-panel #bookends-form{
+  display:grid;
+  margin:0;
+ }
+ #workspace[data-studio-open=true] .studio-timeline{
+  height:96px;
+  max-height:96px;
+ }
+}
+@media(max-width:1020px){
+ #workspace[data-studio-open=true] .studio-library>.studio-context-panel{
+  display:block;
+  min-width:0;
+  margin:0;
+  padding:10px 0 0;
+  overflow:visible;
+ }
+ #workspace[data-studio-open=true] .studio-library>.studio-context-panel[hidden]{display:none!important}
+ #workspace[data-studio-open=true] .studio-mobile-nav{
+  position:static!important;
+  bottom:auto!important;
+ }
+}
