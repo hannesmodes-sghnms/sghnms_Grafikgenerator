@@ -193,7 +193,7 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
   state.points.forEach((p,i)=>{if(i)line(x(i-1),y(state.points[i-1].value),x(i),y(p.value),WHITE);dot(x(i),y(p.value),p.value>=0?GREEN:RED);});
   const last=state.points.at(-1);text(last.date+" · "+last.label,72,1390,40,MUTED);text((last.value>0?"+":"")+last.value,1008,1390,60,WHITE,170,"right");
  }else if(type==="standings-line"){
-  const s=model.standing,left=144,right=930,top=710,bottom=1450,final=!!state.final,span=Math.max(1,s.lastDay-s.firstDay);
+  const s=model.standing,left=144,right=930,top=790,bottom=1470,final=!!state.final,span=Math.max(1,s.lastDay-s.firstDay);
   const x=day=>left+(day-s.firstDay)/span*(right-left);
   const y=rank=>top+(rank-1)*(bottom-top)/Math.max(1,s.teamCount-1);
   const current=state.current,own=String(s.teamId),first=s.points[0]?.position??current.position,change=first-current.position;
@@ -202,9 +202,9 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
   text(current.points+" PUNKTE",970,608,66,WHITE,420,"right","standing-points");
   if(first!==current.position){
    const movement=Math.abs(change)+" "+(Math.abs(change)===1?"PLATZ":"PLÄTZE")+" "+(change>0?"GUTGEMACHT":"VERLOREN");
-   text("START PLATZ "+first,72,660,34,MUTED,310,"left","standing-start");
-   text(movement,970,660,52,change>0?GREEN:RED,620,"right","standing-change");
-  }else text("START UND AKTUELL · PLATZ "+current.position,72,660,38,MUTED,860,"left","standing-change");
+   text("START PLATZ "+first,72,670,34,MUTED,310,"left","standing-start");
+   text(movement,72,732,50,change>0?GREEN:RED,880,"left","standing-change");
+  }else text("START UND AKTUELL · PLATZ "+current.position,72,700,40,MUTED,860,"left","standing-change");
   // Actual published positions are discrete states: horizontal holds and
   // vertical rank changes, never Bézier interpolation or invented rounds.
   for(let rank=1;rank<=s.teamCount;rank++){
@@ -251,12 +251,12 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
    }
   }
   const ticks=[s.firstDay,s.firstDay+Math.round(span/2),s.lastDay];
-  for(const d of [...new Set(ticks)])text(shortDate(dayISO(d)),x(d),1505,35,MUTED,130,"center");
+  for(const d of [...new Set(ticks)])text(shortDate(dayISO(d)),x(d),1525,35,MUTED,130,"center");
   if(final){
    const last=s.points.at(-1)?.position??current.position,delta=first-last;
    const summary=delta>0?(Math.abs(delta)+" "+(Math.abs(delta)===1?"PLATZ":"PLÄTZE")+" GUTGEMACHT"):delta<0?(Math.abs(delta)+" "+(Math.abs(delta)===1?"PLATZ":"PLÄTZE")+" VERLOREN"):"PLATZ "+last+" BESTÄTIGT";
-   text(first===last?"PLATZ "+last:"VON "+first+" AUF "+last,72,1580,78,WHITE,500,"left","standing-final-ranks");
-   text(summary,72,1655,54,delta>0?GREEN:delta<0?RED:WHITE,900,"left","standing-final");
+   text(first===last?"PLATZ "+last:"VON "+first+" AUF "+last,72,1600,78,WHITE,500,"left","standing-final-ranks");
+   text(summary,72,1675,54,delta>0?GREEN:delta<0?RED:WHITE,900,"left","standing-final");
   }
  }else if(type==="standings-table"){
   text(model.standing.phaseName,72,520,48,MUTED);text("DATUM",90,625,40,MUTED);text("PLATZ",460,625,40,MUTED);text("PUNKTE",990,625,40,MUTED,180,"right");
