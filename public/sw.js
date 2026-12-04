@@ -10,6 +10,7 @@ const APP_SHELL = [
   "./",
   "./index.html",
   "./styles.css",
+  "./root-entry.js",
   "./app.js",
   "./story-format.js",
   "./pwa.js",
@@ -72,7 +73,7 @@ async function previouslyProvisioned(){
  }
  return false;
 }
-// A flagged root may host a Reel editor, even if the graphics tab is selected.
+// A flagged root is a dedicated Reel Studio page and shares this worker with graphics.
  // Treat it conservatively as a production window, including older clients.
 async function canAutoActivateGraphics(){
  const windows=await self.clients.matchAll({type:"window",includeUncontrolled:true});

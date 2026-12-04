@@ -69,72 +69,7 @@
     <section id="slides" class="slides"></section>
   </main>
 
-  <script>
-    // Exact opt-in. Graphics default; mount the real Reel editor only on deliberate tab selection.
-    (() => {
-      const flags = new URLSearchParams(location.search).getAll("reel");
-      if (flags.length !== 1 || flags[0] !== "true") return;
-      const main = document.querySelector("main.page");
-      const graphics = Array.from(main.children).filter(el => !el.matches(".hero"));
-      const style = document.createElement("style");
-      style.textContent = "#reel-entry{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px}#reel-entry button{font:inherit;font-weight:800;min-height:44px;padding:8px 18px;border:1px solid #cbd3df;border-radius:10px;background:white;color:#00103a;cursor:pointer}#reel-entry button[aria-pressed=true]{background:#00103a;color:white}#reel-panel[hidden]{display:none}#reel-editor-host{min-width:0}#reel-panel details{margin-top:16px}#reel-panel h2{margin-top:0}#reel-panel p{line-height:1.5}#reel-panel ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;list-style:none;padding:0}#reel-panel a{display:block;color:#00103a;border:1px solid #cbd3df;border-radius:10px;padding:14px;text-decoration:none;font-weight:800}#reel-panel a:hover,#reel-panel a:focus-visible{background:#e8eef8}#reel-panel small{display:block;font-weight:400;color:#5d6678;margin-top:4px}";
-      document.head.append(style);
-      const nav = document.createElement("nav");
-      nav.id = "reel-entry";
-      nav.setAttribute("aria-label","Generator auswählen");
-      const button = (label,id) => {const e=document.createElement("button");e.type="button";e.id=id;e.textContent=label;nav.append(e);return e;};
-      const g = button("Grafiken","graphics-tab"), r = button("Reel","reel-tab");
-      const panel = document.createElement("section");
-      panel.id="reel-panel";panel.className="controls-card";panel.hidden=true;panel.setAttribute("aria-labelledby","reel-heading");
-      const heading=document.createElement("h2");heading.id="reel-heading";heading.textContent="Reelgenerator";
-      const intro=document.createElement("p");intro.textContent="Lokale Reel-Projekte · interne Vorschau";
-      const list=document.createElement("ul");
-      const labs=[
-        ["Offline-Paket & lokale Projekte","offline/?reel=true","Zuerst bereitstellen; gespeicherte Projekte und Offlinebetrieb testen."],
-        ["15-/30-Sekunden-Referenzbenchmark","offline/reference.html?reel=true","12 Fotos, 2 Clips, KI, Parallax, Ergebnis und Export."],
-        ["Encoding","encoding/?reel=true","HEVC und ausdrücklich gewähltes AVC."],
-        ["Medienkompatibilität","compat/?reel=true","Native HEIC-/HEIF- und MOV-/MP4-Prüfung."],
-        ["Mixed Media & Originalton","mixed/?reel=true","Trimmen, AAC und Audio-/Videosynchronität."],
-        ["Smart Crop","crop/?reel=true","Personenerkennung und Gruppenzuschnitt."],
-        ["Cinematic Parallax","depth/?reel=true","Tiefenmodell, Slide, Crane und Dolly."],
-        ["Ergebnisanimation","data/?reel=true","Bestehende öffentliche Mannschaftsergebnisse."],
-        ["Instagram-Referenz","instagram/?reel=true","Exportprofile, Cover und Safe-Zone-Vorschau."]
-      ];
-      for(const [label,path,description] of labs){const li=document.createElement("li"),a=document.createElement("a"),small=document.createElement("small");a.href="./reel-poc/"+path;a.textContent=label;small.textContent=description;a.append(small);li.append(a);list.append(li);}
-      const editor=document.createElement("div");editor.id="reel-editor-host";
-      const loadStatus=document.createElement("p");loadStatus.id="reel-load-status";loadStatus.setAttribute("role","status");
-      const retry=document.createElement("button");retry.type="button";retry.textContent="Reel-Editor erneut laden";retry.hidden=true;
-      const diagnostics=document.createElement("details"),summary=document.createElement("summary");summary.textContent="Technische PoCs (Entwicklung)";diagnostics.append(summary,list);
-      panel.append(heading,intro,loadStatus,retry,editor,diagnostics);
-      let mounted=false,loading=null;
-      async function loadEditor(){
-        if(mounted||loading)return loading;
-        retry.hidden=true;loadStatus.textContent="Reel-Editor wird geladen …";
-        loading=(async()=>{try{
-          const {mount}=await import("./reels/mount.js");
-          await mount(panel.querySelector("#reel-editor-host"));mounted=true;loadStatus.textContent="";
-        }catch(e){
-          const replacement=document.createElement("div");replacement.id="reel-editor-host";panel.querySelector("#reel-editor-host").replaceWith(replacement);
-          loadStatus.textContent="Reel-Editor konnte nicht geladen werden. Online neu öffnen oder erneut versuchen.";retry.hidden=false;
-        }finally{loading=null;}})();return loading;
-      }
-      retry.addEventListener("click",loadEditor);
-      main.querySelector(".hero").after(nav,panel);
-      const saved = new Map();
-      function select(reel){
-        g.setAttribute("aria-pressed",String(!reel));r.setAttribute("aria-pressed",String(reel));r.setAttribute("aria-controls","reel-panel");
-        panel.hidden=!reel;
-        for(const el of graphics){
-          if(reel){if(!saved.has(el))saved.set(el,el.style.display);el.style.display="none";}
-          else if(saved.has(el)){el.style.display=saved.get(el);saved.delete(el);}
-        }
-      }
-      g.addEventListener("click",()=>select(false));r.addEventListener("click",()=>{select(true);void loadEditor();});select(false);
-      try{if(sessionStorage.getItem("sghnms-reel-resume-update")==="1"){sessionStorage.removeItem("sghnms-reel-resume-update");select(true);void loadEditor();}}catch{}
-    })();
-  </script>
-  <script type="module" src="./app.js"></script>
-  <script type="module" src="./story-format.js"></script>
   <script type="module" src="./pwa.js"></script>
+  <script type="module" src="./root-entry.js"></script>
 </body>
 </html>

@@ -129,7 +129,7 @@ async function main(){
   await studioLocator(p,"#export-avc").click();await p.waitForFunction(()=>!document.getElementById("export-avc").disabled,{},{timeout:180000});const run=JSON.parse(await studioLocator(p,"#export-report").textContent());assert.equal(run.status,"deterministic-output",run.error);assert.equal(run.track.packetCount,150);assert.equal(run.videoFrames,60);
   const q=p.waitForEvent("download");await studioLocator(p,"#export-download").click();const mp4=path.join(tmp,"offline.mp4");await(await q).saveAs(mp4);const stream=JSON.parse(execFileSync("ffprobe",["-v","error","-count_frames","-show_streams","-of","json",mp4],{encoding:"utf8"})).streams[0];assert.equal(stream.codec_name,"h264");assert.equal(stream.nb_read_frames,"150");assert.equal(stream.width,1080);assert.equal(stream.height,1920);assert.ok(Math.abs(Number(stream.duration)-5)<.002);execFileSync("ffmpeg",["-v","error","-xerror","-i",mp4,"-map","0:v:0","-f","null","-"],{timeout:120000});
   // Open the existing installed root offline, select Reel without navigating out of the PWA.
-  const integrated=await page();await integrated.goto(origin+prefix+"/?reel=true");await integrated.locator("#reel-tab").click();
+  const integrated=await page();await integrated.goto(origin+prefix+"/?reel=true");
   const host=integrated.locator("#reel-editor-host");await studioLocator(host,'#projects li:has(> strong:text-is("Offline geändert"))').getByRole("button",{name:"Öffnen"}).click();
   await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("project-title")?.textContent==="Offline geändert"&&!s.getElementById("export-avc").disabled;});
   assert.equal(await integrated.locator("link[rel=manifest]").count(),1);assert.equal(new URL(integrated.url()).pathname,prefix+"/");assert.equal(await integrated.locator("#generator-form").isVisible(),false);
@@ -137,8 +137,8 @@ async function main(){
   const embedded=JSON.parse(await studioLocator(host,"#export-report").textContent());assert.equal(embedded.status,"deterministic-output",embedded.error);assert.equal(embedded.track.packetCount,150);
   const eq=integrated.waitForEvent("download");await studioLocator(host,"#export-download").click();const embeddedMp4=path.join(tmp,"integrated-offline.mp4");await(await eq).saveAs(embeddedMp4);
   const embeddedStream=JSON.parse(execFileSync("ffprobe",["-v","error","-count_frames","-show_streams","-of","json",embeddedMp4],{encoding:"utf8"})).streams[0];assert.equal(embeddedStream.nb_read_frames,"150");execFileSync("ffmpeg",["-v","error","-xerror","-i",embeddedMp4,"-map","0:v:0","-f","null","-"],{timeout:120000});
-  await integrated.locator("#graphics-tab").click();assert.equal(await integrated.locator("#generator-form").isVisible(),true);await integrated.locator("#reel-tab").click();assert.equal(await studioLocator(host,"#project-title").textContent(),"Offline geändert");
-  console.log("MVP_TAB_OFFLINE_RESULT",JSON.stringify({sameRootUrl:true,singleManifest:true,projectRestored:true,frames:150,fullDecode:true,tabStatePreserved:true}));
+  assert.equal(await integrated.locator("#generator-form").count(),0);assert.equal(await integrated.locator("#reel-tab").count(),0);assert.equal(await integrated.locator("#reel-editor-host").getAttribute("data-page-mode"),"true");assert.equal(await studioLocator(host,"#project-title").textContent(),"Offline geändert");
+  console.log("MVP_ROOT_OFFLINE_RESULT",JSON.stringify({sameRootUrl:true,singleManifest:true,projectRestored:true,frames:150,fullDecode:true,fullPageStudio:true}));
   // New draft generation and adoption inside the already-offline root tab.
   await studioLocator(host,"#new-title").fill("Offline Entwürfe");await studioLocator(host,"#template").selectOption("photo-collage");await studioLocator(host,"#create-project").click();
   await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("project-title")?.textContent==="Offline Entwürfe"&&!s.getElementById("files").disabled;});
@@ -449,7 +449,7 @@ async function main(){
    await integrated.reload();
    const persisted=await integrated.evaluate(async ({base,title})=>{const api=await import(base+"/reels/storage/projects.js");return (await api.listProjects()).find(x=>x.title===title)??null;},{base:prefix,title:privacyTitle});
    assert.ok(persisted,"Mixed private project must persist across offline reload");
-   await integrated.locator("#reel-tab").click();await integrated.waitForFunction(()=>!!document.querySelector("#reel-editor-host")?.shadowRoot?.getElementById("projects"));
+   await integrated.waitForFunction(()=>!!document.querySelector("#reel-editor-host")?.shadowRoot?.getElementById("projects"));
    await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("projects")&&!s.getElementById("create-project").disabled;});
    await integrated.waitForFunction(title=>[...document.querySelector("#reel-editor-host").shadowRoot.querySelectorAll("#projects li strong")].some(x=>x.textContent===title),privacyTitle);
    await openFlow(privacyTitle);
