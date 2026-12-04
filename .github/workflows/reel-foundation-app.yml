@@ -1,7 +1,7 @@
 name: Reel Foundation application
 on:
   pull_request:
-    branches: [main, feat/reel-ux-overhaul]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
