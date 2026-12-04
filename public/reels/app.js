@@ -34,11 +34,24 @@ export async function start({root=document,packVersion=document.querySelector('m
  const status=s=>$("status").textContent=s;
  const studio=$("editor"),workspace=$("workspace");
  let studioTool="media";
- const settingsPanel=$("studio-settings-panel");settingsPanel.append($("rename-form"),$("production-tools"),$("scene-global-tools"),$("delete-project"));
- function studioMode(tool){studioTool=tool;studio.dataset.tool=tool;settingsPanel.hidden=tool!=="settings";const names={media:"Medien",draft:"Entwurf",story:"Story Engine",countup:"Spiel-CountUp",wrapped:"SG Wrapped",manual:"Manuelle Statistik",bookends:"Intro / Outro",settings:"Projekteinstellungen",data:"Datenwerkzeuge",scenes:"Szenen verwalten",export:"Export"};$("studio-tool-title").textContent=names[tool]||"Bibliothek";for(const b of studio.querySelectorAll("[data-studio-jump]")){const map={"studio-story":"story","result-countup":"countup","studio-wrapped":"wrapped","studio-manual":"manual","drop-zone":"media","draft-title":"draft","bookends-form":"bookends","production-data":"data"};b.setAttribute("aria-pressed",String(map[b.dataset.studioJump]===tool));}if(["story","countup","wrapped","manual","data"].includes(tool))$("production-data").open=true;}
+ const library=studio.querySelector(".studio-library"),settingsPanel=$("studio-settings-panel");
+ settingsPanel.append($("rename-form"),$("production-tools"),$("scene-global-tools"),$("delete-project"));
+ const scenePanel=document.createElement("div");scenePanel.id="studio-scenes-panel";scenePanel.className="studio-context-panel";scenePanel.hidden=true;scenePanel.append($("scenes-title"),$("scenes"));library.append(scenePanel);
+ const bookendsPanel=document.createElement("div");bookendsPanel.id="studio-bookends-panel";bookendsPanel.className="studio-context-panel";bookendsPanel.hidden=true;bookendsPanel.append($("bookends-form"));library.append(bookendsPanel);
+ const studioTools=studio.querySelector(".studio-tools");
+ const duplicateBookends=studioTools.querySelector('[data-studio-jump="bookends-form"]');if(duplicateBookends)duplicateBookends.remove();
+ const historyQuick=studio.querySelector(".history-quick"),historyUndo=$("history-undo"),historyRedo=$("history-redo");
+ historyUndo.classList.add("studio-utility","studio-history-control");historyRedo.classList.add("studio-utility","studio-history-control");
+ studioTools.append($("studio-scene-list"),$("studio-bookends"),historyUndo,historyRedo,$("studio-settings"),$("studio-advanced"));
+ if(historyQuick)historyQuick.hidden=true;
+ $("studio-scene-list").classList.add("studio-utility");
+ $("studio-bookends").classList.add("studio-utility");
+ $("studio-settings").classList.add("studio-utility");
+ $("studio-advanced").classList.add("studio-utility");
+ function studioMode(tool){studioTool=tool;studio.dataset.tool=tool;settingsPanel.hidden=tool!=="settings";scenePanel.hidden=tool!=="scenes";bookendsPanel.hidden=tool!=="bookends";const names={media:"Medien",draft:"Entwurf",story:"Story Engine",countup:"Spiel-CountUp",wrapped:"SG Wrapped",manual:"Manuelle Statistik",bookends:"Intro / Outro",settings:"Projekteinstellungen",data:"Datenwerkzeuge",scenes:"Szenen verwalten",export:"Export"};$("studio-tool-title").textContent=names[tool]||"Bibliothek";for(const b of studio.querySelectorAll("[data-studio-jump]")){const map={"studio-story":"story","result-countup":"countup","studio-wrapped":"wrapped","studio-manual":"manual","drop-zone":"media","draft-title":"draft","bookends-form":"bookends","production-data":"data"};b.setAttribute("aria-pressed",String(map[b.dataset.studioJump]===tool));}if(["story","countup","wrapped","manual","data"].includes(tool))$("production-data").open=true;}
  function inspectorTab(tab){studio.dataset.inspector=tab;for(const b of studio.querySelectorAll("[data-inspector-tab]"))b.setAttribute("aria-pressed",String(b.dataset.inspectorTab===tab));}
  for(const b of studio.querySelectorAll("[data-inspector-tab]"))b.onclick=()=>inspectorTab(b.dataset.inspectorTab);
- $("studio-settings").onclick=()=>studioMode("settings");$("studio-advanced").onclick=()=>setAdvanced(!advancedMode);$("studio-bookends").onclick=()=>studioMode("bookends");$("studio-scene-list").onclick=()=>studioMode("scenes");$("studio-clear").onclick=()=>$("scenes-clear").click();
+ $("studio-settings").onclick=()=>studioMode("settings");$("studio-advanced").onclick=()=>setAdvanced(!advancedMode);$("studio-settings").textContent="Setup";$("studio-advanced").textContent="Details";$("studio-scene-list").textContent="Szenen";$("studio-bookends").textContent="Intro / Outro";$("studio-bookends").onclick=()=>studioMode("bookends");$("studio-scene-list").onclick=()=>studioMode("scenes");$("studio-clear").onclick=()=>$("scenes-clear").click();
  function studioRoute(el){if(!el)return;const id=el.id;if(el.closest("#export-step"))studioMode("export");else if(el.closest("#bookends-form"))studioMode("bookends");else if(el.closest("#studio-settings-panel"))studioMode("settings");else if(el.closest("#studio-story"))studioMode("story");else if(el.closest("#result-countup"))studioMode("countup");else if(el.closest("#studio-wrapped"))studioMode("wrapped");else if(el.closest("#studio-manual"))studioMode("manual");else if(el.closest("#production-data")){if(!["story","countup","wrapped","manual","data"].includes(studioTool))studioMode("story");}else if(el.closest(".draft-panel"))studioMode("draft");else if(el.closest("#production-media"))studioMode("media");else if(id==="scenes"||id==="scenes-title")studioMode("scenes");else if(el.closest("#text-form,#data-text-form"))inspectorTab("text");else if(el.closest("#scene-form"))inspectorTab("scene");}
 
  const studioMediaUrls=new Set();let studioMediaToken=0;
@@ -715,7 +728,7 @@ function dataControls(){
    li.ondrop=e=>{if(!dragged||busy)return;e.preventDefault();$("scenes").classList.remove("scene-drag-active");li.classList.remove("scene-drop");const d=dragged;dragged=null;if(d.revision!==current.revision||d.id===s.id)return;void task(()=>mutateScene(d.id,{type:"move-to",targetId:s.id},"Szene verschoben."));};
   });
   if(p.bookends?.outro)item($("scenes"),"Outro",p.bookends.outro.text+" · "+(p.bookends.outro.frames/FPS).toLocaleString("de-DE")+" s · SG-Layout mit Edo",[button("Outro bearbeiten",()=>{jump("bookends-form");$("outro-text").focus({preventScroll:true});})]);
-  studioTrack(p,t);sceneSettings(sceneId);
+  if(!sceneId&&p.scenes.length)sceneId=p.scenes[0].id;studioTrack(p,t);sceneSettings(sceneId);
  }
  async function save(p,newMedia=new Map(),newDepth=new Map()){$("studio-save-state").textContent="Speichert …";try{current=await saveProject(p,{expectedRevision:current.revision,newMedia,newDepth});previewSeen=false;previewStage=false;render();await refresh();$("studio-save-state").textContent="Lokal gespeichert";}catch(e){$("studio-save-state").textContent="Nicht gespeichert";throw e;}}
  async function createLocal(templateId){const p=createProject({projectId:uid(),title:$("new-title").value.trim(),templateId,seed:crypto.getRandomValues(new Uint32Array(1))[0]});current=await saveProject(p);sceneId=null;$("import-errors").replaceChildren();render();await refresh();status("Projekt lokal angelegt.");}
@@ -816,7 +829,7 @@ function dataControls(){
  $("scenes-clear").onclick=()=>task(async()=>{if(!current||!confirm("Alle Szenen einschließlich Intro und Outro entfernen? Importierte Medien und Projektdaten bleiben erhalten. Rückgängig ist möglich."))return;await save(clearScenes(current.project));status("Alle Szenen entfernt. Medien bleiben erhalten.");});
  $("cover-frame").onclick=()=>task(async()=>{await save({...current.project,cover:{...current.project.cover,frame:Number($("preview-frame").value)}});status("Cover-Frame gespeichert.");});
  function filename(ext){const base=$("export-name").value.trim().replace(/\.(mp4|png|zip)$/i,"").replace(/[^a-zA-Z0-9_äöüÄÖÜß .-]/g,"_").replace(/^[. ]+|[. ]+$/g,"").slice(0,100);return (base||"sghnms-reel-"+current.project.template.id+"-"+new Date().toISOString().slice(0,10))+"."+ext;}
- function download(blob,name){if(downloadUrl)URL.revokeObjectURL(downloadUrl);downloadUrl=URL.createObjectURL(blob);const a=$("export-download");a.href=downloadUrl;a.download=name;a.textContent=name+" herunterladen";a.hidden=false;}
+ function download(blob,name){if(downloadUrl)URL.revokeObjectURL(downloadUrl);downloadUrl=URL.createObjectURL(blob);const a=$("export-download");a.href=downloadUrl;a.download=name;a.textContent=name+" herunterladen";a.onclick=e=>{e.preventDefault();if(!downloadUrl)return;const link=document.createElement("a");link.href=downloadUrl;link.download=a.download;link.style.display="none";(root.body||root).append(link);link.click();link.remove();};a.hidden=false;}
  $("export-cover").onclick=()=>rendering(async signal=>{clearOutput();const {exportCover}=await import("./engine/export.js");const blob=await exportCover({...await snapshot(signal),signal});if(signal.aborted)throw new DOMException("Abgebrochen","AbortError");download(blob,filename("png"));status("PNG-Cover bereit.");});
  async function video(kind,bundle=false){await rendering(async signal=>{
    clearOutput();
