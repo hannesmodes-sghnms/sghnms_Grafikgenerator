@@ -45,8 +45,12 @@ async function ensureRoute(scope,hint){
   if(await nav.count()&&await nav.first().isVisible()){await nav.first().click();return true;}
   return false;
  };
+ const primary=async tool=>{
+  if(await click('.studio-mobile-nav [data-mobile-panel="'+tool+'"]'))return true;
+  return click('.studio-tools [data-primary-tool="'+tool+'"]');
+ };
  const create=async tool=>{
-  await click('.studio-tools [data-primary-tool="create"]');
+  await primary("create");
   return click('.studio-create-choice[data-create-tool="'+tool+'"]');
  };
  const dataTool=async tool=>{
@@ -54,9 +58,9 @@ async function ensureRoute(scope,hint){
   return click('.studio-data-nav [data-data-tool="'+tool+'"]');
  };
  if(hint==="projects")return click("#studio-projects");
- if(hint==="export")return click('.studio-tools [data-primary-tool="export"]');
- if(hint==="preview")return click('.studio-tools [data-primary-tool="preview"]');
- if(hint==="scenes")return click('.studio-tools [data-primary-tool="scenes"]');
+ if(hint==="export")return primary("export");
+ if(hint==="preview")return primary("preview");
+ if(hint==="scenes")return primary("scenes");
  if(hint==="bookends")return create("bookends");
  if(hint==="settings"){
   const settings=scope.locator("#studio-settings");
