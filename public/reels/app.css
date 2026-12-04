@@ -842,3 +842,23 @@
  #workspace[data-studio-open=true] .studio-timeline>.history-quick,
  #workspace[data-studio-open=true] .studio-track-actions{z-index:1}
 }
+
+/* Undo/redo are rail utilities, not timeline controls. */
+#workspace .history-quick[hidden]{display:none!important}
+@media(min-width:1021px){
+ #workspace[data-studio-open=true] .studio-tools .studio-history-control{
+  display:block!important;
+  width:100%;
+  min-height:34px;
+  padding:5px;
+  font-size:.64rem;
+  background:#162233;
+  border-color:#2b3c52;
+  color:#c7d2df;
+ }
+ #workspace[data-studio-open=true] .studio-tools #history-undo{margin-top:8px}
+ #workspace[data-studio-open=true] .studio-tools #history-redo{margin-bottom:4px}
+}
+@media(max-width:1020px){
+ #workspace[data-studio-open=true] .studio-tools .studio-history-control{display:block}
+}

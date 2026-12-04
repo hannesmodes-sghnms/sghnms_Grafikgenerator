@@ -40,7 +40,10 @@ export async function start({root=document,packVersion=document.querySelector('m
  const bookendsPanel=document.createElement("div");bookendsPanel.id="studio-bookends-panel";bookendsPanel.className="studio-context-panel";bookendsPanel.hidden=true;bookendsPanel.append($("bookends-form"));library.append(bookendsPanel);
  const studioTools=studio.querySelector(".studio-tools");
  const duplicateBookends=studioTools.querySelector('[data-studio-jump="bookends-form"]');if(duplicateBookends)duplicateBookends.remove();
- studioTools.append($("studio-scene-list"),$("studio-bookends"),$("studio-settings"),$("studio-advanced"));
+ const historyQuick=studio.querySelector(".history-quick"),historyUndo=$("history-undo"),historyRedo=$("history-redo");
+ historyUndo.classList.add("studio-utility","studio-history-control");historyRedo.classList.add("studio-utility","studio-history-control");
+ studioTools.append($("studio-scene-list"),$("studio-bookends"),historyUndo,historyRedo,$("studio-settings"),$("studio-advanced"));
+ if(historyQuick)historyQuick.hidden=true;
  $("studio-scene-list").classList.add("studio-utility");
  $("studio-bookends").classList.add("studio-utility");
  $("studio-settings").classList.add("studio-utility");
