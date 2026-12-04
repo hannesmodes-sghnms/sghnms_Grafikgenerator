@@ -1164,3 +1164,31 @@
  #workspace[data-studio-open=true] .studio-preview-heading>.studio-safe-control{width:100%;justify-content:space-between}
  #workspace[data-studio-open=true] .studio-preview-heading>.studio-safe-control select{width:auto;max-width:190px}
 }
+
+
+/* P0 utility: offline provisioning remains reachable before any project exists. */
+#workspace>.offline-panel{
+ width:min(100%,520px);
+ margin:0 0 8px auto;
+ padding:6px 10px;
+ background:#111c2a;
+ border-color:#33465e;
+ color:#dbe5f1;
+}
+#workspace>.offline-panel:not([open]){
+ width:max-content;
+ max-width:100%;
+ padding:2px 8px;
+ border-radius:999px;
+}
+#workspace>.offline-panel summary{
+ min-height:30px;
+ display:flex;
+ align-items:center;
+ cursor:pointer;
+ font-size:.72rem;
+ font-weight:700;
+ color:#dbe5f1;
+}
+#workspace>.offline-panel[open] summary{margin-bottom:6px}
+#workspace>.offline-panel p{font-size:.75rem;color:#9eafc3}
