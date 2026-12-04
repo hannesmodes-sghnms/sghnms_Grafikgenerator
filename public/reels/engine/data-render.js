@@ -34,10 +34,16 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
   const z=Math.min(maxW/image.naturalWidth,maxH/image.naturalHeight),w=image.naturalWidth*z,h=image.naturalHeight*z;
   ctx.drawImage(image,cx-w/2,cy-h/2,w,h);return true;
  }
+ function logoPlate(image,cx,cy,size,fallback){
+  const plate=size*.52,logo=size*.78;
+  ctx.save();ctx.fillStyle="rgba(255,255,255,.96)";ctx.beginPath();ctx.arc(cx,cy,plate,0,2*Math.PI);ctx.fill();
+  ctx.strokeStyle="rgba(0,31,68,.16)";ctx.lineWidth=3;ctx.stroke();
+  const drawn=transparentLogo(image,cx,cy,logo,logo);
+  if(!drawn)text(fallback,cx,cy,Math.max(34,size*.18),NAVY,size*.72,"center");
+  ctx.restore();return drawn;
+ }
  function matchupLogos(y=850,size=300){
-  const own=transparentLogo(logos.sg,260,y,size,size),other=transparentLogo(logos.opponent,820,y,size,size);
-  if(!own)text("SG",260,y,64,WHITE,280,"center");
-  if(!other)text("GEGNER",820,y,48,WHITE,320,"center");
+  logoPlate(logos.sg,260,y,size,"SG");logoPlate(logos.opponent,820,y,size,"GEGNER");
  }
  function opponentContext(team,opponent,y=575){
   text(team+" gegen "+opponent,540,y,46,MUTED,930,"center","matchup");
@@ -187,13 +193,18 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
   state.points.forEach((p,i)=>{if(i)line(x(i-1),y(state.points[i-1].value),x(i),y(p.value),WHITE);dot(x(i),y(p.value),p.value>=0?GREEN:RED);});
   const last=state.points.at(-1);text(last.date+" · "+last.label,72,1390,40,MUTED);text((last.value>0?"+":"")+last.value,1008,1390,60,WHITE,170,"right");
  }else if(type==="standings-line"){
-  const s=model.standing,left=144,right=780,top=684,bottom=1510,final=!!state.final,span=Math.max(1,s.lastDay-s.firstDay);
+  const s=model.standing,left=144,right=930,top=790,bottom=1470,final=!!state.final,span=Math.max(1,s.lastDay-s.firstDay);
   const x=day=>left+(day-s.firstDay)/span*(right-left);
   const y=rank=>top+(rank-1)*(bottom-top)/Math.max(1,s.teamCount-1);
-  const current=state.current,own=String(s.teamId);
-  text("PLATZ",72,605,42,MUTED,150,"left","standing-rank-label");
-  text(current.position,198,608,124,WHITE,135,"left","standing-rank");
-  text(current.points+" PUNKTE",970,608,66,WHITE,450,"right","standing-points");
+  const current=state.current,own=String(s.teamId),first=s.points[0]?.position??current.position,change=first-current.position;
+  text("AKTUELL PLATZ",72,605,38,MUTED,220,"left","standing-rank-label");
+  text(current.position,286,608,124,WHITE,135,"left","standing-rank");
+  text(current.points+" PUNKTE",970,608,66,WHITE,420,"right","standing-points");
+  if(first!==current.position){
+   const movement=Math.abs(change)+" "+(Math.abs(change)===1?"PLATZ":"PLÄTZE")+" "+(change>0?"GUTGEMACHT":"VERLOREN");
+   text("START PLATZ "+first,72,670,34,MUTED,310,"left","standing-start");
+   text(movement,72,732,50,change>0?GREEN:RED,880,"left","standing-change");
+  }else text("START UND AKTUELL · PLATZ "+current.position,72,700,40,MUTED,860,"left","standing-change");
   // Actual published positions are discrete states: horizontal holds and
   // vertical rank changes, never Bézier interpolation or invented rounds.
   for(let rank=1;rank<=s.teamCount;rank++){
@@ -227,7 +238,7 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
   const logoSize=Math.max(16,Math.min(42,Math.floor((bottom-top)/Math.max(1,s.teamCount-1)*.66)));
   for(const track of [...tracks.filter(t=>t.teamId!==own),...tracks.filter(t=>t.teamId===own)]){
    if(!track.current)continue;
-   const highlight=track.teamId===own,cx=Math.min(861,x(state.day)+34),cy=y(track.displayPosition??track.current.position),size=highlight?logoSize*1.3:logoSize,r=size/2+4;
+   const highlight=track.teamId===own,cx=Math.min(972,x(state.day)+34),cy=y(track.displayPosition??track.current.position),size=highlight?logoSize*1.3:logoSize,r=size/2+4;
    ctx.fillStyle=highlight?"#ffffff":"rgba(11,35,67,.94)";ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fill();
    if(!highlight){ctx.strokeStyle="rgba(255,255,255,.48)";ctx.lineWidth=1.5;ctx.stroke();}
    const image=logos.teams?.get(track.teamId)??(highlight?logos.sg:null);
@@ -240,11 +251,12 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
    }
   }
   const ticks=[s.firstDay,s.firstDay+Math.round(span/2),s.lastDay];
-  for(const d of [...new Set(ticks)])text(shortDate(dayISO(d)),x(d),1560,35,MUTED,130,"center");
+  for(const d of [...new Set(ticks)])text(shortDate(dayISO(d)),x(d),1525,35,MUTED,130,"center");
   if(final){
-   const first=s.points[0]?.position,last=s.points.at(-1)?.position;
-   const summary=first===last?"PLATZ "+last+" BESTÄTIGT":"VON PLATZ "+first+" AUF "+last;
-   text(summary,72,1620,49,WHITE,860,"left","standing-final");
+   const last=s.points.at(-1)?.position??current.position,delta=first-last;
+   const summary=delta>0?(Math.abs(delta)+" "+(Math.abs(delta)===1?"PLATZ":"PLÄTZE")+" GUTGEMACHT"):delta<0?(Math.abs(delta)+" "+(Math.abs(delta)===1?"PLATZ":"PLÄTZE")+" VERLOREN"):"PLATZ "+last+" BESTÄTIGT";
+   text(first===last?"PLATZ "+last:"VON "+first+" AUF "+last,72,1600,78,WHITE,500,"left","standing-final-ranks");
+   text(summary,72,1675,54,delta>0?GREEN:delta<0?RED:WHITE,900,"left","standing-final");
   }
  }else if(type==="standings-table"){
   text(model.standing.phaseName,72,520,48,MUTED);text("DATUM",90,625,40,MUTED);text("PLATZ",460,625,40,MUTED);text("PUNKTE",990,625,40,MUTED,180,"right");
