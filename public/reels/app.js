@@ -78,7 +78,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   const area=primaryArea(tool);for(const b of studioTools.querySelectorAll("[data-primary-tool]"))b.setAttribute("aria-pressed",String(b.dataset.primaryTool===area));
   for(const b of dataNav.querySelectorAll("[data-data-tool]"))b.setAttribute("aria-pressed",String(b.dataset.dataTool===tool));
   if(["story","countup","wrapped","manual","data"].includes(tool))$("production-data").open=true;
-  if(area)setMobilePanel(area);
+  if(area)setMobilePanel(area);else if(tool==="settings")setMobilePanel("create");
  }
  function inspectorTab(tab){studio.dataset.inspector=tab;for(const b of studio.querySelectorAll("[data-inspector-tab]"))b.setAttribute("aria-pressed",String(b.dataset.inspectorTab===tab));}
  for(const b of studio.querySelectorAll("[data-inspector-tab]"))b.onclick=()=>inspectorTab(b.dataset.inspectorTab);
