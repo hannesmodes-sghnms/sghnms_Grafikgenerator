@@ -1,7 +1,21 @@
 const flags=new URLSearchParams(location.search).getAll("reel");
 const reelMode=flags.length===1&&flags[0]==="true";
 
+function installReelRootStyles(){
+ const style=document.createElement("style");
+ style.dataset.reelRoot="true";
+ style.textContent=`
+html.reel-root,html.reel-root body{min-height:100%;margin:0;background:#0b111a}
+body.reel-root{overflow-x:hidden}
+body.reel-root main.page{width:100%;max-width:none;min-height:100dvh;margin:0;padding:0}
+body.reel-root .reel-root-host{display:block;width:100%;min-height:100dvh}
+body.reel-root #reel-root-status{position:fixed;inset:auto 16px 16px 16px;z-index:20;margin:0;padding:10px 12px;border:1px solid #3a495e;border-radius:8px;background:#111a27;color:#e8eef8;font:600 14px/1.4 system-ui,sans-serif}
+`;
+ document.head.append(style);
+}
+
 async function startReelRoot(){
+ installReelRootStyles();
  document.documentElement.classList.add("reel-root");
  document.body.classList.add("reel-root");
  document.title="SGHNMS Reel Studio";
