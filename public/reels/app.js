@@ -40,7 +40,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  const placeStatus=inStudio=>{if(inStudio){studio.querySelector(".studio-identity").append(statusNode);statusNode.classList.add("studio-status");}else{if(statusAnchor?.parentNode===statusHome)statusHome.insertBefore(statusNode,statusAnchor);else statusHome.append(statusNode);statusNode.classList.remove("studio-status");}};
  const safeControl=studio.querySelector(".studio-safe-control"),previewHeading=studio.querySelector(".studio-preview-heading");if(safeControl&&previewHeading)previewHeading.append(safeControl);
  settingsPanel.append($("rename-form"),$("production-tools"),$("scene-global-tools"),$("delete-project"));
- const scenePanel=document.createElement("div");scenePanel.id="studio-scenes-panel";scenePanel.className="studio-context-panel";scenePanel.hidden=true;scenePanel.append($("scenes-title"),$("scenes"));library.append(scenePanel);
+ const scenePanel=document.createElement("div");scenePanel.id="studio-scenes-panel";scenePanel.className="studio-context-panel";scenePanel.hidden=true;const sceneDanger=document.createElement("div");sceneDanger.className="studio-scene-danger";sceneDanger.append($("scenes-clear"));scenePanel.append($("scenes-title"),$("scenes"),sceneDanger);library.append(scenePanel);
  const bookendsPanel=document.createElement("div");bookendsPanel.id="studio-bookends-panel";bookendsPanel.className="studio-context-panel";bookendsPanel.hidden=true;bookendsPanel.append($("bookends-form"));library.append(bookendsPanel);
  const studioTools=studio.querySelector(".studio-tools");
  const legacyTools=[...studioTools.querySelectorAll("[data-studio-jump]")];
@@ -66,7 +66,10 @@ export async function start({root=document,packVersion=document.querySelector('m
  historyRedo.textContent="↷";historyRedo.setAttribute("aria-label","Wiederholen");historyRedo.title="Wiederholen (Strg/⌘ Y)";
  topActions.insertBefore(historyUndo,$("studio-settings"));topActions.insertBefore(historyRedo,$("studio-settings"));
  if(historyQuick)historyQuick.hidden=true;
- $("studio-settings").classList.add("studio-utility");$("studio-advanced").classList.add("studio-utility");
+ const utilityMenu=document.createElement("details"),utilitySummary=document.createElement("summary"),utilityBody=document.createElement("div");
+ utilityMenu.className="studio-utility-menu";utilitySummary.textContent="Mehr";utilitySummary.setAttribute("aria-label","Weitere Studio-Einstellungen");utilityBody.className="studio-utility-actions";utilityBody.append($("studio-settings"),$("studio-advanced"));utilityMenu.append(utilitySummary,utilityBody);topActions.insertBefore(utilityMenu,$("studio-export"));
+ $("studio-settings").classList.add("studio-utility");$("studio-advanced").classList.add("studio-utility");$("studio-export").classList.add("studio-top-export");
+
  const primaryTools=[["create","Erstellen"],["scenes","Szenen"],["preview","Vorschau"],["export","Export"]];
  for(const [tool,label] of primaryTools){const b=document.createElement("button");b.type="button";b.dataset.primaryTool=tool;b.textContent=label;b.onclick=()=>studioMode(tool);studioTools.append(b);}
  const backToScenes=document.createElement("button");backToScenes.type="button";backToScenes.id="studio-back-scenes";backToScenes.className="studio-mobile-back";backToScenes.textContent="← Szenen";backToScenes.onclick=()=>studioMode("scenes");studio.querySelector(".studio-inspector").prepend(backToScenes);
@@ -85,7 +88,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  }
  function inspectorTab(tab){studio.dataset.inspector=tab;for(const b of studio.querySelectorAll("[data-inspector-tab]"))b.setAttribute("aria-pressed",String(b.dataset.inspectorTab===tab));}
  for(const b of studio.querySelectorAll("[data-inspector-tab]"))b.onclick=()=>inspectorTab(b.dataset.inspectorTab);
- $("studio-settings").onclick=()=>studioMode("settings");$("studio-advanced").onclick=()=>setAdvanced(!advancedMode);$("studio-settings").textContent="Setup";$("studio-advanced").textContent="Details";$("studio-scene-list").onclick=()=>studioMode("scenes");$("studio-bookends").onclick=()=>studioMode("bookends");$("studio-clear").onclick=()=>$("scenes-clear").click();
+ $("studio-settings").onclick=()=>{utilityMenu.open=false;studioMode("settings");};$("studio-advanced").onclick=()=>{utilityMenu.open=false;setAdvanced(!advancedMode);};$("studio-settings").textContent="Setup";$("studio-advanced").textContent="Details";$("studio-scene-list").onclick=()=>studioMode("scenes");$("studio-bookends").onclick=()=>studioMode("bookends");$("studio-clear").onclick=()=>$("scenes-clear").click();
  for(const b of studio.querySelectorAll(".studio-mobile-nav [data-mobile-panel]"))b.onclick=()=>studioMode(b.dataset.mobilePanel);
  function studioRoute(el){if(!el)return;const id=el.id;if(el.closest("#export-step"))studioMode("export");else if(id==="preview-title"||el.closest("#preview-step"))studioMode("preview");else if(el.closest("#bookends-form"))studioMode("bookends");else if(el.closest("#studio-settings-panel"))studioMode("settings");else if(el.closest("#studio-story"))studioMode("story");else if(el.closest("#result-countup"))studioMode("countup");else if(el.closest("#studio-wrapped"))studioMode("wrapped");else if(el.closest("#studio-manual"))studioMode("manual");else if(el.closest("#production-data")){if(!["story","countup","wrapped","manual","data"].includes(studioTool))studioMode("story");}else if(el.closest(".draft-panel"))studioMode("draft");else if(el.closest("#production-media"))studioMode("media");else if(id==="scenes"||id==="scenes-title")studioMode("scenes");else if(el.closest("#text-form,#data-text-form"))inspectorTab("text");else if(el.closest("#scene-form"))inspectorTab("scene");}
 
