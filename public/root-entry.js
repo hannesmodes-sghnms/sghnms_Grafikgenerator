@@ -1,5 +1,3 @@
-import "./pwa.js";
-
 const flags=new URLSearchParams(location.search).getAll("reel");
 const reelMode=flags.length===1&&flags[0]==="true";
 
