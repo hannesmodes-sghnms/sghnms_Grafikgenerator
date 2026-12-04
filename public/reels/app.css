@@ -875,3 +875,148 @@
  :host([data-page-mode="true"]) #workspace{padding:0}
  :host([data-page-mode="true"]) #workspace[data-studio-open="true"] #editor{height:auto;min-height:100dvh}
 }
+
+
+/* UX overhaul P0: four work areas and mobile single-panel navigation. */
+#workspace[data-studio-open=true] .studio-tools{justify-content:flex-start}
+#workspace[data-studio-open=true] .studio-tools [data-primary-tool]{position:relative}
+#workspace[data-studio-open=true] .studio-tools [data-primary-tool][aria-pressed=true]{
+ background:#233249;
+ border-color:#60758f;
+ color:#fff;
+ box-shadow:inset 3px 0 #cf3d48;
+}
+#workspace[data-studio-open=true] .studio-create-intro{margin:0 0 12px;color:#aebccd;font-size:.86rem}
+#workspace[data-studio-open=true] .studio-create-grid{display:grid;grid-template-columns:1fr;gap:8px}
+#workspace[data-studio-open=true] .studio-create-choice{
+ display:grid;
+ width:100%;
+ gap:4px;
+ padding:12px;
+ text-align:left;
+ background:#182536;
+ border-color:#344860;
+ color:#fff;
+}
+#workspace[data-studio-open=true] .studio-create-choice:hover{background:#213249;border-color:#58708d}
+#workspace[data-studio-open=true] .studio-create-choice strong{font-size:.92rem}
+#workspace[data-studio-open=true] .studio-create-choice small{color:#9eafc3;font-size:.74rem;line-height:1.35}
+#workspace[data-studio-open=true] .studio-data-nav{
+ display:grid;
+ grid-template-columns:repeat(2,minmax(0,1fr));
+ gap:6px;
+ margin:0 0 12px;
+ padding:0 0 10px;
+ border-bottom:1px solid #2d3f55;
+}
+#workspace[data-studio-open=true] .studio-data-nav button{
+ min-height:36px;
+ padding:6px 8px;
+ background:#182536;
+ border-color:#344860;
+ color:#c6d2e0;
+ font-size:.72rem;
+}
+#workspace[data-studio-open=true] .studio-data-nav button[aria-pressed=true]{
+ background:#233249;
+ border-color:#7188a4;
+ color:#fff;
+ box-shadow:inset 0 -2px #cf3d48;
+}
+#workspace[data-studio-open=true] .studio-top-actions .studio-history-control{
+ width:34px;
+ min-width:34px;
+ padding:4px;
+ background:#101a28;
+ border-color:#31445c;
+ color:#c7d2df;
+ font-size:1rem;
+ line-height:1;
+}
+#workspace[data-studio-open=true] .studio-top-actions .studio-history-control:not(:disabled):hover{background:#1b2a3d;color:#fff}
+#workspace[data-studio-open=true] #studio-settings-panel>.offline-panel{
+ margin:0 0 10px;
+ padding:8px 10px;
+ background:#111c2a;
+ border-color:#33465e;
+}
+#workspace[data-studio-open=true] #studio-settings-panel>.offline-panel summary{padding:4px 0;color:#dbe5f1}
+#workspace[data-studio-open=true] .studio-mobile-back{display:none}
+
+@media(max-width:1020px){
+ #workspace[data-studio-open=true] #editor{padding-bottom:58px}
+ #workspace[data-studio-open=true] .studio-mobile-nav{
+  display:grid!important;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  order:20;
+  position:sticky!important;
+  bottom:0!important;
+  z-index:20;
+  margin:0;
+  padding:6px;
+  border:0;
+  border-top:1px solid #32445c;
+  border-radius:0;
+  background:#0d1521f2;
+  backdrop-filter:blur(8px);
+ }
+ #workspace[data-studio-open=true] .studio-mobile-nav button{
+  min-height:42px;
+  padding:5px 3px;
+  background:transparent;
+  border-color:transparent;
+  color:#9fb0c4;
+  font-size:.68rem;
+ }
+ #workspace[data-studio-open=true] .studio-mobile-nav button[aria-pressed=true]{
+  background:#233249;
+  border-color:#556b86;
+  color:#fff;
+  box-shadow:inset 0 2px #cf3d48;
+ }
+ #workspace[data-studio-open=true] .studio-library>.studio-tools{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:5px;
+  padding:0 0 10px;
+ }
+ #workspace[data-studio-open=true] .studio-tools button{width:100%;min-height:40px;font-size:.68rem}
+ #workspace[data-studio-open=true] .studio-create-grid{grid-template-columns:1fr}
+ #workspace[data-studio-open=true] .studio-mobile-back{
+  display:inline-flex;
+  align-items:center;
+  width:auto;
+  min-height:36px;
+  margin:0 0 8px;
+  padding:5px 9px;
+  background:#182536;
+  border-color:#344860;
+  color:#d5dfeb;
+ }
+ #workspace[data-studio-open=true] #editor[data-mobile-panel="create"]>.studio-library{display:block!important}
+ #workspace[data-studio-open=true] #editor[data-mobile-panel="create"]>.studio-timeline,
+ #workspace[data-studio-open=true] #editor[data-mobile-panel="create"]>.studio-inspector,
+ #workspace[data-studio-open=true] #editor[data-mobile-panel="create"]>section[aria-labelledby="preview-title"]{display:none!important}
+
+ #workspace[data-studio-open=true] #editor[data-mobile-panel="scenes"]>.studio-library,
+ #workspace[data-studio-open=true] #editor[data-mobile-panel="scenes"]>.studio-timeline{display:block!important}
+ #workspace[data-studio-open=true] #editor[data-mobile-panel="scenes"]>.studio-inspector,
+ #workspace[data-studio-open=true] #editor[data-mobile-panel="scenes"]>section[aria-labelledby="preview-title"]{display:none!important}
+
+ #workspace[data-studio-open=true] #editor[data-mobile-panel="edit"]>.studio-inspector{display:block!important}
+ #workspace[data-studio-open=true] #editor[data-mobile-panel="edit"]>.studio-library,
+ #workspace[data-studio-open=true] #editor[data-mobile-panel="edit"]>.studio-timeline,
+ #workspace[data-studio-open=true] #editor[data-mobile-panel="edit"]>section[aria-labelledby="preview-title"]{display:none!important}
+
+ #workspace[data-studio-open=true] #editor[data-mobile-panel="preview"]>section[aria-labelledby="preview-title"]{display:block!important}
+ #workspace[data-studio-open=true] #editor[data-mobile-panel="preview"]>.studio-library,
+ #workspace[data-studio-open=true] #editor[data-mobile-panel="preview"]>.studio-timeline,
+ #workspace[data-studio-open=true] #editor[data-mobile-panel="preview"]>.studio-inspector{display:none!important}
+
+ #workspace[data-studio-open=true] #editor[data-mobile-panel="export"]>section[aria-labelledby="preview-title"]{display:block!important}
+ #workspace[data-studio-open=true] #editor[data-mobile-panel="export"]>.studio-library,
+ #workspace[data-studio-open=true] #editor[data-mobile-panel="export"]>.studio-timeline,
+ #workspace[data-studio-open=true] #editor[data-mobile-panel="export"]>.studio-inspector{display:none!important}
+ #workspace[data-studio-open=true] #editor[data-mobile-panel="export"] #preview-step{display:none!important}
+ #workspace[data-studio-open=true] #editor[data-mobile-panel="export"] #export-step{display:block!important;height:auto;overflow:visible;padding:12px}
+}
