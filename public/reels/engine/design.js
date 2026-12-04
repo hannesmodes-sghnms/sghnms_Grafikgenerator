@@ -1,8 +1,9 @@
-// Editorial guides, not asserted to be Instagram's current UI geometry.
+// Meta's Reels placement guidance recommends keeping roughly 14% top,
+ // 35% bottom and 6% on each side clear of key creative elements. Scaled to
+ // the editor's 1080 x 1920 canvas and rounded to whole pixels.
 export const SAFE_ZONES=Object.freeze({
- reel:Object.freeze({left:72,right:180,top:240,bottom:400}),
- // Symmetric editorial content margins are distinct from the asymmetric UI guide.
- // Do not change the guide to match a centered template.
+ reel:Object.freeze({left:65,right:65,top:269,bottom:672}),
+ // Feed/profile crop guides are editorial framing guides and remain distinct.
  feed:Object.freeze({left:0,right:0,top:285,bottom:285}),
  profile:Object.freeze({left:0,right:0,top:240,bottom:240})
 });

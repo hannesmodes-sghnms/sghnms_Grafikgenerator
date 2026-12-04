@@ -18,3 +18,8 @@ Owner requested direct inclusion in PR #151. Added live story cards and cluster 
 
 ## Workspace redesign follow-up
 Separate project view and editor, selected-tool visibility, contextual inspector tabs, compact timeline with secondary scene management, SVG safe-zone geometry from SAFE_ZONES. The reel UI guide retains asymmetric protection; feed/profile crop guides retain their own geometry. No claim of current Instagram UI measurement. Browser regression and actual device acceptance pending. Legacy controls remain in contextual panels, not removed from the engine.
+
+
+## Root full-page Studio follow-up
+
+The exact root flag `?reel=true` now gives the Reel Studio ownership of the page instead of embedding it in the Social Generator card/tab shell. Graphics JS is not booted in Reel mode. The same Reel engine is mounted once, at full root width, with the same project storage, worker and offline pack. Safe-zone wording was also corrected: the default Reel guide follows Meta placement guidance (approximately 14% top, 35% bottom, 6% each side) rather than claiming to simulate the current Instagram UI chrome.

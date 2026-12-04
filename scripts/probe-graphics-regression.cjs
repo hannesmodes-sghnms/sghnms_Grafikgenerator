@@ -91,45 +91,31 @@ async function main(){
     assert.equal(await page.locator("#slides .sponsor-card").count(),1);
     console.log("GRAPHICS_EDITORIAL_CASE",JSON.stringify({mode,viewport:viewport.width,removed:true,restored:true,manual:true}));
    }
-   for(const flag of ["","?reel=false","?reel=True","?reel=true&reel=true","?reel=true&reel=false","?reel=true"]){
-    await page.goto(origin+"/"+flag);await page.waitForFunction(()=>!document.querySelector("#generator-form button").disabled);
-    assert.equal(await page.locator("#mode option").count(),6);
-    assert.equal(await page.locator("#reel-entry").count(),flag==="?reel=true"?1:0);
-    assert.equal(await page.locator("#generator-form").isVisible(),true);
-    assert.equal(analyticsRequests(requests).length,0,"No analytics requests before deliberate Reel tab entry");
-    if(flag==="?reel=true"){
-     assert.equal(await page.locator("#reel-panel").isVisible(),false);
-     assert.equal(requests.filter(u=>/\/reels\/|\/reel-poc\/|\/vendor\/(mediabunny|reel-depth|reel-person)\//.test(u)).length,0,"No Reel requests before deliberate tab entry");
-     const original=await page.locator("#from").inputValue();
-     await page.locator("#reel-tab").click();
-     assert.equal(await page.locator("#generator-form").isVisible(),false);
-     assert.equal(await page.locator("#reel-panel").isVisible(),true);
-     assert.equal(await page.locator("#reel-panel ul a").count(),9);
-     assert.equal(await page.locator("#reel-panel a").count(),9);
-     await page.locator("#reel-editor-host").locator("#create-project").waitFor();
-     assert.equal(await page.locator("#reel-editor-host").locator("#workspace").isVisible(),true);
-     assert.equal(new URL(page.url()).search,"?reel=true");
-     assert.equal(await page.locator("#reel-editor-host iframe").count(),0);
-     assert.equal(await page.locator("link[rel=manifest]").count(),1);
-     await page.locator("#reel-editor-host").locator("#new-title").fill("Tab CI "+viewport.width);
-     await page.locator("#reel-editor-host").locator("#create-project").click();
-     await page.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("project-title")?.textContent?.startsWith("Tab CI")&&!s.getElementById("create-project").disabled;});
-     await page.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("data-source").textContent.startsWith("Aktuell geladen")&&!s.getElementById("data-refresh").disabled;});
-     assert.deepEqual(analyticsRequests(requests).map(u=>new URL(u).pathname).sort(),[...analytics.keys()].sort(),"Exactly the current allowlisted aggregate reads after deliberate entry");
-     assert.ok(!requests.some(u=>/\/vendor\/(mediabunny|reel-depth|reel-person)\//.test(u)));
-     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-     assert.match(await page.locator('#reel-panel a[href="./reel-poc/offline/reference.html?reel=true"]').getAttribute("href"),/^\.\/reel-poc\/offline\/reference\.html\?reel=true$/);
-     await page.locator("#graphics-tab").click();
+    for(const flag of ["","?reel=false","?reel=True","?reel=true&reel=true","?reel=true&reel=false"]){
+     await page.goto(origin+"/"+flag);await page.waitForFunction(()=>!document.querySelector("#generator-form button").disabled);
+     assert.equal(await page.locator("#mode option").count(),6);
      assert.equal(await page.locator("#generator-form").isVisible(),true);
-     assert.equal(await page.locator("#from").inputValue(),original);
-     const n=requests.filter(u=>/\/reels\//.test(u)).length;
-     await page.locator("#reel-tab").click();await page.locator("#reel-editor-host").locator("#project-title").waitFor();
-     assert.equal(await page.locator("#reel-editor-host").locator("#project-title").textContent(),"Tab CI "+viewport.width);
-     assert.equal(requests.filter(u=>/\/reels\//.test(u)).length,n,"Editor not remounted");
-     assert.deepEqual(analyticsRequests(requests).map(u=>new URL(u).pathname).sort(),[...analytics.keys()].sort(),"No unexpected or duplicate catalog refresh on tab switch");
-     await page.locator("#graphics-tab").click();
+     assert.equal(await page.locator("#reel-editor-host").count(),0);
+     assert.equal(analyticsRequests(requests).length,0,"No analytics requests in graphics mode");
     }
-   }
+    await page.goto(origin+"/?reel=true");
+    const rootHost=page.locator("#reel-editor-host");
+    await rootHost.locator("#create-project").waitFor();
+    assert.equal(await page.locator("#generator-form").count(),0);
+    assert.equal(await page.locator("#reel-entry").count(),0);
+    assert.equal(await page.locator("#reel-panel").count(),0);
+    assert.equal(await rootHost.getAttribute("data-page-mode"),"true");
+    assert.equal(new URL(page.url()).search,"?reel=true");
+    assert.equal(await rootHost.locator("iframe").count(),0);
+    assert.equal(await page.locator("link[rel=manifest]").count(),1);
+    const rootBox=await rootHost.boundingBox();assert.ok(rootBox&&rootBox.width>=viewport.width-1,JSON.stringify(rootBox));
+    await rootHost.locator("#new-title").fill("Root CI "+viewport.width);
+    await rootHost.locator("#create-project").click();
+    await page.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("project-title")?.textContent?.startsWith("Root CI")&&!s.getElementById("create-project").disabled;});
+    await page.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("data-source").textContent.startsWith("Aktuell geladen")&&!s.getElementById("data-refresh").disabled;});
+    assert.deepEqual(analyticsRequests(requests).map(u=>new URL(u).pathname).sort(),[...analytics.keys()].sort(),"Exactly the current allowlisted aggregate reads in Reel root mode");
+    assert.ok(!requests.some(u=>/\/vendor\/(mediabunny|reel-depth|reel-person)\//.test(u)));
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    const reelRequests=requests.filter(u=>/\/reels\/|\/reel-poc\/|\/vendor\/(mediabunny|reel-depth|reel-person)\//.test(u));console.log("ISOLATION",JSON.stringify({viewport:viewport.width,reelRequests,errors,missing:[...new Set(missing)]}));assert.ok(reelRequests.some(u=>u.includes("/reels/mount.js")));const sharedValidators=new Set(["/reel-poc/data/data-core.js","/reel-poc/data/standings-core.js"]);for(const allowed of sharedValidators)assert.ok(reelRequests.some(u=>new URL(u).pathname===allowed),"Expected shared validator "+allowed);assert.ok(!reelRequests.some(u=>/\/reel-poc\/(offline|depth|crop|mixed|data|instagram)\/|\/vendor\/(mediabunny|reel-depth|reel-person)\//.test(u)&&!sharedValidators.has(new URL(u).pathname)),"Only the two shared pure data validators are allowed; all PoC labs and heavy assets remain forbidden");assert.ok(!missing.some(u=>u.startsWith("/sghnms_analytics/data/")),"No missing catalog endpoint");assert.equal(errors.length,0);
    await ctx.close();
   }
