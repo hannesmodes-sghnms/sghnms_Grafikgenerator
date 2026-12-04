@@ -820,3 +820,25 @@
  #workspace[data-studio-open=true] .studio-tools #studio-scene-list,
  #workspace[data-studio-open=true] .studio-tools #studio-bookends{display:block!important}
 }
+
+/* Explicit studio stacking: timeline may never cover the work panes. */
+@media(min-width:1021px){
+ #workspace[data-studio-open=true] .studio-top{position:relative;z-index:4}
+ #workspace[data-studio-open=true] .studio-library,
+ #workspace[data-studio-open=true] #editor>section[aria-labelledby="preview-title"],
+ #workspace[data-studio-open=true] .studio-inspector{position:relative;z-index:3}
+ #workspace[data-studio-open=true] .studio-timeline{
+  position:relative;
+  z-index:0;
+  pointer-events:none;
+  isolation:isolate;
+  contain:layout paint;
+ }
+ #workspace[data-studio-open=true] .studio-timeline button,
+ #workspace[data-studio-open=true] .studio-timeline input,
+ #workspace[data-studio-open=true] .studio-timeline .studio-clip{pointer-events:auto}
+ #workspace[data-studio-open=true] .studio-track-wrap{z-index:0}
+ #workspace[data-studio-open=true] .studio-timeline>.studio-panel-label,
+ #workspace[data-studio-open=true] .studio-timeline>.history-quick,
+ #workspace[data-studio-open=true] .studio-track-actions{z-index:1}
+}
