@@ -4,6 +4,14 @@ on:
     branches: [main]
     paths:
       - 'public/reels/index.html'
+      - 'public/index.html'
+      - 'public/root-entry.js'
+      - 'public/reels/mount.js'
+      - 'public/reels/engine/design.js'
+      - 'public/reels/engine/preview.js'
+      - 'public/reels/engine/story.js'
+      - 'public/reels/engine/data-motion.js'
+      - 'public/reels/engine/club-logos.js'
       - 'public/reels/app.js'
       - 'public/reels/app.css'
       - 'public/reels/engine/templates.js'

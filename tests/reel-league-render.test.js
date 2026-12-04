@@ -27,7 +27,9 @@ test("full-height standings renderer draws multiple stepped paths, moving mini-l
  assert.ok(calls.some(c=>c.fn==="stroke"&&c.strokeStyle==="#ffffff"&&c.lineWidth===4),"competitors have muted white lines");
  assert.equal(calls.filter(c=>c.fn==="drawImage").length,3,"one local mini-logo per team");
  assert.ok(calls.some(c=>c.fn==="strokeText"&&c.args[0]==="TABELLENVERLAUF"),"legacy arrow headline is replaced");
- assert.ok(calls.some(c=>c.fn==="fillText"&&String(c.args[0]).includes("VON PLATZ 2 AUF 1")),"closing summary is visible");
+ assert.ok(calls.some(c=>c.fn==="fillText"&&String(c.args[0]).includes("VON 2 AUF 1")),"rank change is explicit");
+ assert.ok(calls.some(c=>c.fn==="fillText"&&String(c.args[0]).includes("1 PLATZ GUTGEMACHT")),"closing story explains the movement");
+ assert.ok(calls.some(c=>c.fn==="fillText"&&String(c.args[0]).includes("START PLATZ 2")),"current chart state includes starting rank");
  assert.ok(calls.some(c=>c.fn==="fillText"&&String(c.args[0]).includes("4 PUNKTE")),"final rank and points remain source-derived");
  assert.ok(calls.some(c=>c.fn==="fillText"&&c.args[0]==="SG HANDBALL NEUMÜNSTER"&&c.args[2]===220));
  assert.ok(calls.some(c=>c.fn==="fillRect"&&c.args[0]===72&&c.args[1]===266&&c.fillStyle==="#bf0b0f"));
@@ -35,5 +37,22 @@ test("full-height standings renderer draws multiple stepped paths, moving mini-l
  assert.ok(!calls.some(c=>c.fn==="fill"&&c.fillStyle==="#bf0b0f"),"no red logo backing");
  const sizes=calls.filter(c=>c.fn==="drawImage").map(c=>c.args[3]);assert.ok(sizes.at(-1)>sizes[0],"SG logo is larger and drawn last");
  const lines=calls.filter(c=>c.fn==="lineTo"&&c.args[1]>=684&&c.args[1]<=1510);
- assert.ok(lines.length>=5,"large 826px chart renders multiple rank steps");
+ assert.ok(lines.length>=5,"large full-width chart renders multiple rank steps");
+});
+
+test("matchup logos use neutral contrast plates and equal optical bounds",()=>{
+ const results=freezeData(adaptCatalog("results",{generatedAt:now,matches:[{id:7,date:"2026-12-02",ownTeamId:"86805",ownTeam:{label:"HERREN 1",ageGroup:"senior"},home:{id:86805,name:"SG Handball Neumünster"},away:{id:81720,name:"HSG Kalkberg 06"},result:{home:31,away:28},status:{finished:true,live:false},competitionScope:"league",statsRelevant:true}]}));
+ const model=prepareDataView(results,{type:"result",key:"7"});
+ const calls=[],props={globalAlpha:1,measureText:v=>({width:v.length*16})},ctx=new Proxy(props,{
+  get(o,k){if(k in o)return o[k];return (...args)=>{calls.push({fn:k,args,strokeStyle:o.strokeStyle,fillStyle:o.fillStyle,lineWidth:o.lineWidth});};},
+  set(o,k,v){o[k]=v;return true;}
+ });
+ const wide={naturalWidth:300,naturalHeight:100},tall={naturalWidth:100,naturalHeight:300};
+ drawDataScene(ctx,model,1,{backgroundPrepared:true,logos:{sg:wide,opponent:tall}});
+ const plates=calls.filter(c=>c.fn==="fill"&&c.fillStyle==="rgba(255,255,255,.96)");
+ assert.equal(plates.length,2,"both teams receive the same neutral contrast plate");
+ const logos=calls.filter(c=>c.fn==="drawImage");
+ assert.equal(logos.length,2);
+ assert.ok(logos.every(c=>Math.max(c.args[3],c.args[4])<=234.1),"logos keep consistent padding inside 300px plates");
+ assert.ok(calls.some(c=>c.fn==="fillText"&&c.args[0]==="ENDSTAND"),"result storytelling remains intact");
 });

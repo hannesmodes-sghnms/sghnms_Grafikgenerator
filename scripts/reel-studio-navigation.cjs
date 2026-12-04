@@ -9,6 +9,8 @@ function routeFor(selector=""){
  if(/#(?:bookends-|intro-|outro-)/.test(s))return "bookends";
  if(/#(?:production-tools\b|studio-settings-panel\b|rename\b|save-title\b|preset-|timing-|global-motion\b|global-motion-save\b|motion-regenerate\b|transition-regenerate\b|staging-regenerate\b|arrangement-regenerate\b|smart-crop-|depth-prepare\b|depth-cancel\b|batch-|history-target\b|history-jump\b|delete-project\b)/.test(s))return "settings";
  if(/#(?:media\b|files\b|drop-zone\b|photo-|annotation-target\b|annotation-team\b|annotation-caption\b|annotation-save\b)/.test(s))return "media";
+ if(/\.studio-create-choice\b/.test(s))return "create-hub";
+ if(/\.studio-data-nav\b/.test(s))return "data-nav";
  if(/#draft-/.test(s))return "draft";
  if(/#story-/.test(s))return "story";
  if(/#result-countup/.test(s))return "countup";
@@ -42,25 +44,41 @@ async function ensureRoute(scope,hint){
  if(!hint)return;
  const click=async selector=>{
   const nav=scope.locator(selector);
-  if(await nav.count()&&await nav.first().isVisible())await nav.first().click();
+  if(await nav.count()&&await nav.first().isVisible()){await nav.first().click();return true;}
+  return false;
+ };
+ const primary=async tool=>{
+  if(await click('.studio-mobile-nav [data-mobile-panel="'+tool+'"]'))return true;
+  return click('.studio-tools [data-primary-tool="'+tool+'"]');
+ };
+ const create=async tool=>{
+  await primary("create");
+  return click('.studio-create-choice[data-create-tool="'+tool+'"]');
+ };
+ const dataTool=async tool=>{
+  await create("story");
+  return click('.studio-data-nav [data-data-tool="'+tool+'"]');
  };
  if(hint==="projects")return click("#studio-projects");
- if(hint==="export")return click("#studio-export");
- if(hint==="preview")return click("#studio-scene-list");
- if(hint==="scenes")return click("#studio-scene-list");
- if(hint==="bookends")return click("#studio-bookends");
- if(hint==="settings")return click("#studio-settings");
- if(hint==="media")return click('.studio-tools [data-studio-jump="drop-zone"]');
- if(hint==="draft")return click('.studio-tools [data-studio-jump="draft-title"]');
- if(hint==="story")return click('.studio-tools [data-studio-jump="studio-story"]');
- if(hint==="countup")return click('.studio-tools [data-studio-jump="result-countup"]');
- if(hint==="wrapped")return click('.studio-tools [data-studio-jump="studio-wrapped"]');
- if(hint==="manual")return click('.studio-tools [data-studio-jump="studio-manual"]');
- if(hint==="data"){
-  const detail=scope.locator("#studio-data-tools");
-  if(await detail.count()&&await detail.first().isVisible())return detail.first().click();
-  return click('.studio-tools [data-studio-jump="studio-story"]');
+ if(hint==="export")return primary("export");
+ if(hint==="preview")return primary("preview");
+ if(hint==="scenes")return primary("scenes");
+ if(hint==="create-hub")return primary("create");
+ if(hint==="data-nav")return create("story");
+ if(hint==="bookends")return create("bookends");
+ if(hint==="settings"){
+  if(await click("#studio-settings"))return true;
+  const more=scope.locator(".studio-utility-menu>summary");
+  if(await more.count()&&await more.first().isVisible())await more.first().click();
+  return click("#studio-settings");
  }
+ if(hint==="media")return create("media");
+ if(hint==="draft")return create("draft");
+ if(hint==="story")return create("story");
+ if(hint==="countup")return dataTool("countup");
+ if(hint==="wrapped")return dataTool("wrapped");
+ if(hint==="manual")return dataTool("manual");
+ if(hint==="data")return dataTool("data");
  if(hint==="text")return click('[data-inspector-tab="text"]');
  if(hint==="design")return click('[data-inspector-tab="design"]');
  if(hint==="scene")return click('[data-inspector-tab="scene"]');
