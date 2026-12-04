@@ -308,8 +308,8 @@
  #workspace[data-studio-open=true] #editor{
   display:grid;
   grid-template-columns:minmax(320px,.95fr) minmax(340px,1.15fr) minmax(260px,.78fr);
-  grid-template-rows:72px minmax(0,1fr) 118px;
-  height:clamp(720px,calc(100dvh - 48px),960px);
+  grid-template-rows:64px minmax(0,1fr) 96px;
+  height:clamp(760px,calc(100dvh - 24px),980px);
   padding:0;
   gap:0;
   overflow:hidden;
@@ -410,6 +410,7 @@
  #workspace[data-studio-open=true] #editor>section[aria-labelledby="preview-title"]{
   grid-column:2;
   grid-row:2;
+  z-index:2;
   display:block;
   height:auto;
   min-height:0;
@@ -449,7 +450,7 @@
  }
  #workspace[data-studio-open=true] .preview-wrap{
   flex:0 0 auto;
-  width:min(100%,calc((100dvh - 310px)*.5625),360px);
+  width:min(100%,calc((100dvh - 420px)*.5625),340px);
   min-width:0;
   margin:8px auto;
   aspect-ratio:9/16;
@@ -477,8 +478,9 @@
  #workspace[data-studio-open=true] #frame-label{font-size:.68rem;margin-top:3px}
  #workspace[data-studio-open=true] #preview-frame{min-height:20px;margin:2px 0 4px}
  #workspace[data-studio-open=true] #preview-step>.actions{
+  flex:0 0 auto;
   justify-content:center;
-  margin:4px 0 0;
+  margin:3px 0 0;
  }
  #workspace[data-studio-open=true] #preview-step>.actions button{
   min-height:32px;
@@ -536,6 +538,7 @@
  #workspace[data-studio-open=true] .studio-timeline{
   grid-column:1/-1;
   grid-row:3;
+  z-index:1;
   display:grid;
   grid-template-columns:auto minmax(0,1fr) auto;
   grid-template-rows:30px minmax(0,1fr);
@@ -689,4 +692,19 @@
   border:0;
   border-top:1px solid #2a394d;
  }
+}
+
+#workspace #export-download:not([hidden]){
+ display:inline-flex;
+ align-items:center;
+ justify-content:center;
+ min-height:36px;
+ margin-top:8px;
+ padding:7px 11px;
+ border:1px solid #42556f;
+ border-radius:8px;
+ background:#182536;
+ color:#fff;
+ font-weight:700;
+ text-decoration:none;
 }
