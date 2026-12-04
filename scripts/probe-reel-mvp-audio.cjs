@@ -23,6 +23,7 @@ async function main(){
   for(const [i,n] of [0,1,0,2].map((v,i)=>[v,i+1])){await studioLocator(p,"#media li").nth(i).getByRole("button",{name:"Szene hinzufügen"}).click();await p.waitForFunction(n=>document.querySelectorAll("#scenes li").length===n&&!document.getElementById("files").disabled,n);}
   const read=()=>p.evaluate(async()=>{const api=await import("/reels/storage/projects.js");return api.getProject((await api.listProjects())[0].projectId);});
   async function settings(i,enable=false,volume=100){
+    await studioLocator(p,'.studio-tools [data-primary-tool="scenes"]').click();
     await studioLocator(p,"#scenes li").nth(i).getByRole("button",{name:i%2?"Ausschnitt wählen":"Bild & Bewegung",exact:true}).click();
    if(i%2===0)await studioLocator(p,"#scene-frames").fill("30");
    else{
