@@ -36,7 +36,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  let studioTool="media";
  const library=studio.querySelector(".studio-library"),settingsPanel=$("studio-settings-panel"),topActions=studio.querySelector(".studio-top-actions");
  const offlinePanel=workspace.querySelector(".offline-panel");
- settingsPanel.append(offlinePanel,$("rename-form"),$("production-tools"),$("scene-global-tools"),$("delete-project"));
+ settingsPanel.append($("rename-form"),$("production-tools"),$("scene-global-tools"),$("delete-project"));
  const scenePanel=document.createElement("div");scenePanel.id="studio-scenes-panel";scenePanel.className="studio-context-panel";scenePanel.hidden=true;scenePanel.append($("scenes-title"),$("scenes"));library.append(scenePanel);
  const bookendsPanel=document.createElement("div");bookendsPanel.id="studio-bookends-panel";bookendsPanel.className="studio-context-panel";bookendsPanel.hidden=true;bookendsPanel.append($("bookends-form"));library.append(bookendsPanel);
  const studioTools=studio.querySelector(".studio-tools");
