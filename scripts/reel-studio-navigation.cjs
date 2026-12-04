@@ -29,11 +29,18 @@ function wrap(locator,hint,scope){
   const value=Reflect.get(target,key,target);
   if(typeof value!=="function")return value;
   if(["locator","first","last","nth","getByRole","getByText","filter","getByLabel","getByTestId"].includes(key))return (...args)=>{
-   const childHint=key==="locator"?routeFor(args[0]):null;
+   let childHint=key==="locator"?routeFor(args[0]):null;
+   if(key==="getByRole"&&args[0]==="button"&&/Nach oben|Nach unten|Duplizieren|Deaktivieren|Aktivieren|Sperren|Entsperren|Szene entfernen/.test(String(args[1]?.name??"")))childHint="scene-menu";
    return wrap(value.apply(target,args),childHint||hint,scope);
   };
   if(["click","fill","check","uncheck","selectOption","setInputFiles","press"].includes(key))return async(...args)=>{
-   if(!await target.isVisible())await ensureRoute(scope,hint);
+   if(!await target.isVisible()){
+    if(hint==="scene-menu"){
+     await ensureRoute(scope,"scenes");
+     const summary=target.locator("xpath=ancestor::details[contains(@class,'scene-menu')]/summary");
+     if(await summary.count()&&await summary.first().isVisible())await summary.first().click();
+    }else await ensureRoute(scope,hint);
+   }
    return value.apply(target,args);
   };
   return value.bind(target);
