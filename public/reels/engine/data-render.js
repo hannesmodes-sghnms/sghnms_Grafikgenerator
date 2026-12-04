@@ -201,9 +201,10 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
   text(current.position,286,608,124,WHITE,135,"left","standing-rank");
   text(current.points+" PUNKTE",970,608,66,WHITE,420,"right","standing-points");
   if(first!==current.position){
-   const direction=change>0?"+":"−",movement=Math.abs(change)+" "+(Math.abs(change)===1?"PLATZ":"PLÄTZE");
-   text("START "+first+"  →  "+current.position+"  ·  "+direction+movement,72,668,42,change>0?GREEN:RED,860,"left","standing-change");
-  }else text("START UND AKTUELL · PLATZ "+current.position,72,668,38,MUTED,860,"left","standing-change");
+   const movement=Math.abs(change)+" "+(Math.abs(change)===1?"PLATZ":"PLÄTZE")+" "+(change>0?"GUTGEMACHT":"VERLOREN");
+   text("START PLATZ "+first,72,660,34,MUTED,310,"left","standing-start");
+   text(movement,970,660,52,change>0?GREEN:RED,620,"right","standing-change");
+  }else text("START UND AKTUELL · PLATZ "+current.position,72,660,38,MUTED,860,"left","standing-change");
   // Actual published positions are discrete states: horizontal holds and
   // vertical rank changes, never Bézier interpolation or invented rounds.
   for(let rank=1;rank<=s.teamCount;rank++){
@@ -254,8 +255,8 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
   if(final){
    const last=s.points.at(-1)?.position??current.position,delta=first-last;
    const summary=delta>0?(Math.abs(delta)+" "+(Math.abs(delta)===1?"PLATZ":"PLÄTZE")+" GUTGEMACHT"):delta<0?(Math.abs(delta)+" "+(Math.abs(delta)===1?"PLATZ":"PLÄTZE")+" VERLOREN"):"PLATZ "+last+" BESTÄTIGT";
-   text(first+" → "+last,72,1580,86,WHITE,380,"left","standing-final-ranks");
-   text(summary,72,1655,52,delta>0?GREEN:delta<0?RED:WHITE,860,"left","standing-final");
+   text(first===last?"PLATZ "+last:"VON "+first+" AUF "+last,72,1580,78,WHITE,500,"left","standing-final-ranks");
+   text(summary,72,1655,54,delta>0?GREEN:delta<0?RED:WHITE,900,"left","standing-final");
   }
  }else if(type==="standings-table"){
   text(model.standing.phaseName,72,520,48,MUTED);text("DATUM",90,625,40,MUTED);text("PLATZ",460,625,40,MUTED);text("PUNKTE",990,625,40,MUTED,180,"right");
