@@ -66,7 +66,12 @@ async function ensureRoute(scope,hint){
  if(hint==="create-hub")return primary("create");
  if(hint==="data-nav")return create("story");
  if(hint==="bookends")return create("bookends");
- if(hint==="settings")return click("#studio-settings");
+ if(hint==="settings"){
+  if(await click("#studio-settings"))return true;
+  const more=scope.locator(".studio-utility-menu>summary");
+  if(await more.count()&&await more.first().isVisible())await more.first().click();
+  return click("#studio-settings");
+ }
  if(hint==="media")return create("media");
  if(hint==="draft")return create("draft");
  if(hint==="story")return create("story");
