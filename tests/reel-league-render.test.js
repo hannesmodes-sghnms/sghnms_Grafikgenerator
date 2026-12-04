@@ -27,9 +27,9 @@ test("full-height standings renderer draws multiple stepped paths, moving mini-l
  assert.ok(calls.some(c=>c.fn==="stroke"&&c.strokeStyle==="#ffffff"&&c.lineWidth===4),"competitors have muted white lines");
  assert.equal(calls.filter(c=>c.fn==="drawImage").length,3,"one local mini-logo per team");
  assert.ok(calls.some(c=>c.fn==="strokeText"&&c.args[0]==="TABELLENVERLAUF"),"legacy arrow headline is replaced");
- assert.ok(calls.some(c=>c.fn==="fillText"&&String(c.args[0]).includes("2 → 1")),"rank change is explicit");
+ assert.ok(calls.some(c=>c.fn==="fillText"&&String(c.args[0]).includes("VON 2 AUF 1")),"rank change is explicit");
  assert.ok(calls.some(c=>c.fn==="fillText"&&String(c.args[0]).includes("1 PLATZ GUTGEMACHT")),"closing story explains the movement");
- assert.ok(calls.some(c=>c.fn==="fillText"&&String(c.args[0]).includes("START 2  →  1")),"current chart state includes starting rank");
+ assert.ok(calls.some(c=>c.fn==="fillText"&&String(c.args[0]).includes("START PLATZ 2")),"current chart state includes starting rank");
  assert.ok(calls.some(c=>c.fn==="fillText"&&String(c.args[0]).includes("4 PUNKTE")),"final rank and points remain source-derived");
  assert.ok(calls.some(c=>c.fn==="fillText"&&c.args[0]==="SG HANDBALL NEUMÜNSTER"&&c.args[2]===220));
  assert.ok(calls.some(c=>c.fn==="fillRect"&&c.args[0]===72&&c.args[1]===266&&c.fillStyle==="#bf0b0f"));
