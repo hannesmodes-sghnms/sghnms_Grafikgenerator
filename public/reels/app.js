@@ -34,25 +34,57 @@ export async function start({root=document,packVersion=document.querySelector('m
  const status=s=>$("status").textContent=s;
  const studio=$("editor"),workspace=$("workspace");
  let studioTool="media";
- const library=studio.querySelector(".studio-library"),settingsPanel=$("studio-settings-panel");
+ const library=studio.querySelector(".studio-library"),settingsPanel=$("studio-settings-panel"),topActions=studio.querySelector(".studio-top-actions");
+ const offlinePanel=workspace.querySelector(".offline-panel");
  settingsPanel.append($("rename-form"),$("production-tools"),$("scene-global-tools"),$("delete-project"));
  const scenePanel=document.createElement("div");scenePanel.id="studio-scenes-panel";scenePanel.className="studio-context-panel";scenePanel.hidden=true;scenePanel.append($("scenes-title"),$("scenes"));library.append(scenePanel);
  const bookendsPanel=document.createElement("div");bookendsPanel.id="studio-bookends-panel";bookendsPanel.className="studio-context-panel";bookendsPanel.hidden=true;bookendsPanel.append($("bookends-form"));library.append(bookendsPanel);
  const studioTools=studio.querySelector(".studio-tools");
- const duplicateBookends=studioTools.querySelector('[data-studio-jump="bookends-form"]');if(duplicateBookends)duplicateBookends.remove();
+ const legacyTools=[...studioTools.querySelectorAll("[data-studio-jump]")];
+ const createPanel=document.createElement("div");createPanel.id="studio-create-panel";createPanel.className="studio-context-panel";createPanel.hidden=true;
+ const createIntro=document.createElement("p");createIntro.className="studio-create-intro";createIntro.textContent="Was möchtest du für dein Reel verwenden?";
+ const createChoices=document.createElement("div");createChoices.className="studio-create-grid";
+ const createChoice=(title,detail,tool)=>{const b=document.createElement("button"),strong=document.createElement("strong"),small=document.createElement("small");b.type="button";b.className="studio-create-choice";b.dataset.createTool=tool;strong.textContent=title;small.textContent=detail;b.append(strong,small);b.onclick=()=>studioMode(tool);return b;};
+ createChoices.append(
+  createChoice("Fotos & Videos","Medien importieren und direkt als Szenen verwenden.","media"),
+  createChoice("Datenstory","Story-Vorschläge, Spielverlauf, Rückblick oder eigene Statistik.","story"),
+  createChoice("Vorlagen & Entwürfe","Stil wählen und drei automatische Entwürfe vergleichen.","draft"),
+  createChoice("Intro / Outro","Optionale Titelkarten am Anfang oder Ende des Reels.","bookends")
+ );
+ createPanel.append(createIntro,createChoices);library.append(createPanel);
+ const dataPanel=$("production-data"),dataBody=dataPanel.querySelector(".data-panel-body"),dataNav=document.createElement("nav");
+ dataNav.className="studio-data-nav";dataNav.setAttribute("aria-label","Datenstory auswählen");
+ for(const [tool,label] of [["story","Vorschläge"],["countup","Spielverlauf"],["wrapped","Rückblick"],["manual","Eigene Zahl"],["data","Diagnose"]]){const b=document.createElement("button");b.type="button";b.dataset.dataTool=tool;b.textContent=label;if(tool==="data")b.classList.add("advanced-only");b.onclick=()=>studioMode(tool);dataNav.append(b);}
+ dataBody.prepend(dataNav);
+ for(const old of legacyTools)old.remove();
  const historyQuick=studio.querySelector(".history-quick"),historyUndo=$("history-undo"),historyRedo=$("history-redo");
- historyUndo.classList.add("studio-utility","studio-history-control");historyRedo.classList.add("studio-utility","studio-history-control");
- studioTools.append($("studio-scene-list"),$("studio-bookends"),historyUndo,historyRedo,$("studio-settings"),$("studio-advanced"));
+ historyUndo.classList.add("studio-history-control");historyRedo.classList.add("studio-history-control");
+ historyUndo.textContent="↶";historyUndo.setAttribute("aria-label","Rückgängig");historyUndo.title="Rückgängig (Strg/⌘ Z)";
+ historyRedo.textContent="↷";historyRedo.setAttribute("aria-label","Wiederholen");historyRedo.title="Wiederholen (Strg/⌘ Y)";
+ topActions.insertBefore(historyUndo,$("studio-settings"));topActions.insertBefore(historyRedo,$("studio-settings"));
  if(historyQuick)historyQuick.hidden=true;
- $("studio-scene-list").classList.add("studio-utility");
- $("studio-bookends").classList.add("studio-utility");
- $("studio-settings").classList.add("studio-utility");
- $("studio-advanced").classList.add("studio-utility");
- function studioMode(tool){studioTool=tool;studio.dataset.tool=tool;settingsPanel.hidden=tool!=="settings";scenePanel.hidden=tool!=="scenes";bookendsPanel.hidden=tool!=="bookends";const names={media:"Medien",draft:"Entwurf",story:"Story Engine",countup:"Spiel-CountUp",wrapped:"SG Wrapped",manual:"Manuelle Statistik",bookends:"Intro / Outro",settings:"Projekteinstellungen",data:"Datenwerkzeuge",scenes:"Szenen verwalten",export:"Export"};$("studio-tool-title").textContent=names[tool]||"Bibliothek";for(const b of studio.querySelectorAll("[data-studio-jump]")){const map={"studio-story":"story","result-countup":"countup","studio-wrapped":"wrapped","studio-manual":"manual","drop-zone":"media","draft-title":"draft","bookends-form":"bookends","production-data":"data"};b.setAttribute("aria-pressed",String(map[b.dataset.studioJump]===tool));}if(["story","countup","wrapped","manual","data"].includes(tool))$("production-data").open=true;}
+ $("studio-settings").classList.add("studio-utility");$("studio-advanced").classList.add("studio-utility");
+ const primaryTools=[["create","Erstellen"],["scenes","Szenen"],["preview","Vorschau"],["export","Export"]];
+ for(const [tool,label] of primaryTools){const b=document.createElement("button");b.type="button";b.dataset.primaryTool=tool;b.textContent=label;b.onclick=()=>studioMode(tool);studioTools.append(b);}
+ const backToScenes=document.createElement("button");backToScenes.type="button";backToScenes.id="studio-back-scenes";backToScenes.className="studio-mobile-back";backToScenes.textContent="← Szenen";backToScenes.onclick=()=>studioMode("scenes");studio.querySelector(".studio-inspector").prepend(backToScenes);
+ const creationTools=new Set(["create","media","draft","story","countup","wrapped","manual","bookends","data"]);
+ const primaryArea=tool=>tool==="scenes"||tool==="preview"||tool==="export"?tool:creationTools.has(tool)?"create":null;
+ function setMobilePanel(panel){studio.dataset.mobilePanel=panel;for(const b of studio.querySelectorAll(".studio-mobile-nav [data-mobile-panel]")){const active=panel==="edit"?b.dataset.mobilePanel==="scenes":b.dataset.mobilePanel===panel;b.setAttribute("aria-pressed",String(active));}}
+ function studioMode(tool){
+  studioTool=tool;studio.dataset.tool=tool;
+  settingsPanel.hidden=tool!=="settings";scenePanel.hidden=tool!=="scenes";bookendsPanel.hidden=tool!=="bookends";createPanel.hidden=tool!=="create";
+  const names={create:"Erstellen",media:"Fotos & Videos",draft:"Vorlagen & Entwürfe",story:"Datenstory",countup:"Spielverlauf",wrapped:"Rückblick",manual:"Eigene Zahl",bookends:"Intro / Outro",settings:"Projekteinstellungen",data:"Datenwerkzeuge",scenes:"Szenen",preview:"Vorschau",export:"Export"};
+  $("studio-tool-title").textContent=names[tool]||"Erstellen";
+  const area=primaryArea(tool);for(const b of studioTools.querySelectorAll("[data-primary-tool]"))b.setAttribute("aria-pressed",String(b.dataset.primaryTool===area));
+  for(const b of dataNav.querySelectorAll("[data-data-tool]"))b.setAttribute("aria-pressed",String(b.dataset.dataTool===tool));
+  if(["story","countup","wrapped","manual","data"].includes(tool))$("production-data").open=true;
+  if(area)setMobilePanel(area);else if(tool==="settings")setMobilePanel("create");
+ }
  function inspectorTab(tab){studio.dataset.inspector=tab;for(const b of studio.querySelectorAll("[data-inspector-tab]"))b.setAttribute("aria-pressed",String(b.dataset.inspectorTab===tab));}
  for(const b of studio.querySelectorAll("[data-inspector-tab]"))b.onclick=()=>inspectorTab(b.dataset.inspectorTab);
- $("studio-settings").onclick=()=>studioMode("settings");$("studio-advanced").onclick=()=>setAdvanced(!advancedMode);$("studio-settings").textContent="Setup";$("studio-advanced").textContent="Details";$("studio-scene-list").textContent="Szenen";$("studio-bookends").textContent="Intro / Outro";$("studio-bookends").onclick=()=>studioMode("bookends");$("studio-scene-list").onclick=()=>studioMode("scenes");$("studio-clear").onclick=()=>$("scenes-clear").click();
- function studioRoute(el){if(!el)return;const id=el.id;if(el.closest("#export-step"))studioMode("export");else if(el.closest("#bookends-form"))studioMode("bookends");else if(el.closest("#studio-settings-panel"))studioMode("settings");else if(el.closest("#studio-story"))studioMode("story");else if(el.closest("#result-countup"))studioMode("countup");else if(el.closest("#studio-wrapped"))studioMode("wrapped");else if(el.closest("#studio-manual"))studioMode("manual");else if(el.closest("#production-data")){if(!["story","countup","wrapped","manual","data"].includes(studioTool))studioMode("story");}else if(el.closest(".draft-panel"))studioMode("draft");else if(el.closest("#production-media"))studioMode("media");else if(id==="scenes"||id==="scenes-title")studioMode("scenes");else if(el.closest("#text-form,#data-text-form"))inspectorTab("text");else if(el.closest("#scene-form"))inspectorTab("scene");}
+ $("studio-settings").onclick=()=>studioMode("settings");$("studio-advanced").onclick=()=>setAdvanced(!advancedMode);$("studio-settings").textContent="Setup";$("studio-advanced").textContent="Details";$("studio-scene-list").onclick=()=>studioMode("scenes");$("studio-bookends").onclick=()=>studioMode("bookends");$("studio-clear").onclick=()=>$("scenes-clear").click();
+ for(const b of studio.querySelectorAll(".studio-mobile-nav [data-mobile-panel]"))b.onclick=()=>studioMode(b.dataset.mobilePanel);
+ function studioRoute(el){if(!el)return;const id=el.id;if(el.closest("#export-step"))studioMode("export");else if(id==="preview-title"||el.closest("#preview-step"))studioMode("preview");else if(el.closest("#bookends-form"))studioMode("bookends");else if(el.closest("#studio-settings-panel"))studioMode("settings");else if(el.closest("#studio-story"))studioMode("story");else if(el.closest("#result-countup"))studioMode("countup");else if(el.closest("#studio-wrapped"))studioMode("wrapped");else if(el.closest("#studio-manual"))studioMode("manual");else if(el.closest("#production-data")){if(!["story","countup","wrapped","manual","data"].includes(studioTool))studioMode("story");}else if(el.closest(".draft-panel"))studioMode("draft");else if(el.closest("#production-media"))studioMode("media");else if(id==="scenes"||id==="scenes-title")studioMode("scenes");else if(el.closest("#text-form,#data-text-form"))inspectorTab("text");else if(el.closest("#scene-form"))inspectorTab("scene");}
 
  const studioMediaUrls=new Set();let studioMediaToken=0;
  function releaseStudioMedia(){studioMediaToken++;for(const url of studioMediaUrls)URL.revokeObjectURL(url);studioMediaUrls.clear();}
@@ -66,7 +98,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  root.addEventListener("keydown",e=>{if(!current||busy||e.defaultPrevented||e.repeat)return;const target=e.composedPath()[0];if(target?.matches?.("input,textarea,select,button,[contenteditable=true]"))return;const mod=e.ctrlKey||e.metaKey,key=e.key.toLowerCase();const id=mod&&key==="z"?(e.shiftKey?"history-redo":"history-undo"):mod&&key==="y"?"history-redo":!mod&&key===" "?"preview-play":null;if(id&&!$(id).disabled){e.preventDefault();$(id).click();}});
  function setAdvanced(value){advancedMode=!!value;try{sessionStorage.setItem("reel-advanced",advancedMode?"1":"0")}catch{}if($("editor"))$("editor").dataset.advanced=advancedMode?"true":"false";if($("advanced-toggle"))$("advanced-toggle").textContent=advancedMode?"Standardansicht":"Erweiterte Einstellungen";$("studio-advanced").setAttribute("aria-pressed",String(advancedMode));if(!advancedMode&&studioTool==="data")studioMode("story");}
  function jump(target){const el=typeof target==="string"?$(target):target;if(!el)return;studioRoute(el);el.scrollIntoView({block:"nearest",behavior:"instant"});if(el.matches("input,select,textarea,button"))el.focus({preventScroll:true});}
- function openSceneEditor(id,mode="scene"){sceneSettings(id);controls();jump(mode==="trim"?$("scene-video-settings"):mode==="text"?$("text-form"):$("scene-form"));}
+ function openSceneEditor(id,mode="scene"){sceneSettings(id);controls();jump(mode==="trim"?$("scene-video-settings"):mode==="text"?$("text-form"):$("scene-form"));setMobilePanel("edit");}
  function clipClock(frame){const seconds=Math.max(0,frame/30),m=Math.floor(seconds/60),s=seconds-m*60;return m+":"+s.toLocaleString("de-DE",{minimumIntegerDigits:2,minimumFractionDigits:s%1?1:0,maximumFractionDigits:1});}
  function workflowState(p,t){
   const hasContent=!!(p.media.length||p.dataSnapshot||p.scenes.some(s=>s.dataView)),hasScenes=!!p.scenes.length,video=p.scenes.find(s=>s.trim);
