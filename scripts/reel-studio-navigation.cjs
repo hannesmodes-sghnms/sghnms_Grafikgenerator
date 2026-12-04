@@ -90,7 +90,7 @@ async function ensureRoute(scope,hint){
  if(hint==="countup")return dataTool("countup");
  if(hint==="wrapped")return dataTool("wrapped");
  if(hint==="manual")return dataTool("manual");
- if(hint==="data")return create("story");
+ if(hint==="data")return dataTool("data");
  if(hint==="text")return click('[data-inspector-tab="text"]');
  if(hint==="design")return click('[data-inspector-tab="design"]');
  if(hint==="scene")return click('[data-inspector-tab="scene"]');
