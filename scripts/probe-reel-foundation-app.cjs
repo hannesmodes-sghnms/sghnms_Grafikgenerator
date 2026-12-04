@@ -124,11 +124,12 @@ async function main(){
  let edited=await read();assert.equal(edited.project.scenes[0].durationFrames,75);assert.equal(edited.project.scenes[0].motion.intensity,.4);assert.ok(edited.project.scenes[0].manualOverrides.includes("duration"));assert.ok(edited.project.scenes[0].manualOverrides.includes("layout"));
  const firstId=edited.project.scenes[0].id,videoDuration=edited.project.scenes[1].durationFrames;
  await studioLocator(p,"#preview-frame").fill("5");await studioLocator(p,"#cover-frame").click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Cover-Frame gespeichert."&&!document.getElementById("cover-frame").disabled);
- await studioLocator(p,"#scenes li").first().getByRole("button",{name:"Nach unten"}).click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Szene verschoben."&&!document.getElementById("files").disabled);
- edited=await read();assert.equal(edited.project.scenes[1].id,firstId);assert.equal(edited.project.cover.frame,videoDuration+5);
- await studioLocator(p,"#scenes li").nth(1).getByRole("button",{name:"Sperren",exact:true}).click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Szenensperre gespeichert."&&!document.getElementById("files").disabled);
- await studioLocator(p,"#scenes li").nth(1).getByRole("button",{name:"Duplizieren"}).click();await p.waitForFunction(()=>document.querySelectorAll("#scenes li").length===3&&!document.getElementById("files").disabled);
- await studioLocator(p,"#scenes li").nth(2).getByRole("button",{name:"Deaktivieren"}).click();await p.waitForFunction(()=>document.getElementById("status").textContent==="Szenenstatus gespeichert."&&!document.getElementById("files").disabled);
+  const sceneAction=async(index,name,exact=false)=>{const row=studioLocator(p,"#scenes li").nth(index);await row.locator(".scene-menu>summary").click();await row.getByRole("button",{name,exact}).click();};
+  await sceneAction(0,"Nach unten");await p.waitForFunction(()=>document.getElementById("status").textContent==="Szene verschoben."&&!document.getElementById("files").disabled);
+  edited=await read();assert.equal(edited.project.scenes[1].id,firstId);assert.equal(edited.project.cover.frame,videoDuration+5);
+  await sceneAction(1,"Sperren",true);await p.waitForFunction(()=>document.getElementById("status").textContent==="Szenensperre gespeichert."&&!document.getElementById("files").disabled);
+  await sceneAction(1,"Duplizieren");await p.waitForFunction(()=>document.querySelectorAll("#scenes li").length===3&&!document.getElementById("files").disabled);
+  await sceneAction(2,"Deaktivieren");await p.waitForFunction(()=>document.getElementById("status").textContent==="Szenenstatus gespeichert."&&!document.getElementById("files").disabled);
  edited=await read();assert.equal(edited.project.scenes[1].locked,true);assert.equal(edited.project.scenes[2].locked,false);assert.equal(edited.project.scenes[2].enabled,false);assert.equal(new Set(edited.project.scenes.map(s=>s.id)).size,3);
  await p.reload();await studioLocator(p,"#projects li").getByRole("button",{name:"Öffnen"}).click();await p.waitForFunction(()=>document.querySelectorAll("#scenes li").length===3&&!document.getElementById("files").disabled);assert.deepEqual(await read(),edited);
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),390);
