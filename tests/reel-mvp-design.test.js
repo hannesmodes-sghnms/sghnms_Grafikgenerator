@@ -12,7 +12,7 @@ test("text and cover design roundtrip; motion changes preserve both",()=>{
 });
 test("wrap respects word boundaries and explicit line breaks; long tokens split",()=>{
  assert.deepEqual(wrapText("AB CD EF\nGH",5,s=>s.length),["AB CD","EF","GH"]);assert.deepEqual(wrapText("ABCDEFG",3,s=>s.length),["ABC","DEF","G"]);assert.deepEqual(wrapText("AB ABCDE",3,s=>s.length),["AB","ABC","DE"]);
- const ctx={measureText:s=>({width:s.length*40})};assert.equal(textLayout(ctx,o).warnings.length,0);assert.ok(textLayout(ctx,{...o,x:.98}).warnings.includes("reel-Safe-Zone"));assert.ok(textLayout(ctx,{...o,y:0}).warnings.includes("Textüberlauf"));
+ const ctx={measureText:s=>({width:s.length*40})},safe={...o,y:.5};assert.equal(textLayout(ctx,safe).warnings.length,0);assert.ok(textLayout(ctx,{...safe,x:.98}).warnings.includes("reel-Safe-Zone"));assert.ok(textLayout(ctx,o).warnings.includes("reel-Safe-Zone"));assert.ok(textLayout(ctx,{...o,y:0}).warnings.includes("Textüberlauf"));
  assert.equal(SAFE_ZONES.feed.top,285);assert.equal(SAFE_ZONES.profile.top,240);
 });
 test("fade and rise timing and ordered fixed export targets",()=>{

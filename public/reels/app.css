@@ -867,7 +867,7 @@
 :host([data-page-mode="true"]){display:block;width:100%;min-height:100dvh;background:#0b111a}
 :host([data-page-mode="true"]) main{width:100%;max-width:none;min-height:100dvh;margin:0;padding:0}
 :host([data-page-mode="true"]) #workspace{min-height:100dvh;border-radius:0;padding:10px}
-:host([data-page-mode="true"]) #workspace[data-studio-open="true"] #editor{height:calc(100dvh - 92px);max-height:none}
+:host([data-page-mode="true"]) #workspace[data-studio-open="true"] #editor{height:calc(100dvh - 24px);min-height:760px;max-height:none}
 :host([data-page-mode="true"]) #workspace[data-studio-open="true"] .studio-library,
 :host([data-page-mode="true"]) #workspace[data-studio-open="true"] .studio-inspector,
 :host([data-page-mode="true"]) #workspace[data-studio-open="true"] #editor>section[aria-labelledby="preview-title"]{max-height:none}

@@ -449,7 +449,7 @@ async function main(){
    await integrated.reload();
    const persisted=await integrated.evaluate(async ({base,title})=>{const api=await import(base+"/reels/storage/projects.js");return (await api.listProjects()).find(x=>x.title===title)??null;},{base:prefix,title:privacyTitle});
    assert.ok(persisted,"Mixed private project must persist across offline reload");
-   await integrated.locator("#reel-tab").click();await integrated.waitForFunction(()=>!!document.querySelector("#reel-editor-host")?.shadowRoot?.getElementById("projects"));
+   await integrated.waitForFunction(()=>!!document.querySelector("#reel-editor-host")?.shadowRoot?.getElementById("projects"));
    await integrated.waitForFunction(()=>{const s=document.querySelector("#reel-editor-host")?.shadowRoot;return s?.getElementById("projects")&&!s.getElementById("create-project").disabled;});
    await integrated.waitForFunction(title=>[...document.querySelector("#reel-editor-host").shadowRoot.querySelectorAll("#projects li strong")].some(x=>x.textContent===title),privacyTitle);
    await openFlow(privacyTitle);
