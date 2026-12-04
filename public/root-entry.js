@@ -1,3 +1,5 @@
+import "./pwa.js";
+
 const flags=new URLSearchParams(location.search).getAll("reel");
 const reelMode=flags.length===1&&flags[0]==="true";
 
@@ -50,4 +52,3 @@ async function startGraphics(){
 if(reelMode)await startReelRoot();
 else await startGraphics();
 
-await import("./pwa.js");
