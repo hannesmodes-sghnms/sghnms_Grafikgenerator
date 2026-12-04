@@ -1091,6 +1091,7 @@
 #workspace[data-studio-open=true] #studio-scenes-panel #scenes li>strong{grid-area:title;align-self:end;font-size:.86rem}
 #workspace[data-studio-open=true] #studio-scenes-panel #scenes li>small{grid-area:detail;align-self:start;font-size:.7rem;line-height:1.3}
 #workspace[data-studio-open=true] #studio-scenes-panel #scenes li>.batch-picker{grid-area:select;margin:3px 0 0}
+#workspace[data-studio-open=true] #editor[data-advanced=false] #studio-scenes-panel .batch-picker{display:none}
 #workspace[data-studio-open=true] #studio-scenes-panel #scenes li>.actions{
  grid-area:actions;
  display:grid;
