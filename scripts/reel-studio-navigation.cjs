@@ -39,8 +39,8 @@ function wrap(locator,hint,scope){
    if(!await target.isVisible()){
     if(hint==="scene-menu"){
      await ensureRoute(scope,"scenes");
-     const summary=target.locator("xpath=ancestor::details[contains(@class,'scene-menu')]/summary");
-     if(await summary.count()&&await summary.first().isVisible())await summary.first().click();
+     const row=target.locator("xpath=ancestor::li[1]"),summary=row.locator(".scene-menu>summary");
+     if(await summary.count())await summary.first().click();
     }else await ensureRoute(scope,hint);
    }
    return value.apply(target,args);
