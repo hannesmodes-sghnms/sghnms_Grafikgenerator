@@ -147,7 +147,7 @@ async function main(){
    await p.waitForFunction(()=>document.querySelector("#reel-editor-host")?.shadowRoot?.getElementById("status")?.textContent==="Vorschau bereit.");
    await host.locator("#preview").screenshot({path:"reel-ux-outro-edo.png"});
    
-   assert.ok(await host.locator("#bookends-form").evaluate(e=>!!(e.compareDocumentPosition(e.getRootNode().getElementById("scenes"))&Node.DOCUMENT_POSITION_FOLLOWING)));
+   assert.deepEqual(await host.locator("#editor").evaluate(e=>{const r=e.getRootNode(),bookends=r.getElementById("bookends-form"),scenes=r.getElementById("scenes");return {bookendsPanel:bookends.parentElement?.id,scenesPanel:scenes.parentElement?.id,bookendsInLibrary:!!bookends.closest(".studio-library"),scenesInLibrary:!!scenes.closest(".studio-library")};}),{bookendsPanel:"studio-bookends-panel",scenesPanel:"studio-scenes-panel",bookendsInLibrary:true,scenesInLibrary:true});
    assert.equal(await host.locator("#scenes-clear").isEnabled(),true);
    p.once("dialog",d=>d.dismiss());await host.locator("#studio-clear").click();assert.equal(await host.locator("#scenes li").count(),3);
    p.once("dialog",d=>d.accept());await host.locator("#studio-clear").click();await p.waitForFunction(()=>document.querySelector("#reel-editor-host")?.shadowRoot?.getElementById("status")?.textContent==="Alle Szenen entfernt. Medien bleiben erhalten.");

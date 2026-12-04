@@ -65,7 +65,7 @@ async function main(){
   // Exercise both font dependencies in the real renderer using a persisted canonical scene.
   const stored=await p.evaluate(async base=>{const api=await import(base+"/reels/storage/projects.js"),row=(await api.listProjects())[0],e=await api.getProject(row.projectId);const overlay=(id,font,y)=>({id,font,text:"SG",x:.5,y,size:.06,fill:"#FFFFFF",stroke:"#000000"});const scenes=e.project.scenes.map((s,i)=>i===0?{...s,textOverlays:[overlay("edo","Edo",.12),overlay("bebas","Bebas Neue",.20)]}:s);const saved=await api.saveProject({...e.project,scenes},{expectedRevision:e.revision});return {id:saved.project.projectId,revision:saved.revision};},prefix);
   await p.reload();await studioLocator(p,'#projects li:has(> strong:text-is("Offline CI"))').getByRole("button",{name:"Öffnen"}).click();await p.waitForFunction(()=>document.querySelectorAll("#scenes li").length===2&&!document.getElementById("export-avc").disabled);
-  const other=await page();await other.goto(url);await other.locator("#create-project").waitFor();assert.equal((await readPack(other)).version,v1.version);
+  const other=await page();await other.goto(url);await other.locator("#workspace").waitFor({state:"visible"});assert.equal((await readPack(other)).version,v1.version);
   async function installCandidate(p){
    return p.evaluate(async scope=>{const reg=await navigator.serviceWorker.getRegistration(scope);return new Promise((resolve,reject)=>{
     const timer=setTimeout(()=>{reg.removeEventListener("updatefound",found);reject(Error("update state timeout"));},120000);
