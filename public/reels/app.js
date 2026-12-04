@@ -39,7 +39,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  const statusNode=$("status"),statusHome=statusNode.parentNode,statusAnchor=statusNode.nextSibling;
  const placeStatus=inStudio=>{if(inStudio){studio.querySelector(".studio-identity").append(statusNode);statusNode.classList.add("studio-status");}else{if(statusAnchor?.parentNode===statusHome)statusHome.insertBefore(statusNode,statusAnchor);else statusHome.append(statusNode);statusNode.classList.remove("studio-status");}};
  const safeControl=studio.querySelector(".studio-safe-control"),previewHeading=studio.querySelector(".studio-preview-heading");if(safeControl&&previewHeading)previewHeading.append(safeControl);
- settingsPanel.append(offlinePanel,$("rename-form"),$("production-tools"),$("scene-global-tools"),$("delete-project"));
+ settingsPanel.append($("rename-form"),$("production-tools"),$("scene-global-tools"),$("delete-project"));
  const scenePanel=document.createElement("div");scenePanel.id="studio-scenes-panel";scenePanel.className="studio-context-panel";scenePanel.hidden=true;scenePanel.append($("scenes-title"),$("scenes"));library.append(scenePanel);
  const bookendsPanel=document.createElement("div");bookendsPanel.id="studio-bookends-panel";bookendsPanel.className="studio-context-panel";bookendsPanel.hidden=true;bookendsPanel.append($("bookends-form"));library.append(bookendsPanel);
  const studioTools=studio.querySelector(".studio-tools");
