@@ -1193,3 +1193,75 @@
 }
 #workspace>.offline-panel[open] summary{margin-bottom:6px}
 #workspace>.offline-panel p{font-size:.75rem;color:#9eafc3}
+
+
+/* UX overhaul P1 polish: compact utilities and destructive actions in context. */
+#workspace[data-studio-open=true] .studio-top-actions .studio-top-export{display:none!important}
+#workspace[data-studio-open=true] .studio-utility-menu{position:relative;min-width:0}
+#workspace[data-studio-open=true] .studio-utility-menu>summary{
+ display:grid;
+ place-items:center;
+ min-height:34px;
+ padding:5px 10px;
+ border:1px solid #31445c;
+ border-radius:7px;
+ background:#101a28;
+ color:#c7d2df;
+ cursor:pointer;
+ font-size:.72rem;
+ font-weight:700;
+ list-style:none;
+}
+#workspace[data-studio-open=true] .studio-utility-menu>summary::-webkit-details-marker{display:none}
+#workspace[data-studio-open=true] .studio-utility-menu[open]>summary{background:#233249;border-color:#60758f;color:#fff}
+#workspace[data-studio-open=true] .studio-utility-actions{
+ position:absolute;
+ top:calc(100% + 6px);
+ right:0;
+ z-index:30;
+ display:grid;
+ gap:5px;
+ width:180px;
+ padding:6px;
+ border:1px solid #3a4d64;
+ border-radius:8px;
+ background:#101a27;
+ box-shadow:0 12px 30px rgba(0,0,0,.32);
+}
+#workspace[data-studio-open=true] .studio-utility-actions button{
+ width:100%;
+ min-height:36px;
+ background:#172333;
+ border-color:#344860;
+ color:#d5dfeb;
+ text-align:left;
+}
+#workspace[data-studio-open=true] .studio-scene-danger{
+ display:flex;
+ justify-content:flex-end;
+ margin-top:10px;
+ padding-top:10px;
+ border-top:1px solid #2d3f55;
+}
+#workspace[data-studio-open=true] .studio-scene-danger #scenes-clear{
+ width:auto;
+ background:transparent;
+ border-color:#74404a;
+ color:#ff9da7;
+}
+#workspace[data-studio-open=true] .studio-track-actions #studio-clear,
+#workspace[data-studio-open=true] .studio-track-actions #studio-scene-list{display:none!important}
+
+@media(max-width:520px){
+ #workspace[data-studio-open=true] .studio-top-actions{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 34px 34px 54px;
+  gap:5px;
+  align-items:center;
+ }
+ #workspace[data-studio-open=true] .studio-top-actions>#studio-projects{width:100%;min-width:0}
+ #workspace[data-studio-open=true] .studio-top-actions .studio-history-control{width:34px;min-width:34px}
+ #workspace[data-studio-open=true] .studio-utility-menu{width:54px}
+ #workspace[data-studio-open=true] .studio-utility-menu>summary{min-width:54px;padding:5px 7px}
+ #workspace[data-studio-open=true] .studio-utility-actions{right:0;width:min(210px,80vw)}
+}
