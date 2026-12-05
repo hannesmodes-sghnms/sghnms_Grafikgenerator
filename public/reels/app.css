@@ -1332,12 +1332,10 @@
 #workspace[data-studio-open=true] #editor[data-tool=export] #export-title{display:none}
 #workspace[data-studio-open=true] #editor[data-tool=export] #preview-step{display:grid!important}
 #workspace[data-studio-open=true] #export-step .export-actions{
- position:sticky;
- bottom:-12px;
- z-index:7;
- margin:12px -4px -4px;
- padding:8px 4px 4px;
- background:linear-gradient(to bottom,transparent,#121b28 28%);
+ position:static;
+ margin:12px 0 0;
+ padding:0;
+ background:none;
 }
 #workspace[data-studio-open=true] #export-step .export-actions #export-zip{min-height:38px}
 
