@@ -77,7 +77,7 @@ export function dataViewOptions(snapshot,{includeLegacy=false}={}){
  if(!snapshot)return [];
  const types=snapshot.kind==="results"
   ?[...resultTypes,...(includeLegacy?legacyResultTypes:[]),...(resultJourneys(snapshot.rows).length?["result-journey"]:[]),...(winningStreaks(snapshot.rows).length?["streak-countup"]:[]),...(includeLegacy&&snapshot.flow?["match-flow"]:[]),...(includeLegacy&&opponentPairs(snapshot.rows).length?["opponent-check"]:[])]
-  :[...(snapshot.rows.some(r=>r.dateHistory?.length)?standingHistoryTypes:[]),...(snapshot.rows.some(r=>r.currentTable?.length&&r.currentTable.length<=18)?["standings-current"]:[])];
+  :[...(snapshot.rows.some(r=>r.dateHistory?.length)?standingHistoryTypes:[]),...(snapshot.rows.some(r=>r.currentTable?.length&&r.currentTable.length<=14)?["standings-current"]:[])];
  return types.map(type=>({type,label:DATA_VIEWS[type]}));
 }
 export function dataViewKeys(snapshot,type){
@@ -88,7 +88,7 @@ export function dataViewKeys(snapshot,type){
  if(type==="match-flow")return snapshot.flow?snapshot.rows.filter(r=>r.id===snapshot.flow.matchId).map(r=>({key:r.id,label:r.team+" – "+r.opponent+" · "+r.date})):[];
  if(type==="opponent-check")return opponentPairs(snapshot.rows).map(p=>({key:p.key,label:p.team+" – "+p.opponent+" · "+p.rows.length+" Spiele"}));
  if(type==="result")return snapshot.rows.map(r=>({key:r.id,label:r.date+" · "+r.team+" – "+r.opponent+" ("+r.own+":"+r.other+")"}));
- if(type==="standings-current")return snapshot.rows.filter(r=>r.currentTable?.length&&r.currentTable.length<=18).map(r=>({key:r.key,label:r.team+" · "+r.phaseName}));
+ if(type==="standings-current")return snapshot.rows.filter(r=>r.currentTable?.length&&r.currentTable.length<=14).map(r=>({key:r.key,label:r.team+" · "+r.phaseName}));
  if(standingHistoryTypes.includes(type))return snapshot.rows.filter(r=>r.dateHistory?.length).map(r=>({key:r.key,label:r.team+" · "+r.phaseName}));
  return [{key:"",label:"Gesamter eingefrorener Filter"}];
 }
@@ -146,7 +146,7 @@ export function normalizeDataView(raw,snapshot){
  if(raw?.type==="upcoming-opponent")return normalizeUpcomingView(raw);
  if(raw?.type==="manual-count")return normalizeManualView(raw,snapshot);
  if(!snapshot||!raw||Object.getPrototypeOf(raw)!==Object.prototype||Object.keys(raw).some(k=>!["type","key","headline","ranks"].includes(k))||!dataViewOptions(snapshot,{includeLegacy:true}).some(o=>o.type===raw.type)||typeof raw.key!=="string")throw Error("Ungültige Datenszene oder fehlender Projekt-Datenstand.");
- if(raw.type==="result-journey"?!resultJourneys(snapshot.rows).some(j=>j.key===raw.key):raw.type==="streak-countup"?!winningStreaks(snapshot.rows).some(s=>s.key===raw.key):raw.type==="opponent-check"?!opponentPairs(snapshot.rows).some(p=>p.key===raw.key):raw.type==="match-flow"?snapshot.flow?.matchId!==raw.key:raw.type==="result"?!snapshot.rows.some(r=>r.id===raw.key):raw.type==="standings-current"?!snapshot.rows.some(r=>r.key===raw.key&&r.currentTable?.length&&r.currentTable.length<=18):standingHistoryTypes.includes(raw.type)?!snapshot.rows.some(r=>r.key===raw.key&&r.dateHistory?.length):raw.key!=="")throw Error("Datenszene verweist nicht auf eingefrorene Daten.");
+ if(raw.type==="result-journey"?!resultJourneys(snapshot.rows).some(j=>j.key===raw.key):raw.type==="streak-countup"?!winningStreaks(snapshot.rows).some(s=>s.key===raw.key):raw.type==="opponent-check"?!opponentPairs(snapshot.rows).some(p=>p.key===raw.key):raw.type==="match-flow"?snapshot.flow?.matchId!==raw.key:raw.type==="result"?!snapshot.rows.some(r=>r.id===raw.key):raw.type==="standings-current"?!snapshot.rows.some(r=>r.key===raw.key&&r.currentTable?.length&&r.currentTable.length<=14):standingHistoryTypes.includes(raw.type)?!snapshot.rows.some(r=>r.key===raw.key&&r.dateHistory?.length):raw.key!=="")throw Error("Datenszene verweist nicht auf eingefrorene Daten.");
  if(raw.headline!==undefined&&(typeof raw.headline!=="string"||raw.headline.length>100||!raw.headline.trim()))throw Error("Ungültige Themenüberschrift.");
  let ranks;
  if(raw.ranks!==undefined){
