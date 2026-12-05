@@ -36,12 +36,18 @@ function wrap(locator,hint,scope){
   if(["click","fill","check","uncheck","selectOption","setInputFiles","press"].includes(key))return async(...args)=>{
    const visible=await target.isVisible();
    if(!visible&&hint)await ensureRoute(scope,hint);
-   if(key==="click"&&await target.isVisible()&&!await pointerReachable(target)){
-    if(hint)await ensureRoute(scope,hint);
-    // Docked inspector chrome can cover a technically visible control after
-    // Playwright's default nearest-edge scroll. Center it in its own scroll
-    // container before the real click instead of force-clicking through UI.
-    await target.evaluate(el=>el.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"}));
+   if(key==="click"&&await target.isVisible()){
+    // The inspector has fixed tabs/actions around one scrollable body. Always
+    // center body controls before Playwright performs its own actionability
+    // scroll, otherwise a partly visible control can be moved underneath the
+    // docked footer even though a user can reach it by scrolling the panel.
+    if(await target.evaluate(el=>!!el.closest(".studio-inspector-body"))){
+     await target.evaluate(el=>el.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"}));
+    }
+    if(!await pointerReachable(target)){
+     if(hint)await ensureRoute(scope,hint);
+     if(await target.isVisible())await target.evaluate(el=>el.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"}));
+    }
    }
    return value.apply(target,args);
   };
