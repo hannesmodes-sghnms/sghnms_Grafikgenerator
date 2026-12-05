@@ -44,6 +44,19 @@ test("standings stories use dated observations and never claim change from round
  const s=storySuggestions(dated)[0];assert.equal(s.view.type,"standings-line");assert.ok(storySuggestions(dated).some(t=>t.rule==="top-three"));assert.match(storySuggestions(dated).find(t=>t.rule==="standing").detail,/von Platz 5 auf 2/);assert.equal(s.view.type,"standings-line");assert.equal(adoptStory(dated,{},[],s.id).snapshot.rows.length,1);
 });
 
+test("current table story freezes the complete published table and recommends a readable duration",()=>{
+ const current={round:2,position:2,played:2,points:3},p={phaseId:"1",phaseName:"Testliga",competition:"Liga",competitionScope:"league",statsRelevant:true,teamCount:3,currentRound:2,current,history:[{round:1,position:2,played:1,points:1},current],
+  table:[
+   {position:1,team:{id:11,name:"Team Eins",club:{id:"club1"}},played:2,won:2,drawn:0,lost:0,goalsFor:60,goalsAgainst:40,goalDifference:20,points:4},
+   {position:2,team:{id:1,name:"WJE 2",club:{id:"club2"}},played:2,won:1,drawn:1,lost:0,goalsFor:50,goalsAgainst:45,goalDifference:5,points:3},
+   {position:3,team:{id:12,name:"Team Drei",club:{id:"club3"}},played:2,won:0,drawn:0,lost:2,goalsFor:40,goalsAgainst:65,goalDifference:-25,points:0}
+  ]};
+ const standings=adaptCatalog("standings",{generatedAt,teams:[{teamId:"1",team:{label:"WJE 2"},phases:[p]}]}),topic=storySuggestions(standings).find(t=>t.rule==="current-table");
+ assert.ok(topic);assert.equal(topic.view.type,"standings-current");assert.match(topic.headline,/Aktuelle Tabelle/);assert.match(topic.detail,/3 Mannschaften/);assert.ok(topic.recommendedSeconds>=9);
+ const adopted=adoptStory(standings,{},[],topic.id),model=prepareDataView(adopted.snapshot,adopted.view);
+ assert.equal(adopted.snapshot.rows.length,1);assert.equal(model.table.length,3);assert.equal(model.table[1].pointsAgainst,1);
+});
+
 test("winning story adopts only consecutive wins and deterministic countup",()=>{
  const topic=storySuggestions(catalog).find(s=>s.rule==="wins");assert.equal(topic.view.type,"streak-countup");assert.deepEqual(topic.rows.map(r=>r.id),["3","4"]);assert.ok(topic.recommendedSeconds>=6);
  const adopted=adoptStory(catalog,{},[],topic.id);const model=prepareDataView(adopted.snapshot,adopted.view);assert.deepEqual(model.streak.rows.map(r=>r.id),["3","4"]);
