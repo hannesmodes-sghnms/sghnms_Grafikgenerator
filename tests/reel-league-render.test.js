@@ -40,6 +40,22 @@ test("full-height standings renderer draws multiple stepped paths, moving mini-l
  assert.ok(lines.length>=5,"large full-width chart renders multiple rank steps");
 });
 
+test("current table renderer reveals requested columns and highlights the SG row",()=>{
+ const current={round:2,position:2,played:2,points:3},phase={phaseId:"12963",phaseName:"Testliga",competition:"Liga",competitionScope:"league",statsRelevant:true,teamCount:3,currentRound:2,current,history:[{round:1,position:2,played:1,points:1},current],
+  table:[
+   {position:1,team:{id:11,name:"Team Eins",club:{id:"club1"}},played:2,won:2,drawn:0,lost:0,goalsFor:60,goalsAgainst:40,goalDifference:20,points:4},
+   {position:2,team:{id:86805,name:"SG Handball Neumünster",club:{id:"1yrb3n9"}},played:2,won:1,drawn:1,lost:0,goalsFor:50,goalsAgainst:45,goalDifference:5,points:3},
+   {position:3,team:{id:12,name:"Team Drei",club:{id:"club3"}},played:2,won:0,drawn:0,lost:2,goalsFor:40,goalsAgainst:65,goalDifference:-25,points:0}
+  ]};
+ const snapshot=freezeData(adaptCatalog("standings",{generatedAt:now,teams:[{teamId:"86805",team:{label:"HERREN 1"},phases:[phase]}]})),model=prepareDataView(snapshot,{type:"standings-current",key:"86805:12963",headline:"HERREN 1 · Aktuelle Tabelle"});
+ const calls=[],props={globalAlpha:1,measureText:v=>({width:v.length*16})},ctx=new Proxy(props,{get(o,k){if(k in o)return o[k];return (...args)=>{calls.push({fn:k,args,fillStyle:o.fillStyle,strokeStyle:o.strokeStyle,globalAlpha:o.globalAlpha});};},set(o,k,v){o[k]=v;return true;}});
+ const logo={naturalWidth:100,naturalHeight:100};drawDataScene(ctx,model,1,{backgroundPrepared:true,logos:{sg:logo,teams:new Map([["11",logo],["86805",logo],["12",logo]])}});
+ for(const label of ["SPIELE","PUNKTE","TORVERH.","DIFF."])assert.ok(calls.some(x=>x.fn==="fillText"&&x.args[0]===label),label);
+ for(const value of ["4:0","3:1","0:4","60:40","50:45","40:65","+20","+5","-25"])assert.ok(calls.some(x=>x.fn==="fillText"&&String(x.args[0])===value),value);
+ assert.ok(calls.some(x=>x.fn==="fillText"&&x.args[0]==="SG Handball Neumünster"));assert.ok(calls.some(x=>x.fn==="fillRect"&&x.fillStyle==="rgba(191,11,15,.34)"),"SG row highlighted");
+ assert.equal(calls.filter(x=>x.fn==="drawImage").length,0,"simple table rows do not spend width on club logos");assert.ok(calls.some(x=>x.fn==="fillText"&&x.args[0]==="AKTUELLER TABELLENSTAND"));
+});
+
 test("matchup logos use neutral contrast plates and equal optical bounds",()=>{
  const results=freezeData(adaptCatalog("results",{generatedAt:now,matches:[{id:7,date:"2026-12-02",ownTeamId:"86805",ownTeam:{label:"HERREN 1",ageGroup:"senior"},home:{id:86805,name:"SG Handball Neumünster"},away:{id:81720,name:"HSG Kalkberg 06"},result:{home:31,away:28},status:{finished:true,live:false},competitionScope:"league",statsRelevant:true}]}));
  const model=prepareDataView(results,{type:"result",key:"7"});

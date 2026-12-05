@@ -71,7 +71,7 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
   if(status){const y=clock?1360:1305;rect(110,y,860,132,active?RED:"rgba(255,255,255,.14)");text(status,540,y+66,active?60:54,WHITE,800,"center",type==="match-flow"&&state.active?"moment-"+state.active.seconds:"moment");}
  }
  const label=model.upcoming?.team??(model.manual?(model.manual.original?"REDAKTIONELLE ÜBERSCHREIBUNG":"MANUELLE ANGABE"):model.pair?.team??model.standing?.team??model.match?.team??(model.filter?.teamId?(model.bars?.[0]?.label??model.points?.[0]?.label??model.steps?.at(-1)?.bars?.[0]?.label??"MANNSCHAFT"):(GROUPS[model.filter?.group]??"GESAMTE SG"))),team=model.upcoming?.team??model.pair?.team??model.match?.team??model.standing?.team??label,opponent=model.upcoming?.opponent??model.pair?.opponent??model.match?.opponent??"",opponentRelated=["upcoming-opponent","match-flow","opponent-check","result"].includes(type)&&!!opponent;
- const standingsChart=type==="standings-line";
+ const standingsChart=type==="standings-line",standingsView=standingsChart||type==="standings-current";
  if(type==="streak-countup"||type==="result-journey"){
   const rows=model.streak.rows,total=rows.length,leftEdge=72,rightEdge=1008,width=rightEdge-leftEdge,center=(leftEdge+rightEdge)/2;
   text("SG HANDBALL NEUMÜNSTER",leftEdge,220,42,MUTED,width-110,"left","club");rect(leftEdge,266,width,10,RED);
@@ -115,8 +115,8 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
  text("SG HANDBALL NEUMÜNSTER",72,220,42,MUTED,816,"left","club");
  rect(72,266,816,10,RED);
  const proposed=cleanHeadline(model.title,team),oldPlacement=/^PLATZ\s+\d+\s*(?:→|->)\s*\d+$/i.test(proposed);
- edoHeadline(standingsChart&&(oldPlacement||!model.view.headline)?"TABELLENVERLAUF":proposed,standingsChart);
- if(standingsChart){
+ edoHeadline(standingsChart&&(oldPlacement||!model.view.headline)?"TABELLENVERLAUF":proposed,standingsView);
+ if(standingsView){
   text(team.toUpperCase(),72,477,48,WHITE,816,"left","standing-team");
   text(model.standing.phaseName,72,530,42,MUTED,900,"left","standing-league");
  }else if(opponentRelated)opponentContext(team,opponent,575);else text(label,72,575,48,MUTED,816);
@@ -134,7 +134,7 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
   }else text("REDAKTIONELL ERFASSTER WERT",72,1380,48,MUTED);
   text("QUELLE: "+m.source,72,1510,36,MUTED);
   text("ERFASST: "+new Intl.DateTimeFormat("de-DE",{timeZone:"Europe/Berlin"}).format(new Date(m.recordedAt)),72,1568,34,MUTED);
- }else if(["upcoming-opponent","match-flow","result","opponent-check","standings-line"].includes(type)){
+ }else if(["upcoming-opponent","match-flow","result","opponent-check","standings-line","standings-current"].includes(type)){
   // Opponent templates deliberately omit footer metadata and dates.
  }else{
  text(scopeLabel[model.scope]+" · "+period,72,1510,32,MUTED,816);
@@ -192,6 +192,30 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
   line(72,zero,1008,zero,MUTED,3);text("+"+max,72,570,40,MUTED);text("-"+max,72,1320,40,MUTED);
   state.points.forEach((p,i)=>{if(i)line(x(i-1),y(state.points[i-1].value),x(i),y(p.value),WHITE);dot(x(i),y(p.value),p.value>=0?GREEN:RED);});
   const last=state.points.at(-1);text(last.date+" · "+last.label,72,1390,40,MUTED);text((last.value>0?"+":"")+last.value,1008,1390,60,WHITE,170,"right");
+ }else if(type==="standings-current"){
+  const rows=model.table,rowH=Math.min(78,Math.floor(950/Math.max(1,rows.length))),headerY=625,startY=690,nameX=126;
+  text("#",82,headerY,24,MUTED,42,"left","table-head-position");
+  text("MANNSCHAFT",nameX,headerY,24,MUTED,380,"left","table-head-team");
+  text("SPIELE",615,headerY,23,MUTED,80,"right","table-head-games");
+  text("PUNKTE",755,headerY,23,MUTED,110,"right","table-head-points");
+  text("TORVERH.",910,headerY,23,MUTED,130,"right","table-head-goals");
+  text("DIFF.",1008,headerY,23,MUTED,70,"right","table-head-diff");
+  line(72,654,1008,654,"rgba(255,255,255,.42)",3);
+  state.visible.forEach((row,i)=>{
+   const y=startY+i*rowH,highlight=row.teamId===model.standing.teamId,last=i===state.visible.length-1&&!state.final;
+   ctx.save();if(last){ctx.globalAlpha*=Math.max(.04,state.reveal);ctx.translate((1-state.reveal)*54,0);}
+   rect(72,y-rowH/2,936,rowH-4,highlight?"rgba(191,11,15,.34)":i%2?"rgba(43,70,108,.78)":"rgba(41,66,99,.78)");
+   if(highlight)rect(72,y-rowH/2,7,rowH-4,RED);
+   const font=Math.max(30,Math.min(40,rowH*.52)),teamFont=Math.max(28,font-2);
+   text(row.position+".",84,y,font,highlight?WHITE:MUTED,38,"left","table-position-"+row.teamId);
+   text(row.name,nameX,y,teamFont,WHITE,390,"left","table-team-"+row.teamId);
+   text(row.played,615,y,font,WHITE,80,"right","table-games-"+row.teamId);
+   text(row.points+":"+row.pointsAgainst,755,y,font,highlight?WHITE:MUTED,110,"right","table-points-"+row.teamId);
+   text(row.goalsFor+":"+row.goalsAgainst,910,y,font,WHITE,140,"right","table-goals-"+row.teamId);
+   text((row.goalDifference>0?"+":"")+row.goalDifference,1008,y,font,row.goalDifference>0?GREEN:row.goalDifference<0?RED:WHITE,70,"right","table-diff-"+row.teamId);
+   ctx.restore();
+  });
+  if(state.final)text("AKTUELLER TABELLENSTAND",72,1690,38,MUTED,936,"left","table-final");
  }else if(type==="standings-line"){
   const s=model.standing,left=144,right=930,top=790,bottom=1470,final=!!state.final,span=Math.max(1,s.lastDay-s.firstDay);
   const x=day=>left+(day-s.firstDay)/span*(right-left);

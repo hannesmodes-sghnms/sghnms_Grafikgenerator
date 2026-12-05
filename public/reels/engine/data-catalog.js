@@ -44,6 +44,43 @@ function withLeagueSnapshots(normalized,rows,generatedAt){
   return {...p,leagueSnapshots:samples};
  });
 }
+function normalizeCurrentTable(raw,phase){
+ if(raw===undefined)return undefined;
+ if(!Array.isArray(raw)||raw.length!==phase.teamCount||raw.length<1||raw.length>40)fail("Ungültige aktuelle Ligatabelle.");
+ const ids=new Set(),positions=new Set(),integer=(v,min=0,max=10000)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
+ const rows=raw.map(r=>{
+  if(!r||Object.getPrototypeOf(r)!==Object.prototype||Object.keys(r).some(k=>!["teamId","name","position","played","points","pointsAgainst","goalsFor","goalsAgainst","goalDifference"].includes(k)))fail("Ungültige aktuelle Ligatabelle.");
+  const teamId=String(r.teamId??""),name=String(r.name??"").trim();
+  if(!id(teamId)||!name||name.length>150||ids.has(teamId)||
+     !integer(r.position,1,phase.teamCount)||positions.has(r.position)||!integer(r.played,0,100)||!integer(r.points,0,500)||!integer(r.pointsAgainst,0,500)||
+     !integer(r.goalsFor)||!integer(r.goalsAgainst)||!Number.isSafeInteger(r.goalDifference)||Math.abs(r.goalDifference)>10000||
+     r.goalDifference!==r.goalsFor-r.goalsAgainst)fail("Ungültige aktuelle Ligatabelle.");
+  ids.add(teamId);positions.add(r.position);
+  return {teamId,name,position:r.position,played:r.played,points:r.points,pointsAgainst:r.pointsAgainst,goalsFor:r.goalsFor,goalsAgainst:r.goalsAgainst,goalDifference:r.goalDifference};
+ }).sort((a,b)=>a.position-b.position);
+ if(rows.some((r,i)=>r.position!==i+1))fail("Ungültige aktuelle Ligatabelle.");
+ const own=rows.find(r=>r.teamId===phase.teamId);
+ if(!own||own.position!==phase.current.position||own.played!==phase.current.played||own.points!==phase.current.points)fail("Aktuelle Ligatabelle widerspricht SG-Tabellenstand.");
+ return rows;
+}
+function currentTableFromPayload(raw,phase){
+ if(!Array.isArray(raw))return undefined;
+ try{
+  const projected=raw.map(e=>{
+   const won=e?.won,drawn=e?.drawn,lost=e?.lost;
+   if(!Number.isSafeInteger(won)||won<0||!Number.isSafeInteger(drawn)||drawn<0||!Number.isSafeInteger(lost)||lost<0||e?.points!==won*2+drawn)fail("Ungültiges Punkteschema.");
+   return {teamId:String(e?.team?.id??""),name:String(e?.team?.name??""),position:e?.position,played:e?.played,points:e?.points,pointsAgainst:lost*2+drawn,goalsFor:e?.goalsFor,goalsAgainst:e?.goalsAgainst,goalDifference:e?.goalDifference};
+  });
+  return normalizeCurrentTable(projected,phase);
+ }catch{return undefined;}
+}
+function withCurrentTables(normalized,rows){
+ const sources=new Map(rows.map(p=>[p.key,p.currentTable]));
+ return normalized.map(p=>{
+  const table=normalizeCurrentTable(sources.get(p.key),p);
+  return table?{...p,currentTable:table}:p;
+ });
+}
 const plain=(v,keys)=>v&&typeof v==="object"&&!Array.isArray(v)&&Object.getPrototypeOf(v)===Object.prototype&&Object.keys(v).every(k=>keys.includes(k));
 function checkRows(kind,generatedAt,rows){
  if(!kindOK(kind)||!timestamp(generatedAt)||!Array.isArray(rows)||!rows.length)fail("Ungültiger oder leerer Datenstand.");
@@ -65,7 +102,7 @@ function checkRows(kind,generatedAt,rows){
  const payload={generatedAt,teams:rows.map(p=>({teamId:p.teamId,team:{label:p.team},phases:[{phaseId:p.phaseId,phaseName:p.phaseName,competition:p.competition,competitionScope:"league",statsRelevant:true,teamCount:p.teamCount,currentRound:p.current?.round,current:p.current,history:p.points}]}))};
  const normalized=readStandings(payload);
  if(normalized.rejected||normalized.phases.length!==rows.length)fail("Ungültige lokale Tabellenhistorie.");
- return withLeagueSnapshots(withDateHistories(normalized.phases,rows,generatedAt),rows,generatedAt);
+ return withCurrentTables(withLeagueSnapshots(withDateHistories(normalized.phases,rows,generatedAt),rows,generatedAt),rows);
 }
 export function normalizeCatalog(raw){
  if(!plain(raw,["schema","kind","generatedAt","rows"])||raw.schema!==DATA_VERSION)fail("Ungültige Katalogversion.");
@@ -87,8 +124,11 @@ export function adaptCatalog(kind,payload,archive=null){
  }
  const c=readStandings(payload);
  if(c.rejected)fail("Widersprüchliche Ligaphasen.");
- const dated=payload.teams.flatMap(t=>(t.phases??[]).map(p=>({key:String(t.teamId)+":"+String(p.phaseId),dateHistory:p.dateHistory})));
- let withDated=withDateHistories(c.phases,dated,c.generatedAt);
+ const projected=payload.teams.flatMap(t=>(t.phases??[]).map(p=>{
+  const key=String(t.teamId)+":"+String(p.phaseId),base=c.phases.find(x=>x.key===key);
+  return {key,dateHistory:p.dateHistory,currentTable:base?currentTableFromPayload(p.table,base):undefined};
+ }));
+ let withDated=withCurrentTables(withDateHistories(c.phases,projected,c.generatedAt),projected);
  // The complete table at the current published timestamp is an actual
  // observation; older dates come only from the public revision archive.
  let source;

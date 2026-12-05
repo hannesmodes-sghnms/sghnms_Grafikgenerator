@@ -43,7 +43,8 @@ test("opponent-related data reels use the local club-logo index",()=>{
 test("opponent reel design uses Edo headline, one compact matchup line and no date footer",()=>{
  assert.match(renderer,/import \{drawEdo\} from "\.\.\/\.\.\/reel-poc\/shared\/edo\.js"/);
  assert.match(renderer,/const proposed=cleanHeadline\(model\.title,team\)/);
- assert.match(renderer,/edoHeadline\(standingsChart&&\(oldPlacement\|\|!model\.view\.headline\)\?"TABELLENVERLAUF":proposed,standingsChart\)/);
+ assert.match(renderer,/const standingsChart=type==="standings-line",standingsView=standingsChart\|\|type==="standings-current"/);
+ assert.match(renderer,/edoHeadline\(standingsChart&&\(oldPlacement\|\|!model\.view\.headline\)\?"TABELLENVERLAUF":proposed,standingsView\)/);
  assert.match(renderer,/else if\(opponentRelated\)opponentContext\(team,opponent,575\)/);
  assert.match(renderer,/team\+" gegen "\+opponent/);
  assert.match(renderer,/scoreOverview\(state\.own,state\.other/);
@@ -53,6 +54,8 @@ test("opponent reel design uses Edo headline, one compact matchup line and no da
  assert.match(story,/facts\.comeback\?"Aufholjagd nach "/);
  assert.doesNotMatch(story,/const headline=team\+" · "/);
  assert.ok(motion.includes('"result":"Ergebnis-CountUp","match-flow":"Spielverlauf"'));
+ assert.match(renderer,/type==="standings-current"/);
+ assert.match(renderer,/text\("SPIELE"/);assert.match(renderer,/text\("PUNKTE"/);assert.match(renderer,/text\("TORVERH\."/);assert.match(renderer,/text\("DIFF\."/);
  assert.match(motion,/const sceneTitle=view=>view\.headline\?\?EDITORIAL_TITLES\[view\.type\]\?\?DATA_VIEWS\[view\.type\]/);
 });
 
