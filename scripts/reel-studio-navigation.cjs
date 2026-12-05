@@ -34,17 +34,42 @@ function wrap(locator,hint,scope){
    return wrap(value.apply(target,args),childHint||hint,scope);
   };
   if(["click","fill","check","uncheck","selectOption","setInputFiles","press"].includes(key))return async(...args)=>{
-   // Route by semantic control ownership before every interaction. In the
-   // docked workbench an element can be technically visible while another
-   // pane or fixed action bar still intercepts pointer events.
-   if(hint)await ensureRoute(scope,hint);
+   const visible=await target.isVisible();
+   if(!visible&&hint)await ensureRoute(scope,hint);
+   if(key==="click"&&await target.isVisible()&&!await pointerReachable(target)){
+    if(hint)await ensureRoute(scope,hint);
+    // Docked inspector chrome can cover a technically visible control after
+    // Playwright's default nearest-edge scroll. Center it in its own scroll
+    // container before the real click instead of force-clicking through UI.
+    await target.evaluate(el=>el.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"}));
+   }
    return value.apply(target,args);
   };
   return value.bind(target);
  }});
 }
+async function pointerReachable(locator){
+ try{
+  return await locator.evaluate(el=>{
+   const r=el.getBoundingClientRect();
+   if(!r.width||!r.height)return false;
+   const x=Math.max(0,Math.min(innerWidth-1,r.left+r.width/2));
+   const y=Math.max(0,Math.min(innerHeight-1,r.top+r.height/2));
+   const root=el.getRootNode();
+   const stack=typeof root.elementsFromPoint==="function"?root.elementsFromPoint(x,y):document.elementsFromPoint(x,y);
+   const top=stack.find(node=>getComputedStyle(node).pointerEvents!=="none");
+   return !!top&&(top===el||el.contains(top));
+  });
+ }catch{return false;}
+}
 async function ensureRoute(scope,hint){
  if(!hint)return;
+ const editor=scope.locator("#editor");
+ const current=await editor.count()?await editor.first().evaluate(e=>({tool:e.dataset.tool,inspector:e.dataset.inspector,mobile:e.dataset.mobilePanel})):null;
+ if(current){
+  if(["export","preview","scenes"].includes(hint)&&current.tool===hint)return true;
+  if(["scene","text","design"].includes(hint)&&current.inspector===hint)return true;
+ }
  const click=async selector=>{
   const nav=scope.locator(selector);
   if(await nav.count()&&await nav.first().isVisible()){await nav.first().click();return true;}
