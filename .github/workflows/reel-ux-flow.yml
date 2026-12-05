@@ -72,4 +72,5 @@ jobs:
             reel-ux-flow-countup.png
             reel-ux-result-countup.png
             reel-ux-standings.png
+            reel-ux-current-table.png
           retention-days: 7
