@@ -35,10 +35,10 @@ test("current league table keeps only validated team aggregates and point ratio"
   table:[
    {position:1,team:{id:11,name:"Team Eins",club:{id:"club1",logo:"https://discard.example/logo.png"}},played:2,won:2,drawn:0,lost:0,goalsFor:60,goalsAgainst:40,goalDifference:20,points:4,form:[{secret:true}]},
    {position:2,team:{id:86805,name:"SG Handball Neumünster",club:{id:"1yrb3n9"}},played:2,won:1,drawn:1,lost:0,goalsFor:50,goalsAgainst:45,goalDifference:5,points:3},
-   {position:3,team:{id:12,name:"Team Drei",club:{id:"club3"}},played:2,won:0,drawn:0,lost:2,goalsFor:40,goalsAgainst:65,goalDifference:-25,points:0}
+   {position:3,team:{id:12,name:"Team Drei",club:{id:"club3"}},played:8,won:0,drawn:0,lost:0,goalsFor:40,goalsAgainst:65,goalDifference:-25,points:0}
   ]};
  const source={generatedAt:timestamp,teams:[{teamId:"86805",team:{label:"HERREN 1"},phases:[p]}]},catalog=adaptCatalog("standings",source),table=catalog.rows[0].currentTable;
- assert.equal(table.length,3);assert.deepEqual(table.map(r=>[r.position,r.points,r.pointsAgainst,r.goalsFor,r.goalsAgainst,r.goalDifference]),[[1,4,0,60,40,20],[2,3,1,50,45,5],[3,0,4,40,65,-25]]);
+ assert.equal(table.length,3);assert.deepEqual(table.map(r=>[r.position,r.played,r.points,r.pointsAgainst,r.goalsFor,r.goalsAgainst,r.goalDifference]),[[1,2,4,0,60,40,20],[2,2,3,1,50,45,5],[3,8,0,0,40,65,-25]]);
  assert.ok(!JSON.stringify(table).includes("discard.example"));assert.ok(!JSON.stringify(table).includes("secret"));assert.ok(!JSON.stringify(table).includes("won"));
  assert.deepEqual(normalizeCatalog(catalog),catalog);const snap=freezeData(catalog,{teamId:"86805"});assert.deepEqual(normalizeDataSnapshot(snap),snap);
  const bad=structuredClone(source);bad.teams[0].phases[0].table[0].goalDifference=99;assert.equal(adaptCatalog("standings",bad).rows[0].currentTable,undefined);
