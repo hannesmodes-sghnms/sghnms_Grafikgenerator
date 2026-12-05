@@ -1683,10 +1683,10 @@
 @media(min-width:1021px){
  #workspace[data-studio-open=true] #editor[data-tool=export] #export-step .export-actions{
   position:sticky;
-  bottom:-10px;
+  bottom:0;
   z-index:10;
-  margin:12px -4px -10px;
-  padding:8px 4px 10px;
+  margin:12px 0 0;
+  padding:8px 0 2px;
   background:linear-gradient(to bottom,transparent,#121b28 26%);
  }
 }
