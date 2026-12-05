@@ -155,7 +155,7 @@ async function main(){
   await p.waitForFunction(()=>document.querySelector("#reel-editor-host")?.shadowRoot?.getElementById("status")?.textContent==="Szeneneinstellungen gespeichert.");assert.match(await multiScenes.nth(0).textContent(),/5 s/);assert.match(await multiScenes.nth(1).textContent(),/10 s/);
   const multiTrack=await host.locator("#studio-track button").allTextContents();assert.ok(multiTrack[0].includes("Intro"));assert.ok(multiTrack.some(x=>x.includes("Siegesserie")));assert.ok(multiTrack.some(x=>x.includes("Aktuelle Tabelle")));
   // Compact desktop workbench: short viewports must keep canvas transport and timeline reachable.
-  await p.setViewportSize({width:1024,height:576});await host.locator('.studio-tools [data-primary-tool="preview"]').click();
+  await p.setViewportSize({width:1024,height:576});assert.equal(await host.locator("#studio-export").isVisible(),true,"desktop workbench needs a persistent Export CTA");await host.locator('.studio-tools [data-primary-tool="preview"]').click();
   const compact=await host.locator("#editor").evaluate(e=>{
    const box=n=>{const r=n.getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,width:r.width,height:r.height,visible:r.width>0&&r.height>0};};
    const root=e.getRootNode(),play=root.getElementById("preview-play"),timeline=e.querySelector(".studio-timeline"),library=e.querySelector(".studio-library"),inspector=e.querySelector(".studio-inspector"),inspectorBody=e.querySelector(".studio-inspector-body"),inspectorFooter=e.querySelector(".studio-inspector-footer"),preview=e.querySelector(".preview-wrap");
