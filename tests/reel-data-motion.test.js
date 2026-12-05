@@ -1,6 +1,6 @@
 import test from "node:test";import assert from "node:assert/strict";
 import {adaptCatalog,freezeData,resultTotals} from "../public/reels/engine/data-catalog.js";
-import {DATA_VIEWS,dataViewOptions,dataViewKeys,normalizeDataView,prepareDataView,dataViewAt,detachDataViews,dataViewSnapshot,dataViewUsesSnapshot,assertPreservedDataViews,createManualView} from "../public/reels/engine/data-motion.js";
+import {DATA_VIEWS,dataViewOptions,dataViewKeys,normalizeDataView,prepareDataView,dataViewAt,detachDataViews,dataViewSnapshot,dataViewUsesSnapshot,assertPreservedDataViews,createManualView,recommendedCurrentTableSeconds} from "../public/reels/engine/data-motion.js";
 import {createProject,createDataScene,normalizeProject,encodeProject,decodeProject} from "../public/reels/engine/project.js";
 import {generateDrafts} from "../public/reels/engine/drafts.js";
 import {planTemplate,recommendFrames} from "../public/reels/engine/templates.js";
@@ -13,6 +13,13 @@ const match=(id,date,team,own,other)=>({id,date,ownTeamId:String(team),ownTeam:{
 const result=freezeData(adaptCatalog("results",{generatedAt,matches:[match(1,"2026-11-01",1,5,3),match(2,"2026-11-08",2,9,10),match(3,"2026-11-15",1,12,12)]}));
 const current={round:3,position:1,played:2,points:4};
 const standings=freezeData(adaptCatalog("standings",{generatedAt,teams:[{teamId:"1",team:{label:"Team A"},phases:[{phaseId:"1",phaseName:"Liga",competition:"Liga",competitionScope:"league",statsRelevant:true,teamCount:8,currentRound:3,current,history:[{round:1,position:4,played:1,points:2},current],dateHistory:[{date:"2026-11-01",observedAt:"2026-11-01T10:00:00Z",position:4,played:1,points:2,teamCount:8},{date:"2026-11-03",observedAt:"2026-11-03T10:00:00Z",position:3,played:1,points:2,teamCount:8},{date:"2026-11-29",observedAt:generatedAt,position:1,played:2,points:4,teamCount:8}]}]}]}));
+const currentTablePhase={phaseId:"1",phaseName:"Liga",competition:"Liga",competitionScope:"league",statsRelevant:true,teamCount:3,currentRound:2,current:{round:2,position:2,played:2,points:3},history:[{round:1,position:2,played:1,points:1},{round:2,position:2,played:2,points:3}],
+ table:[
+  {position:1,team:{id:11,name:"Team Eins",club:{id:"club1"}},played:2,won:2,drawn:0,lost:0,goalsFor:60,goalsAgainst:40,goalDifference:20,points:4},
+  {position:2,team:{id:1,name:"Team A",club:{id:"club2"}},played:2,won:1,drawn:1,lost:0,goalsFor:50,goalsAgainst:45,goalDifference:5,points:3},
+  {position:3,team:{id:12,name:"Team Drei",club:{id:"club3"}},played:2,won:0,drawn:0,lost:2,goalsFor:40,goalsAgainst:65,goalDifference:-25,points:0}
+ ]};
+const currentStandings=freezeData(adaptCatalog("standings",{generatedAt,teams:[{teamId:"1",team:{label:"Team A"},phases:[currentTablePhase]}]}));
 const view=(type,key="")=>({type,key}),model=(type,key="",snap=result)=>prepareDataView(snap,view(type,key));
 const img={id:"a",storageKey:"p/a",kind:"image",mime:"image/png",bytes:100,width:1600,height:900,sourceFrames:null,hasAudio:false};
 const vid={id:"b",storageKey:"p/b",kind:"video",mime:"video/mp4",bytes:100,width:1600,height:900,sourceFrames:12,hasAudio:false};
@@ -21,7 +28,7 @@ test("registry validates source and individual selected record; exact final coun
  const active=dataViewOptions(result).map(o=>o.type),legacy=dataViewOptions(result,{includeLegacy:true}).map(o=>o.type),table=dataViewOptions(standings).map(o=>o.type);
  for(const type of ["count-up","tiles","ring","result","milestone-countup","result-journey"])assert.ok(active.includes(type),"Missing active result template: "+type);
  for(const type of ["bars","race","form","opponent-check"]){assert.ok(!active.includes(type),"Retired template exposed: "+type);assert.ok(legacy.includes(type),"Legacy template unreadable: "+type);}
- for(const type of ["standings-line","standings-table"])assert.ok(table.includes(type),"Missing table template: "+type);
+ for(const type of ["standings-line","standings-table"])assert.ok(table.includes(type),"Missing table template: "+type);const currentTable=dataViewOptions(currentStandings).map(o=>o.type);assert.ok(currentTable.includes("standings-current"),"Missing current table template");
  for(const types of [active,legacy,table]){assert.equal(new Set(types).size,types.length);for(const type of types)assert.ok(DATA_VIEWS[type],"Unregistered template: "+type);}
  assert.deepEqual(new Set(dataViewKeys(result,"result").map(o=>o.key)),new Set(result.rows.map(r=>r.id)));
  for(const type of ["tiles","count-up","bars","ring"]){const m=model(type),first=dataViewAt(m,0),last=dataViewAt(m,1);assert.equal(first.totals.games,0);assert.deepEqual(last.totals,resultTotals(result.rows));for(const t of [.1,.2,.3,.5]){const v=dataViewAt(m,t).totals;assert.equal(v.games,v.wins+v.draws+v.losses);assert.equal(v.goalDifference,v.goalsFor-v.goalsAgainst);}}
@@ -42,6 +49,14 @@ test("race uses actual match dates; standings use actual observation dates witho
  assert.equal(end.current.position,1);assert.equal(end.segments.length,4);assert.equal(end.date,"2026-11-29");assert.deepEqual(dataViewAt(model("standings-table","1:1",standings),1).visible.map(p=>p.date),["2026-11-01","2026-11-03","2026-11-29"]);
  for(let i=0;i<100;i++){const s=dataViewAt(table,i/99);assert.ok(s.current);assert.ok(s.current.date<=s.date);}
 });
+test("current table reveals official rows successively and keeps exact requested columns",()=>{
+ const m=model("standings-current","1:1",currentStandings),start=dataViewAt(m,0),mid=dataViewAt(m,.4),end=dataViewAt(m,1);
+ assert.equal(start.visible.length,0);assert.ok(mid.visible.length>0&&mid.visible.length<3);assert.equal(end.visible.length,3);assert.equal(end.final,true);
+ assert.deepEqual(end.visible.map(r=>[r.position,r.played,r.points+":"+r.pointsAgainst,r.goalsFor+":"+r.goalsAgainst,r.goalDifference]),[[1,2,"4:0","60:40",20],[2,2,"3:1","50:45",5],[3,2,"0:4","40:65",-25]]);
+ assert.ok(recommendedCurrentTableSeconds(3)>=9);assert.ok(recommendedCurrentTableSeconds(18)<=18);
+ assert.throws(()=>normalizeDataView(view("standings-current","1:1"),standings));
+});
+
 test("data-only and mixed draft plans are deterministic, use no fake media and keep all sources in order",()=>{
  for(const p of [base(),base([img,vid]),base([vid]),base([],standings)]){
   const ds=generateDrafts(p);assert.equal(ds.length,3);assert.deepEqual(ds,generateDrafts(p));
