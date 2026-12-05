@@ -54,7 +54,7 @@ function normalizeCurrentTable(raw,phase){
   if(!id(teamId)||clubId.length>64||!/^[A-Za-z0-9_-]*$/.test(clubId)||!name||name.length>150||ids.has(teamId)||
      !integer(r.position,1,phase.teamCount)||positions.has(r.position)||!integer(r.played,0,100)||!integer(r.points,0,500)||!integer(r.pointsAgainst,0,500)||
      !integer(r.goalsFor)||!integer(r.goalsAgainst)||!Number.isSafeInteger(r.goalDifference)||Math.abs(r.goalDifference)>10000||
-     r.goalDifference!==r.goalsFor-r.goalsAgainst||r.points+r.pointsAgainst!==r.played*2)fail("Ungültige aktuelle Ligatabelle.");
+     r.goalDifference!==r.goalsFor-r.goalsAgainst)fail("Ungültige aktuelle Ligatabelle.");
   ids.add(teamId);positions.add(r.position);
   return {teamId,clubId,name,position:r.position,played:r.played,points:r.points,pointsAgainst:r.pointsAgainst,goalsFor:r.goalsFor,goalsAgainst:r.goalsAgainst,goalDifference:r.goalDifference};
  }).sort((a,b)=>a.position-b.position);
@@ -66,12 +66,12 @@ function normalizeCurrentTable(raw,phase){
 function currentTableFromPayload(raw,phase){
  if(!Array.isArray(raw))return undefined;
  try{
-  return normalizeCurrentTable(raw.map(e=>({
-   teamId:String(e?.team?.id??""),clubId:String(e?.team?.club?.id??""),name:String(e?.team?.name??""),
-   position:e?.position,played:e?.played,points:e?.points,
-   pointsAgainst:Number.isSafeInteger(e?.lost)&&Number.isSafeInteger(e?.drawn)?e.lost*2+e.drawn:null,
-   goalsFor:e?.goalsFor,goalsAgainst:e?.goalsAgainst,goalDifference:e?.goalDifference
-  })),phase);
+  const projected=raw.map(e=>{
+   const won=e?.won,drawn=e?.drawn,lost=e?.lost;
+   if(!Number.isSafeInteger(won)||won<0||!Number.isSafeInteger(drawn)||drawn<0||!Number.isSafeInteger(lost)||lost<0||e?.points!==won*2+drawn)fail("Ungültiges Punkteschema.");
+   return {teamId:String(e?.team?.id??""),clubId:String(e?.team?.club?.id??""),name:String(e?.team?.name??""),position:e?.position,played:e?.played,points:e?.points,pointsAgainst:lost*2+drawn,goalsFor:e?.goalsFor,goalsAgainst:e?.goalsAgainst,goalDifference:e?.goalDifference};
+  });
+  return normalizeCurrentTable(projected,phase);
  }catch{return undefined;}
 }
 function withCurrentTables(normalized,rows){
