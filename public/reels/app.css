@@ -1912,3 +1912,21 @@
   z-index:3;
  }
 }
+
+
+/* Export is a first-class studio action: keep one unambiguous CTA in the header.
+   Very narrow phones continue to use the mobile work-area navigation. */
+@media(min-width:521px){
+ #workspace[data-studio-open=true] .studio-top-actions .studio-top-export{
+  display:inline-flex!important;
+  align-items:center;
+  justify-content:center;
+  min-width:82px;
+  background:#b93340;
+  border-color:#d25a64;
+  color:#fff;
+ }
+}
+@media(max-width:520px){
+ #workspace[data-studio-open=true] .studio-top-actions .studio-top-export{display:none!important}
+}
