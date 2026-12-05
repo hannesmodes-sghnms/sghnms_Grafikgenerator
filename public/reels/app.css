@@ -1827,3 +1827,54 @@
   overflow:visible!important;
  }
 }
+
+
+/* Final inspector viewport contract: actions remain operable at every supported
+   desktop/mobile viewport; only the editor body may scroll. */
+@media(min-width:1021px){
+ #workspace[data-studio-open=true] #editor>.studio-inspector{
+  height:100%!important;
+  max-height:100%!important;
+  min-height:0!important;
+  box-sizing:border-box!important;
+  align-self:stretch!important;
+ }
+ #workspace[data-studio-open=true] .studio-inspector-footer{
+  margin:8px 0 0!important;
+  padding:8px 0 0!important;
+ }
+}
+@media(max-width:1020px){
+ #workspace[data-studio-open=true] #editor[data-mobile-panel="edit"]{
+  height:var(--studio-viewport-height,100dvh)!important;
+  max-height:var(--studio-viewport-height,100dvh)!important;
+  min-height:0!important;
+  overflow:hidden!important;
+ }
+ #workspace[data-studio-open=true] #editor[data-mobile-panel="edit"]>.studio-top,
+ #workspace[data-studio-open=true] #editor[data-mobile-panel="edit"]>.studio-mobile-nav{
+  flex:0 0 auto;
+ }
+ #workspace[data-studio-open=true] #editor[data-mobile-panel="edit"]>.studio-inspector{
+  flex:1 1 auto;
+  display:grid!important;
+  grid-template-rows:auto auto minmax(0,1fr) auto;
+  height:auto!important;
+  max-height:none!important;
+  min-height:0!important;
+  overflow:hidden!important;
+  box-sizing:border-box!important;
+ }
+ #workspace[data-studio-open=true] #editor[data-mobile-panel="edit"] .studio-inspector-body{
+  min-height:0!important;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+  overscroll-behavior:contain;
+ }
+ #workspace[data-studio-open=true] #editor[data-mobile-panel="edit"] .studio-inspector-footer{
+  position:static!important;
+  flex:0 0 auto;
+  margin:8px 0 0!important;
+  padding:8px 0 0!important;
+ }
+}
