@@ -80,19 +80,19 @@ async function main(){
    const tableModel={view:{type:"standings-line"},title:"Tabellenentwicklung",scope:"league",source:"SG Analytics",generatedAt:"2026-12-01T10:00:00Z",filter:{},standing};
    drawDataScene(make("ux-standings-visual").getContext("2d",{alpha:false}),tableModel,.72,{backgrounds});
    const currentTable=[
-    ["101","club1","TEST HSG HOLSTEIN KIEL/KRONSHAGEN",1,10,18,2,296,233,63],
-    ["102","club2","TEST TSV NORD",2,10,16,4,284,251,33],
-    ["86805","1yrb3n9","SG HANDBALL NEUMÜNSTER",3,10,13,7,325,263,62],
-    ["104","club4","TEST HSG MITTE",4,10,12,8,270,258,12],
-    ["105","club5","TEST SG WEST",5,10,11,9,266,267,-1],
-    ["106","club6","TEST TSV OST",6,10,10,10,255,255,0],
-    ["107","club7","TEST HSG SÜD",7,10,8,12,248,269,-21],
-    ["108","club8","TEST SG FÖRDE",8,10,7,13,244,276,-32],
-    ["109","club9","TEST MTV NORDLICHT",9,10,6,14,239,280,-41],
-    ["110","club10","TEST HSG KÜSTE",10,10,4,16,230,289,-59],
-    ["111","club11","TEST TSV LAND",11,10,3,17,221,295,-74],
-    ["112","club12","TEST SG SÜD-WEST",12,10,2,18,218,306,-88]
-   ].map(([teamId,clubId,name,position,played,points,pointsAgainst,goalsFor,goalsAgainst,goalDifference])=>({teamId,clubId,name,position,played,points,pointsAgainst,goalsFor,goalsAgainst,goalDifference}));
+    ["101","TEST HSG HOLSTEIN KIEL/KRONSHAGEN",1,10,18,2,296,233,63],
+    ["102","TEST TSV NORD",2,10,16,4,284,251,33],
+    ["86805","SG HANDBALL NEUMÜNSTER",3,10,13,7,325,263,62],
+    ["104","TEST HSG MITTE",4,10,12,8,270,258,12],
+    ["105","TEST SG WEST",5,10,11,9,266,267,-1],
+    ["106","TEST TSV OST",6,10,10,10,255,255,0],
+    ["107","TEST HSG SÜD",7,10,8,12,248,269,-21],
+    ["108","TEST SG FÖRDE",8,10,7,13,244,276,-32],
+    ["109","TEST MTV NORDLICHT",9,10,6,14,239,280,-41],
+    ["110","TEST HSG KÜSTE",10,10,4,16,230,289,-59],
+    ["111","TEST TSV LAND",11,10,3,17,221,295,-74],
+    ["112","TEST SG SÜD-WEST",12,10,2,18,218,306,-88]
+   ].map(([teamId,name,position,played,points,pointsAgainst,goalsFor,goalsAgainst,goalDifference])=>({teamId,name,position,played,points,pointsAgainst,goalsFor,goalsAgainst,goalDifference}));
    const currentModel={view:{type:"standings-current",headline:"AKTUELLE TABELLE"},title:"AKTUELLE TABELLE",scope:"league",source:"SG Analytics",generatedAt:"2026-12-01T10:00:00Z",filter:{},standing:{teamId:"86805",team:"HERREN 1",phaseName:"TESTLIGA",currentTable},table:currentTable};
    drawDataScene(make("ux-current-table-visual").getContext("2d",{alpha:false}),currentModel,1,{backgrounds,logos:{sg:sgLogo}});
    return {flowPhase,currentTableRows:currentTable.length};
