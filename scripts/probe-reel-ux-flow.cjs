@@ -153,7 +153,33 @@ async function main(){
   await multiScenes.nth(0).locator("button.scene-primary").click();assert.equal(await host.locator("#scene-data-seconds").inputValue(),"10");assert.match(await host.locator("#scene-data-fields").textContent(),/zeitlich skaliert, nicht abgeschnitten/);await host.locator("#scene-data-seconds").fill("5");await host.locator("#scene-save").click();
   await p.waitForFunction(()=>document.querySelector("#reel-editor-host")?.shadowRoot?.getElementById("status")?.textContent==="Szeneneinstellungen gespeichert.");assert.match(await multiScenes.nth(0).textContent(),/5 s/);assert.match(await multiScenes.nth(1).textContent(),/10 s/);
   const multiTrack=await host.locator("#studio-track button").allTextContents();assert.ok(multiTrack[0].includes("Intro"));assert.ok(multiTrack.some(x=>x.includes("Siegesserie")));assert.ok(multiTrack.some(x=>x.includes("Aktuelle Tabelle")));
-  report.multiStory={scenes:2,intro:true,streakSeconds:5,tableSeconds:10};checkpoint();
+  // Compact desktop workbench: short viewports must keep canvas transport and timeline reachable.
+  await p.setViewportSize({width:1024,height:576});await host.locator('.studio-tools [data-primary-tool="preview"]').click();
+  const compact=await host.locator("#editor").evaluate(e=>{
+   const box=n=>{const r=n.getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,width:r.width,height:r.height,visible:r.width>0&&r.height>0};};
+   const root=e.getRootNode(),play=root.getElementById("preview-play"),timeline=e.querySelector(".studio-timeline"),library=e.querySelector(".studio-library"),inspector=e.querySelector(".studio-inspector"),preview=e.querySelector(".preview-wrap");
+   return {innerHeight,innerWidth,editor:box(e),play:box(play),timeline:box(timeline),library:box(library),preview:box(preview),inspectorClient:inspector.clientHeight,inspectorScroll:inspector.scrollHeight,inspectorOverflow:getComputedStyle(inspector).overflowY,pageHeight:document.documentElement.scrollHeight,pageWidth:document.documentElement.scrollWidth};
+  });
+  assert.ok(compact.editor.top>=-1&&compact.editor.bottom<=compact.innerHeight+1,"studio must fit short desktop viewport");
+  assert.ok(compact.timeline.visible&&compact.timeline.bottom<=compact.innerHeight+1,"timeline must remain visible");
+  assert.ok(compact.play.visible&&compact.play.bottom<=compact.innerHeight+1,"Reel ansehen must remain reachable without scrolling");
+  assert.ok(compact.preview.height>=180,"preview must retain a useful canvas area");
+  assert.ok(compact.library.width<=90,"preview mode should collapse the empty library context to an activity rail");
+  assert.match(compact.inspectorOverflow,/auto|scroll/);assert.ok(compact.inspectorScroll>=compact.inspectorClient,"inspector must own its vertical scrolling");
+  assert.ok(compact.pageHeight<=compact.innerHeight+2&&compact.pageWidth<=compact.innerWidth+2,"desktop workbench must not create page-level overflow");
+  await host.locator('.studio-tools [data-primary-tool="export"]').click();
+  const exportLayout=await host.locator("#editor").evaluate(e=>{
+   const root=e.getRootNode(),exportStep=root.getElementById("export-step"),preview=root.getElementById("preview-step"),play=root.getElementById("preview-play"),library=e.querySelector(".studio-library"),inspector=e.querySelector(".studio-inspector");
+   const rect=n=>{const r=n.getBoundingClientRect();return {top:r.top,bottom:r.bottom,width:r.width,height:r.height};};
+   return {exportInInspector:exportStep.parentElement===inspector,exportDisplay:getComputedStyle(exportStep).display,previewDisplay:getComputedStyle(preview).display,play:rect(play),library:rect(library),inspector:rect(inspector)};
+  });
+  assert.equal(exportLayout.exportInInspector,true,"export controls belong in the inspector");
+  assert.notEqual(exportLayout.exportDisplay,"none");assert.notEqual(exportLayout.previewDisplay,"none","canvas must stay visible during export");
+  assert.ok(exportLayout.play.height>0&&exportLayout.play.bottom<=576,"player transport must stay reachable in export mode");
+  assert.ok(exportLayout.library.width<=90,"export mode should not waste space on an empty library pane");
+  await host.locator("#preview").screenshot({path:"reel-ux-workbench-compact.png"});
+  await p.setViewportSize({width:1280,height:900});
+  report.multiStory={scenes:2,intro:true,streakSeconds:5,tableSeconds:10};report.workbench={compactDesktop:true,playerPinned:true,exportInInspector:true};checkpoint();
   // Youth flow: same team-level validation path, no player identity survives.
   await host.locator("#studio-projects").click();await host.locator("#new-title").fill("UX Jugend Torverlauf");await host.locator("#start-data-reel").click();await p.waitForFunction(()=>document.querySelector("#reel-editor-host")?.shadowRoot?.getElementById("project-title")?.textContent==="UX Jugend Torverlauf");
   await host.locator('.studio-data-nav [data-data-tool="countup"]').click();await host.locator("#data-period").selectOption("season");await host.locator("#data-anchor").fill("2026-12-01");await host.locator("#data-anchor").dispatchEvent("change");await host.locator("#data-team").selectOption({label:"MJC 2"});
