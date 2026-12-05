@@ -53,7 +53,7 @@ test("current table renderer reveals requested columns and highlights the SG row
  for(const label of ["SPIELE","PUNKTE","TORVERH.","DIFF."])assert.ok(calls.some(x=>x.fn==="fillText"&&x.args[0]===label),label);
  for(const value of ["4:0","3:1","0:4","60:40","50:45","40:65","+20","+5","-25"])assert.ok(calls.some(x=>x.fn==="fillText"&&String(x.args[0])===value),value);
  assert.ok(calls.some(x=>x.fn==="fillText"&&x.args[0]==="SG Handball Neumünster"));assert.ok(calls.some(x=>x.fn==="fillRect"&&x.fillStyle==="rgba(191,11,15,.34)"),"SG row highlighted");
- assert.equal(calls.filter(x=>x.fn==="drawImage").length,0,"simple table rows do not spend width on club logos");assert.ok(calls.some(x=>x.fn==="fillText"&&x.args[0]==="AKTUELLER TABELLENSTAND"));
+ assert.equal(calls.filter(x=>x.fn==="drawImage").length,0,"simple table rows do not spend width on club logos");assert.equal(calls.some(x=>x.fn==="fillText"&&x.args[0]==="AKTUELLER TABELLENSTAND"),false,"current table must not render a footer disclaimer");
 });
 
 test("matchup logos use neutral contrast plates and equal optical bounds",()=>{

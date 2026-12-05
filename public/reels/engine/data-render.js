@@ -215,7 +215,6 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
    text((row.goalDifference>0?"+":"")+row.goalDifference,1008,y,font,row.goalDifference>0?GREEN:row.goalDifference<0?RED:WHITE,70,"right","table-diff-"+row.teamId);
    ctx.restore();
   });
-  if(state.final)text("AKTUELLER TABELLENSTAND",72,1690,38,MUTED,936,"left","table-final");
  }else if(type==="standings-line"){
   const s=model.standing,left=144,right=930,top=790,bottom=1470,final=!!state.final,span=Math.max(1,s.lastDay-s.firstDay);
   const x=day=>left+(day-s.firstDay)/span*(right-left);
