@@ -1813,3 +1813,17 @@
  #workspace[data-studio-open=true] .studio-inspector-footer[hidden]{display:none!important}
  #workspace[data-studio-open=true] .studio-inspector-action-group>button{flex:1 1 0;min-width:0;margin:0!important;position:static!important}
 }
+
+
+/* Inspector scroll contract. */
+@media(min-width:1021px){
+ #workspace[data-studio-open=true] .studio-inspector-body{
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+ }
+}
+@media(max-width:1020px){
+ #workspace[data-studio-open=true] .studio-inspector-body{
+  overflow:visible!important;
+ }
+}
