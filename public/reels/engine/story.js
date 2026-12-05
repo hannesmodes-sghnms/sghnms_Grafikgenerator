@@ -81,7 +81,7 @@ export function storySuggestions(catalog,rawFilter={},rotation=[],snapshots=[],s
      if(prior&&prior.position>3&&last.position<=3)add("top-three","Sprung in die Top 3",80);
      topics.push({id:teamId+":standing:"+phase.phaseId,teamId,team:phase.team,rule:"standing",priority:change!==0?70:35,recommendedSeconds:recommendation,headline:phase.team+" · Tabellenverlauf",detail:phase.phaseName+" · "+first.date+" bis "+last.date+" · von Platz "+first.position+" auf "+last.position+" · "+phase.dateHistory.length+" veröffentlichte SG-Stände"+(phase.leagueSnapshots?.length?" · Ligavergleich aus archivierten Tabellen":" · noch kein archivierter Ligavergleich"),view:{type:"standings-line",key:phase.key},rows:[phase],filter:{...filter,teamId},source:catalog.generatedAt});
    }
-   for(const phase of raw.filter(p=>p.currentTable?.length)){
+   for(const phase of raw.filter(p=>p.currentTable?.length&&p.currentTable.length<=18)){
     topics.push({id:teamId+":current-table:"+phase.phaseId,teamId,team:phase.team,rule:"current-table",priority:50,recommendedSeconds:recommendedCurrentTableSeconds(phase.currentTable.length),headline:phase.team+" · Aktuelle Tabelle",detail:phase.phaseName+" · "+phase.currentTable.length+" Mannschaften · kompletter veröffentlichter Tabellenstand",view:{type:"standings-current",key:phase.key},rows:[phase],filter:{...filter,teamId},source:catalog.generatedAt});
    }
    if(topics.length){topics.sort((a,b)=>b.priority-a.priority||a.id.localeCompare(b.id));const h=history.get(teamId);buckets.push({teamId,team:topics[0].team,count:h?.count??0,last:h?.last??0,topics});}
