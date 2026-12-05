@@ -1614,3 +1614,52 @@
   overflow:clip;
  }
 }
+
+
+/* Export is a visual right work pane without DOM reparenting. */
+@media(min-width:1021px){
+ #workspace[data-studio-open=true] #editor[data-tool=export]>section[aria-labelledby="preview-title"]{
+  display:contents!important;
+ }
+ #workspace[data-studio-open=true] #editor[data-tool=export]>.studio-inspector{
+  display:none!important;
+ }
+ #workspace[data-studio-open=true] #editor[data-tool=export] #preview-step{
+  grid-column:2 / 3;
+  grid-row:2 / 3;
+  min-width:0;
+  min-height:0;
+  height:auto;
+  padding:8px 10px;
+  overflow:hidden!important;
+  background:#080d14;
+ }
+ #workspace[data-studio-open=true] #editor[data-tool=export] #export-step{
+  grid-column:3 / 4;
+  grid-row:2 / 3;
+  display:block!important;
+  min-width:0;
+  min-height:0;
+  height:auto;
+  margin:0;
+  padding:10px 12px;
+  overflow:auto;
+  overscroll-behavior:contain;
+  scrollbar-gutter:stable;
+  border-left:1px solid #29394e;
+  background:#121b28;
+ }
+ #workspace[data-studio-open=true] #editor[data-tool=export] #export-title{
+  display:block;
+  position:sticky;
+  top:-10px;
+  z-index:9;
+  margin:0 0 10px;
+  padding:10px 0 8px;
+  background:#121b28;
+  font-size:.9rem;
+ }
+}
+@media(max-width:1020px){
+ #workspace[data-studio-open=true] #editor[data-tool=export]>.studio-inspector{display:none!important}
+}
