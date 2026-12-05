@@ -193,32 +193,26 @@ export function drawDataScene(ctx,model,phase,{backgrounds=[],backgroundPrepared
   state.points.forEach((p,i)=>{if(i)line(x(i-1),y(state.points[i-1].value),x(i),y(p.value),WHITE);dot(x(i),y(p.value),p.value>=0?GREEN:RED);});
   const last=state.points.at(-1);text(last.date+" · "+last.label,72,1390,40,MUTED);text((last.value>0?"+":"")+last.value,1008,1390,60,WHITE,170,"right");
  }else if(type==="standings-current"){
-  const rows=model.table,rowH=Math.min(78,Math.floor(950/Math.max(1,rows.length))),headerY=625,startY=690,nameX=166;
-  text("#",82,headerY,28,MUTED,50,"left","table-head-position");
-  text("MANNSCHAFT",nameX,headerY,28,MUTED,350,"left","table-head-team");
-  text("SPIELE",610,headerY,28,MUTED,90,"right","table-head-games");
-  text("PUNKTE",748,headerY,28,MUTED,120,"right","table-head-points");
-  text("TORVERH.",905,headerY,28,MUTED,145,"right","table-head-goals");
-  text("DIFF.",1008,headerY,28,MUTED,85,"right","table-head-diff");
+  const rows=model.table,rowH=Math.min(78,Math.floor(950/Math.max(1,rows.length))),headerY=625,startY=690,nameX=126;
+  text("#",82,headerY,24,MUTED,42,"left","table-head-position");
+  text("MANNSCHAFT",nameX,headerY,24,MUTED,380,"left","table-head-team");
+  text("SPIELE",615,headerY,23,MUTED,80,"right","table-head-games");
+  text("PUNKTE",755,headerY,23,MUTED,110,"right","table-head-points");
+  text("TORVERH.",910,headerY,23,MUTED,130,"right","table-head-goals");
+  text("DIFF.",1008,headerY,23,MUTED,70,"right","table-head-diff");
   line(72,654,1008,654,"rgba(255,255,255,.42)",3);
   state.visible.forEach((row,i)=>{
    const y=startY+i*rowH,highlight=row.teamId===model.standing.teamId,last=i===state.visible.length-1&&!state.final;
    ctx.save();if(last){ctx.globalAlpha*=Math.max(.04,state.reveal);ctx.translate((1-state.reveal)*54,0);}
    rect(72,y-rowH/2,936,rowH-4,highlight?"rgba(191,11,15,.34)":i%2?"rgba(43,70,108,.78)":"rgba(41,66,99,.78)");
    if(highlight)rect(72,y-rowH/2,7,rowH-4,RED);
-   const font=Math.max(26,Math.min(38,rowH*.52)),logoSize=Math.max(28,Math.min(44,rowH-12)),cx=132;
-   text(row.position+".",84,y,font,highlight?WHITE:MUTED,48,"left","table-position-"+row.teamId);
-   ctx.fillStyle="rgba(255,255,255,.96)";ctx.beginPath();ctx.arc(cx,y,logoSize/2+2,0,Math.PI*2);ctx.fill();
-   const image=logos.teams?.get(row.teamId)??(highlight?logos.sg:null);
-   if(!transparentLogo(image,cx,y,logoSize-5,logoSize-5)){
-    const letters=row.name.split(/[\s/-]+/).filter(Boolean).map(w=>w[0]).join("").slice(0,3)||"?";
-    text(letters,cx,y,Math.max(13,logoSize*.36),NAVY,logoSize-4,"center","table-logo-"+row.teamId);
-   }
-   text(row.name,nameX,y,font,WHITE,350,"left","table-team-"+row.teamId);
-   text(row.played,610,y,font,WHITE,90,"right","table-games-"+row.teamId);
-   text(row.points+":"+row.pointsAgainst,748,y,font,highlight?WHITE:MUTED,120,"right","table-points-"+row.teamId);
-   text(row.goalsFor+":"+row.goalsAgainst,905,y,font,WHITE,145,"right","table-goals-"+row.teamId);
-   text((row.goalDifference>0?"+":"")+row.goalDifference,1008,y,font,row.goalDifference>0?GREEN:row.goalDifference<0?RED:WHITE,85,"right","table-diff-"+row.teamId);
+   const font=Math.max(30,Math.min(40,rowH*.52)),teamFont=Math.max(28,font-2);
+   text(row.position+".",84,y,font,highlight?WHITE:MUTED,38,"left","table-position-"+row.teamId);
+   text(row.name,nameX,y,teamFont,WHITE,390,"left","table-team-"+row.teamId);
+   text(row.played,615,y,font,WHITE,80,"right","table-games-"+row.teamId);
+   text(row.points+":"+row.pointsAgainst,755,y,font,highlight?WHITE:MUTED,110,"right","table-points-"+row.teamId);
+   text(row.goalsFor+":"+row.goalsAgainst,910,y,font,WHITE,140,"right","table-goals-"+row.teamId);
+   text((row.goalDifference>0?"+":"")+row.goalDifference,1008,y,font,row.goalDifference>0?GREEN:row.goalDifference<0?RED:WHITE,70,"right","table-diff-"+row.teamId);
    ctx.restore();
   });
   if(state.final)text("AKTUELLER TABELLENSTAND",72,1690,38,MUTED,936,"left","table-final");
