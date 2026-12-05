@@ -1879,3 +1879,36 @@
   padding:8px 0 0!important;
  }
 }
+
+
+/* Cross-browser actionability: the four-item activity rail never scrolls, and
+   inspector scrolling leaves clearance for its docked chrome. */
+@media(min-width:1021px){
+ #workspace[data-studio-open=true] .studio-library>.studio-tools{
+  overflow:hidden!important;
+  overscroll-behavior:none;
+  position:relative;
+  z-index:4;
+  align-content:start;
+ }
+ #workspace[data-studio-open=true] .studio-inspector-body{
+  position:relative;
+  z-index:1;
+  scroll-padding-block:54px 72px;
+ }
+ #workspace[data-studio-open=true] .studio-inspector-body button,
+ #workspace[data-studio-open=true] .studio-inspector-body input,
+ #workspace[data-studio-open=true] .studio-inspector-body select,
+ #workspace[data-studio-open=true] .studio-inspector-body textarea,
+ #workspace[data-studio-open=true] .studio-inspector-body details,
+ #workspace[data-studio-open=true] .studio-inspector-body fieldset,
+ #workspace[data-studio-open=true] .studio-inspector-body section{
+  scroll-margin-block:54px 72px;
+ }
+ #workspace[data-studio-open=true] .studio-inspector>.studio-panel-label,
+ #workspace[data-studio-open=true] .studio-inspector>.studio-inspector-tabs,
+ #workspace[data-studio-open=true] .studio-inspector>.studio-inspector-footer{
+  position:relative!important;
+  z-index:3;
+ }
+}
