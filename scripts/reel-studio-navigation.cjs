@@ -35,15 +35,6 @@ function wrap(locator,hint,scope){
   };
   if(["click","fill","check","uncheck","selectOption","setInputFiles","press"].includes(key))return async(...args)=>{
    if(!await target.isVisible())await ensureRoute(scope,hint);
-   if(key==="click"&&await target.getAttribute("id")==="scene-save"){
-    try{
-     const geometry=await target.evaluate(el=>{
-      const root=el.getRootNode(),rect=node=>{if(!node)return null;const r=node.getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height,display:getComputedStyle(node).display,overflowX:getComputedStyle(node).overflowX,overflowY:getComputedStyle(node).overflowY};},footer=el.closest(".studio-inspector-footer"),inspector=el.closest(".studio-inspector"),body=inspector?.querySelector(".studio-inspector-body"),editor=root.getElementById?.("editor");
-      return {viewport:{width:innerWidth,height:innerHeight,scrollX,scrollY},button:rect(el),footer:rect(footer),body:rect(body),inspector:rect(inspector),editor:rect(editor),tool:editor?.dataset.tool,mobilePanel:editor?.dataset.mobilePanel,parent:el.parentElement?.className};
-     });
-     console.error("SCENE_SAVE_GEOMETRY",JSON.stringify(geometry));
-    }catch{}
-   }
    return value.apply(target,args);
   };
   return value.bind(target);
