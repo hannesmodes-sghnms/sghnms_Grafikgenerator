@@ -1690,3 +1690,27 @@
   background:linear-gradient(to bottom,transparent,#121b28 26%);
  }
 }
+
+
+/* Size the desktop workbench to the actual remaining viewport height.
+   Standalone pages may have a shell/header above the studio, while the
+   embedded app starts at y=0. JS writes --studio-viewport-height from
+   the measured workspace top so both cases stay overflow-free. */
+@media(min-width:1021px){
+ #workspace[data-studio-open=true]{
+  height:var(--studio-viewport-height,100dvh)!important;
+  max-height:var(--studio-viewport-height,100dvh)!important;
+ }
+ #workspace[data-studio-open=true] #editor{
+  height:100%!important;
+  max-height:100%!important;
+ }
+ :host([data-page-mode="true"]) #workspace[data-studio-open="true"]{
+  height:var(--studio-viewport-height,100dvh)!important;
+  max-height:var(--studio-viewport-height,100dvh)!important;
+ }
+ :host([data-page-mode="true"]) #workspace[data-studio-open="true"] #editor{
+  height:100%!important;
+  max-height:100%!important;
+ }
+}
