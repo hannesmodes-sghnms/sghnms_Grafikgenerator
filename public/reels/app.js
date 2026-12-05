@@ -170,14 +170,13 @@ export async function start({root=document,packVersion=document.querySelector('m
   const item=stories.find(s=>s.id===sel.value);$("story-detail").textContent=item?item.detail:"Thema bewusst auswählen. Vorschläge erzeugen noch kein Reel.";if(item)$("story-seconds").value=String(recommendedStorySeconds(item));
  }
  $("story-adopt").onclick=()=>task(async()=>{
-  if(dataBusy||current.project.scenes.some(protectsData))throw Error("Datenszenen schützen den vorhandenen Datenstand.");
+  if(dataBusy)throw Error("Daten werden noch geladen.");
   const filter=dataFilter(),rotation=readRotation(),catalog=catalogs[dataKind()],selected=stories.find(s=>s.id===$("story-select").value);
   const fresh=storySuggestions(catalog,filter,rotation,storyEvidence(),catalogs.standings).find(s=>s.id===selected?.id);
   if(!selected||!fresh||JSON.stringify(fresh)!==JSON.stringify(selected)){renderStories();throw Error("Datenauswahl geändert. Bitte Thema erneut auswählen.");}
-  const item=adoptStory(catalog,filter,rotation,selected.id,storyEvidence(),catalogs.standings);
-  if(current.project.dataSnapshot&&!confirm("Vorhandenen Datenstand für dieses Thema ersetzen?"))return;
-  const next=appendScene({...current.project,dataSnapshot:item.snapshot},createDataScene({sceneId:uid(),dataView:item.view,durationFrames:secondsToFrames($("story-seconds").value,"Dauer")}));
-  await save(next);const persisted=recordRotation(item.teamId);$("story-select").value="";renderStories();showStoryDetails();status("Thema als Datenszene übernommen."+(persisted?"":" Themenhistorie konnte nicht gespeichert werden."));
+  const item=adoptStory(catalog,filter,rotation,selected.id,storyEvidence(),catalogs.standings),dataView={...item.view,snapshot:item.snapshot};
+  const next=appendScene(current.project,createDataScene({sceneId:uid(),dataView,durationFrames:secondsToFrames($("story-seconds").value,"Dauer")}));
+  await save(next);const persisted=recordRotation(item.teamId);$("story-select").value="";renderStories();showStoryDetails();status("Thema als unabhängig eingefrorene Datenszene übernommen."+(persisted?"":" Themenhistorie konnte nicht gespeichert werden."));
  });
 
  let wrappedPlan=null;
@@ -322,7 +321,7 @@ function dataControls(){
   const used=!!current?.project.scenes.some(protectsData),snapshot=current?.project.dataSnapshot;wrappedControls();
   $("data-freeze").disabled=busy||dataBusy||!current||!valid||used;$("data-clear").disabled=busy||!snapshot||used;$("data-detach").disabled=busy||dataBusy||!used;
   manualControls("manual");$("manual-add").disabled=busy||!current;const available=dataViewOptions(snapshot).length>0;$("data-scene-add").disabled=busy||!available;for(const id of ["data-scene-view","data-scene-key","data-scene-frames","data-scene-headline"])$(id).disabled=busy||!available;let countupRows=[];try{countupRows=resultRows();}catch{}const countupReady=dataKind()==="results"&&countupRows.some(r=>r.id===$("result-countup-match").value);for(const id of ["result-countup-headline","result-countup-seconds"])$(id).disabled=busy||dataBusy||!countupReady;$("result-countup-match").disabled=busy||dataBusy||!countupRows.length;$("result-countup-add").disabled=busy||dataBusy||!current||!countupReady;
-   $("story-cluster").disabled=busy||dataBusy||!stories.length;$("story-select").disabled=busy||dataBusy||!visibleStories().length;$("story-seconds").disabled=busy||dataBusy||!stories.some(s=>s.id===$("story-select").value);$("story-adopt").disabled=busy||dataBusy||!current||used||!stories.some(s=>s.id===$("story-select").value);for(const b of $("studio-stories").querySelectorAll("button"))b.disabled=busy||dataBusy;for(const b of $("studio-clusters").querySelectorAll("button"))b.disabled=busy||dataBusy;
+   $("story-cluster").disabled=busy||dataBusy||!stories.length;$("story-select").disabled=busy||dataBusy||!visibleStories().length;$("story-seconds").disabled=busy||dataBusy||!stories.some(s=>s.id===$("story-select").value);$("story-adopt").disabled=busy||dataBusy||!current||!stories.some(s=>s.id===$("story-select").value);for(const b of $("studio-stories").querySelectorAll("button"))b.disabled=busy||dataBusy;for(const b of $("studio-clusters").querySelectorAll("button"))b.disabled=busy||dataBusy;
   $("data-snapshot-lock").textContent=used?"Gemeinsamer Datenstand geschützt. Mit „Datenszenen unabhängig einfrieren“ kannst du die Quelle wechseln, ohne bestehende Szenen zu verändern.":snapshot?.kind==="standings"&&!available?"Keine datierte Tabellenhistorie im Snapshot. Bitte aktualisieren und erneut einfrieren.":"";
  }
  function qualityDisplay(){
