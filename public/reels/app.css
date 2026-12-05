@@ -1567,3 +1567,30 @@
   margin:6px auto;
  }
 }
+
+
+/* Break remaining legacy form-grid behavior: workbench rows stretch and never become hidden scroll containers. */
+@media(min-width:1021px){
+ #workspace[data-studio-open=true]{overflow:clip}
+ #workspace[data-studio-open=true] #editor{
+  align-items:stretch;
+  overflow:clip;
+  scroll-behavior:auto;
+ }
+ #workspace[data-studio-open=true] #editor>.studio-library,
+ #workspace[data-studio-open=true] #editor>.studio-inspector,
+ #workspace[data-studio-open=true] #editor>section[aria-labelledby="preview-title"]{
+  grid-row:2 / 3!important;
+  align-self:stretch!important;
+  height:auto!important;
+  min-height:0!important;
+ }
+ #workspace[data-studio-open=true] #editor>.studio-top{
+  grid-row:1 / 2!important;
+  align-self:stretch;
+ }
+ #workspace[data-studio-open=true] #editor>.studio-timeline{
+  grid-row:3 / 4!important;
+  align-self:stretch;
+ }
+}
