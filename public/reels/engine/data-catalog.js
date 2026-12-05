@@ -49,14 +49,14 @@ function normalizeCurrentTable(raw,phase){
  if(!Array.isArray(raw)||raw.length!==phase.teamCount||raw.length<1||raw.length>40)fail("Ungültige aktuelle Ligatabelle.");
  const ids=new Set(),positions=new Set(),integer=(v,min=0,max=10000)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
  const rows=raw.map(r=>{
-  if(!r||Object.getPrototypeOf(r)!==Object.prototype||Object.keys(r).some(k=>!["teamId","clubId","name","position","played","points","pointsAgainst","goalsFor","goalsAgainst","goalDifference"].includes(k)))fail("Ungültige aktuelle Ligatabelle.");
-  const teamId=String(r.teamId??""),clubId=String(r.clubId??""),name=String(r.name??"").trim();
-  if(!id(teamId)||clubId.length>64||!/^[A-Za-z0-9_-]*$/.test(clubId)||!name||name.length>150||ids.has(teamId)||
+  if(!r||Object.getPrototypeOf(r)!==Object.prototype||Object.keys(r).some(k=>!["teamId","name","position","played","points","pointsAgainst","goalsFor","goalsAgainst","goalDifference"].includes(k)))fail("Ungültige aktuelle Ligatabelle.");
+  const teamId=String(r.teamId??""),name=String(r.name??"").trim();
+  if(!id(teamId)||!name||name.length>150||ids.has(teamId)||
      !integer(r.position,1,phase.teamCount)||positions.has(r.position)||!integer(r.played,0,100)||!integer(r.points,0,500)||!integer(r.pointsAgainst,0,500)||
      !integer(r.goalsFor)||!integer(r.goalsAgainst)||!Number.isSafeInteger(r.goalDifference)||Math.abs(r.goalDifference)>10000||
      r.goalDifference!==r.goalsFor-r.goalsAgainst)fail("Ungültige aktuelle Ligatabelle.");
   ids.add(teamId);positions.add(r.position);
-  return {teamId,clubId,name,position:r.position,played:r.played,points:r.points,pointsAgainst:r.pointsAgainst,goalsFor:r.goalsFor,goalsAgainst:r.goalsAgainst,goalDifference:r.goalDifference};
+  return {teamId,name,position:r.position,played:r.played,points:r.points,pointsAgainst:r.pointsAgainst,goalsFor:r.goalsFor,goalsAgainst:r.goalsAgainst,goalDifference:r.goalDifference};
  }).sort((a,b)=>a.position-b.position);
  if(rows.some((r,i)=>r.position!==i+1))fail("Ungültige aktuelle Ligatabelle.");
  const own=rows.find(r=>r.teamId===phase.teamId);
@@ -69,7 +69,7 @@ function currentTableFromPayload(raw,phase){
   const projected=raw.map(e=>{
    const won=e?.won,drawn=e?.drawn,lost=e?.lost;
    if(!Number.isSafeInteger(won)||won<0||!Number.isSafeInteger(drawn)||drawn<0||!Number.isSafeInteger(lost)||lost<0||e?.points!==won*2+drawn)fail("Ungültiges Punkteschema.");
-   return {teamId:String(e?.team?.id??""),clubId:String(e?.team?.club?.id??""),name:String(e?.team?.name??""),position:e?.position,played:e?.played,points:e?.points,pointsAgainst:lost*2+drawn,goalsFor:e?.goalsFor,goalsAgainst:e?.goalsAgainst,goalDifference:e?.goalDifference};
+   return {teamId:String(e?.team?.id??""),name:String(e?.team?.name??""),position:e?.position,played:e?.played,points:e?.points,pointsAgainst:lost*2+drawn,goalsFor:e?.goalsFor,goalsAgainst:e?.goalsAgainst,goalDifference:e?.goalDifference};
   });
   return normalizeCurrentTable(projected,phase);
  }catch{return undefined;}
