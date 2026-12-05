@@ -19,7 +19,7 @@ function routeFor(selector=""){
  if(/#(?:quality-|coverage-|data-)/.test(s))return "data";
  if(/#(?:text-|annotation-text-)/.test(s))return "text";
  if(/#brand-/.test(s))return "design";
- if(/#(?:scene-|sound-)/.test(s))return "scene";
+ if(/#(?:scene-|sound-|depth-(?:assess|duration|2d|view)\b)/.test(s))return "scene";
  return null;
 }
 function studioLocator(owner,selector,...args){
@@ -60,7 +60,7 @@ async function ensureRoute(scope,hint){
   return click('.studio-data-nav [data-data-tool="'+tool+'"]');
  };
  if(hint==="projects")return click("#studio-projects");
- if(hint==="export")return primary("export");
+ if(hint==="export"){if(await click("#studio-export"))return true;return primary("export");}
  if(hint==="preview")return primary("preview");
  if(hint==="scenes")return primary("scenes");
  if(hint==="create-hub")return primary("create");
