@@ -1341,7 +1341,8 @@
 
 @media(min-width:1021px){
  #workspace[data-studio-open=true]{
-  height:100dvh;
+  height:var(--studio-viewport-height,100dvh);
+  max-height:var(--studio-viewport-height,100dvh);
   min-height:0;
   padding:0;
   overflow:hidden;
