@@ -171,11 +171,11 @@ async function main(){
   await host.locator('.studio-tools [data-primary-tool="export"]').click();
   const exportLayout=await host.locator("#editor").evaluate(e=>{
    const root=e.getRootNode(),exportStep=root.getElementById("export-step"),preview=root.getElementById("preview-step"),play=root.getElementById("preview-play"),library=e.querySelector(".studio-library"),inspector=e.querySelector(".studio-inspector");
-   const rect=n=>{const r=n.getBoundingClientRect();return {top:r.top,bottom:r.bottom,width:r.width,height:r.height};};
-   return {exportInInspector:exportStep.parentElement===inspector,exportDisplay:getComputedStyle(exportStep).display,previewDisplay:getComputedStyle(preview).display,play:rect(play),library:rect(library),inspector:rect(inspector)};
+   const rect=n=>{const r=n.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height};};
+   return {export:rect(exportStep),preview:rect(preview),exportDisplay:getComputedStyle(exportStep).display,previewDisplay:getComputedStyle(preview).display,inspectorDisplay:getComputedStyle(inspector).display,play:rect(play),library:rect(library)};
   });
-  assert.equal(exportLayout.exportInInspector,true,"export controls belong in the inspector");
-  assert.notEqual(exportLayout.exportDisplay,"none");assert.notEqual(exportLayout.previewDisplay,"none","canvas must stay visible during export");
+  assert.equal(exportLayout.inspectorDisplay,"none","scene inspector yields the right work pane to export");
+  assert.notEqual(exportLayout.exportDisplay,"none");assert.notEqual(exportLayout.previewDisplay,"none","canvas must stay visible during export");assert.ok(exportLayout.export.width>=280&&exportLayout.export.left>=exportLayout.preview.right-1,"export controls must occupy the right work pane");
   assert.ok(exportLayout.play.height>0&&exportLayout.play.bottom<=576,"player transport must stay reachable in export mode");
   assert.ok(exportLayout.library.width<=90,"export mode should not waste space on an empty library pane");
   await host.locator("#preview").screenshot({path:"reel-ux-workbench-compact.png"});
