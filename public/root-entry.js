@@ -9,6 +9,11 @@ html.reel-root,html.reel-root body{min-height:100%;margin:0;background:#0b111a}
 body.reel-root{overflow-x:hidden}
 body.reel-root main.page{width:100%;max-width:none;min-height:100dvh;margin:0;padding:0}
 body.reel-root .reel-root-host{display:block;width:100%;min-height:100dvh}
+@media(min-width:1021px){
+ html.reel-root,html.reel-root body{width:100%;height:100%;min-height:0;overflow:hidden}
+ body.reel-root main.page{height:100dvh;min-height:0;overflow:hidden}
+ body.reel-root .reel-root-host{height:100dvh;min-height:0;overflow:hidden}
+}
 body.reel-root #reel-root-status{position:fixed;inset:auto 16px 16px 16px;z-index:20;margin:0;padding:10px 12px;border:1px solid #3a495e;border-radius:8px;background:#111a27;color:#e8eef8;font:600 14px/1.4 system-ui,sans-serif}
 `;
  document.head.append(style);
