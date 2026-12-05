@@ -14,3 +14,13 @@ test("streak layout mirrors 72px margins and centers main counter",()=>{
  assert.ok(labels.some(([value,x])=>String(value)==="8"&&x===540));
  assert.ok(rectangles.some(([x,y,w,h])=>x===72&&y===860&&w===456&&h>=150));
 });
+
+test("no redundant progress or page counter, even in multi-page streaks",()=>{
+ const games=Array.from({length:14},(_,i)=>({...rows[i%rows.length],id:String(i+1),date:"2026-11-"+String(i+1).padStart(2,"0")}));
+ for(const phase of [.2,.7,1]){
+  const texts=[];const ctx=new Proxy({globalAlpha:1,measureText:t=>({width:String(t).length*20}),fillText:t=>texts.push(String(t)),strokeText:t=>texts.push(String(t))},{get:(o,k)=>k in o?o[k]:()=>{},set:(o,k,v)=>(o[k]=v,true)});
+  drawDataScene(ctx,{view:{type:"streak-countup"},streak:{team:"WJC 1",rows:games}},phase,{backgroundPrepared:true});
+  assert.ok(!texts.some(t=>/^\d+\s*\/\s*\d+$/.test(t)));
+  assert.equal(texts.some(t=>t.includes("14 SPIELE. 14 SIEGE.")),phase===1);
+ }
+});
