@@ -63,7 +63,7 @@ export function resultJourneys(rows){
  }
  return out;
 }
-const resultTypes=["count-up","tiles","ring","result","milestone-countup"],legacyResultTypes=["bars","race","form"],standingHistoryTypes=["standings-line","standings-table"],standingTypes=[...standingHistoryTypes,"standings-current"];
+const resultTypes=["count-up","tiles","ring","result","milestone-countup"],legacyResultTypes=["bars","race","form"],standingHistoryTypes=["standings-line","standings-table"];
 function opponentPairs(rows){
  const pairs=new Map();
  for(const r of [...rows].sort((a,b)=>a.date.localeCompare(b.date)||a.id.length-b.id.length||a.id.localeCompare(b.id))){
