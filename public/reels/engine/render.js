@@ -99,7 +99,7 @@ export async function createRenderer({project,canvas,loadOriginal,loadDepth=null
  const dataOpponentLogo=async model=>{const identity=opponentIdentity(model),src=identity?clubLogoUrl(clubLogoIndex,identity):null;if(!src)return null;/* Supplied club assets are production-ready; preserve opaque white, alpha and original canvas. */if(!dataLogoImages.has(src))dataLogoImages.set(src,decodeLogo(src).catch(()=>null));return dataLogoImages.get(src);};
   const streakLogos=async model=>new Map(await Promise.all((model.streak?.rows??[]).map(async row=>[row.id,await dataOpponentLogo({match:row})])));
   const dataTeamLogos=async model=>{
-   const teams=[...(model.standing?.tracks??[]),...(model.standing?.currentTable??[])],unique=[...new Map(teams.map(team=>[team.teamId,team])).values()],pairs=await Promise.all(unique.map(async team=>{
+   const tracks=model.standing?.tracks??[],pairs=await Promise.all(tracks.map(async team=>{
     const src=clubLogoUrl(clubLogoIndex,{teamId:team.teamId,clubId:team.clubId,name:team.name});
     if(!src)return [team.teamId,null];
     if(!dataLogoImages.has(src))dataLogoImages.set(src,decodeLogo(src).catch(()=>null));
