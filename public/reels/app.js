@@ -39,7 +39,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  const statusNode=$("status"),statusHome=statusNode.parentNode,statusAnchor=statusNode.nextSibling;
  const placeStatus=inStudio=>{if(inStudio){studio.querySelector(".studio-identity").append(statusNode);statusNode.classList.add("studio-status");}else{if(statusAnchor?.parentNode===statusHome)statusHome.insertBefore(statusNode,statusAnchor);else statusHome.append(statusNode);statusNode.classList.remove("studio-status");}};
  const placeOffline=inStudio=>{if(inStudio){settingsPanel.prepend(offlinePanel);offlinePanel.classList.add("studio-offline");}else{if(offlineAnchor?.parentNode===offlineHome)offlineHome.insertBefore(offlinePanel,offlineAnchor);else offlineHome.insertBefore(offlinePanel,statusNode);offlinePanel.classList.remove("studio-offline");}};
- const fitStudioViewport=()=>{if(workspace.dataset.studioOpen!=="true"){workspace.style.removeProperty("--studio-viewport-height");return;}const top=Math.max(0,workspace.getBoundingClientRect().top),height=Math.max(420,window.innerHeight-top);workspace.style.setProperty("--studio-viewport-height",height+"px");};
+ const fitStudioViewport=()=>{if(workspace.dataset.studioOpen!=="true"){workspace.style.removeProperty("--studio-viewport-height");workspace.style.removeProperty("--studio-export-height");return;}const top=Math.max(0,workspace.getBoundingClientRect().top),height=Math.max(420,window.innerHeight-top);workspace.style.setProperty("--studio-viewport-height",height+"px");const exportTop=exportStep?.getBoundingClientRect().top??0;if(exportTop>0)workspace.style.setProperty("--studio-export-height",Math.max(240,window.innerHeight-exportTop-4)+"px");};
  window.addEventListener("resize",()=>requestAnimationFrame(fitStudioViewport));
  const safeControl=studio.querySelector(".studio-safe-control"),previewHeading=studio.querySelector(".studio-preview-heading");if(safeControl&&previewHeading)previewHeading.append(safeControl);
  settingsPanel.append($("rename-form"),$("production-tools"),$("scene-global-tools"),$("delete-project"));
@@ -92,7 +92,7 @@ export async function start({root=document,packVersion=document.querySelector('m
   const area=primaryArea(tool);for(const b of studioTools.querySelectorAll("[data-primary-tool]"))b.setAttribute("aria-pressed",String(b.dataset.primaryTool===area));
   for(const b of dataNav.querySelectorAll("[data-data-tool]"))b.setAttribute("aria-pressed",String(b.dataset.dataTool===tool));
   if(["story","countup","wrapped","manual","data"].includes(tool))$("production-data").open=true;
-  if(tool==="export")inspector.scrollTop=0;
+  if(tool==="export"){inspector.scrollTop=0;requestAnimationFrame(fitStudioViewport);}
   if(area)setMobilePanel(area);else if(tool==="settings")setMobilePanel("create");
  }
  function inspectorTab(tab){studio.dataset.inspector=tab;for(const b of studio.querySelectorAll("[data-inspector-tab]"))b.setAttribute("aria-pressed",String(b.dataset.inspectorTab===tab));}
