@@ -45,7 +45,7 @@ export async function start({root=document,packVersion=document.querySelector('m
  previewStageEl.className="studio-preview-stage";playerControls.className="studio-player-controls";playerMeta.className="studio-player-meta";previewActions.classList.add("studio-player-actions");
  $("preview-play").textContent="▶ Reel ansehen";$("preview-play").classList.add("studio-play-primary");$("preview-play").title="Reel ansehen (Leertaste)";$("preview-show").textContent="Bild";$("cover-frame").textContent="Cover";
  previewWrap.before(previewStageEl);previewStageEl.append(previewWrap);playerMeta.append($("frame-label"),$("preview-quality"));playerControls.append(playerMeta,$("preview-frame"),previewActions,$("cover-label"));previewStageEl.after(playerControls);
- const exportStep=$("export-step");inspector.append(exportStep);
+ const exportStep=$("export-step");
  const scenePanel=document.createElement("div");scenePanel.id="studio-scenes-panel";scenePanel.className="studio-context-panel";scenePanel.hidden=true;const sceneDanger=document.createElement("div");sceneDanger.className="studio-scene-danger";sceneDanger.append($("scenes-clear"));scenePanel.append($("scenes-title"),$("scenes"),sceneDanger);library.append(scenePanel);
  const bookendsPanel=document.createElement("div");bookendsPanel.id="studio-bookends-panel";bookendsPanel.className="studio-context-panel";bookendsPanel.hidden=true;bookendsPanel.append($("bookends-form"));library.append(bookendsPanel);
  const studioTools=studio.querySelector(".studio-tools");
