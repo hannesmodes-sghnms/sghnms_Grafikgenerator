@@ -153,6 +153,7 @@ async function main(){
   await p.waitForFunction(()=>document.querySelector("#reel-editor-host")?.shadowRoot?.getElementById("status")?.textContent==="Szeneneinstellungen gespeichert.");assert.match(await multiScenes.nth(0).textContent(),/5 s/);assert.match(await multiScenes.nth(1).textContent(),/10 s/);
   const multiTrack=await host.locator("#studio-track button").allTextContents();assert.ok(multiTrack[0].includes("Intro"));assert.ok(multiTrack.some(x=>x.includes("Siegesserie")));assert.ok(multiTrack.some(x=>x.includes("Aktuelle Tabelle")));
   report.multiStory={scenes:2,intro:true,streakSeconds:5,tableSeconds:10};checkpoint();
+  await host.locator("#data-kind").selectOption("results");await p.waitForFunction(()=>!document.querySelector("#reel-editor-host").shadowRoot.getElementById("data-period").disabled);
   // Youth flow: same team-level validation path, no player identity survives.
   await host.locator("#studio-projects").click();await host.locator("#new-title").fill("UX Jugend Torverlauf");await host.locator("#start-data-reel").click();await p.waitForFunction(()=>document.querySelector("#reel-editor-host")?.shadowRoot?.getElementById("project-title")?.textContent==="UX Jugend Torverlauf");
   await host.locator('.studio-data-nav [data-data-tool="countup"]').click();await host.locator("#data-period").selectOption("season");await host.locator("#data-anchor").fill("2026-12-01");await host.locator("#data-anchor").dispatchEvent("change");await host.locator("#data-team").selectOption({label:"MJC 2"});
