@@ -34,7 +34,10 @@ function wrap(locator,hint,scope){
    return wrap(value.apply(target,args),childHint||hint,scope);
   };
   if(["click","fill","check","uncheck","selectOption","setInputFiles","press"].includes(key))return async(...args)=>{
-   if(!await target.isVisible())await ensureRoute(scope,hint);
+   // Route by semantic control ownership before every interaction. In the
+   // docked workbench an element can be technically visible while another
+   // pane or fixed action bar still intercepts pointer events.
+   if(hint)await ensureRoute(scope,hint);
    return value.apply(target,args);
   };
   return value.bind(target);
