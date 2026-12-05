@@ -34,12 +34,18 @@ export async function start({root=document,packVersion=document.querySelector('m
  const status=s=>$("status").textContent=s;
  const studio=$("editor"),workspace=$("workspace");
  let studioTool="media";
- const library=studio.querySelector(".studio-library"),settingsPanel=$("studio-settings-panel"),topActions=studio.querySelector(".studio-top-actions");
- const offlinePanel=workspace.querySelector(".offline-panel");
+ const library=studio.querySelector(".studio-library"),inspector=studio.querySelector(".studio-inspector"),inspectorLabel=inspector.querySelector(".studio-panel-label"),settingsPanel=$("studio-settings-panel"),topActions=studio.querySelector(".studio-top-actions");
+ const offlinePanel=workspace.querySelector(".offline-panel"),offlineHome=offlinePanel.parentNode,offlineAnchor=offlinePanel.nextSibling;
  const statusNode=$("status"),statusHome=statusNode.parentNode,statusAnchor=statusNode.nextSibling;
  const placeStatus=inStudio=>{if(inStudio){studio.querySelector(".studio-identity").append(statusNode);statusNode.classList.add("studio-status");}else{if(statusAnchor?.parentNode===statusHome)statusHome.insertBefore(statusNode,statusAnchor);else statusHome.append(statusNode);statusNode.classList.remove("studio-status");}};
+ const placeOffline=inStudio=>{if(inStudio){settingsPanel.prepend(offlinePanel);offlinePanel.classList.add("studio-offline");}else{if(offlineAnchor?.parentNode===offlineHome)offlineHome.insertBefore(offlinePanel,offlineAnchor);else offlineHome.insertBefore(offlinePanel,statusNode);offlinePanel.classList.remove("studio-offline");}};
  const safeControl=studio.querySelector(".studio-safe-control"),previewHeading=studio.querySelector(".studio-preview-heading");if(safeControl&&previewHeading)previewHeading.append(safeControl);
  settingsPanel.append($("rename-form"),$("production-tools"),$("scene-global-tools"),$("delete-project"));
+ const previewStep=$("preview-step"),previewActions=$("preview-play").closest(".actions"),playerControls=document.createElement("div"),playerMeta=document.createElement("div");
+ playerControls.className="studio-player-controls";playerMeta.className="studio-player-meta";previewActions.classList.add("studio-player-actions");
+ $("preview-play").textContent="▶ Reel ansehen";$("preview-play").classList.add("studio-play-primary");$("preview-play").title="Reel ansehen (Leertaste)";$("preview-show").textContent="Bild";$("cover-frame").textContent="Cover";
+ playerMeta.append($("frame-label"),$("preview-quality"));playerControls.append(playerMeta,$("preview-frame"),previewActions,$("cover-label"));previewStep.querySelector(".preview-wrap").after(playerControls);
+ const exportStep=$("export-step");inspector.append(exportStep);
  const scenePanel=document.createElement("div");scenePanel.id="studio-scenes-panel";scenePanel.className="studio-context-panel";scenePanel.hidden=true;const sceneDanger=document.createElement("div");sceneDanger.className="studio-scene-danger";sceneDanger.append($("scenes-clear"));scenePanel.append($("scenes-title"),$("scenes"),sceneDanger);library.append(scenePanel);
  const bookendsPanel=document.createElement("div");bookendsPanel.id="studio-bookends-panel";bookendsPanel.className="studio-context-panel";bookendsPanel.hidden=true;bookendsPanel.append($("bookends-form"));library.append(bookendsPanel);
  const studioTools=studio.querySelector(".studio-tools");
@@ -80,10 +86,11 @@ export async function start({root=document,packVersion=document.querySelector('m
   studioTool=tool;studio.dataset.tool=tool;
   settingsPanel.hidden=tool!=="settings";scenePanel.hidden=tool!=="scenes";bookendsPanel.hidden=tool!=="bookends";createPanel.hidden=tool!=="create";
   const names={create:"Erstellen",media:"Fotos & Videos",draft:"Vorlagen & Entwürfe",story:"Datenstory",countup:"Spielverlauf",wrapped:"Rückblick",manual:"Eigene Zahl",bookends:"Intro / Outro",settings:"Projekteinstellungen",data:"Datenwerkzeuge",scenes:"Szenen",preview:"Vorschau",export:"Export"};
-  $("studio-tool-title").textContent=names[tool]||"Erstellen";
+  $("studio-tool-title").textContent=names[tool]||"Erstellen";inspectorLabel.textContent=tool==="export"?"Export":"Bearbeiten";
   const area=primaryArea(tool);for(const b of studioTools.querySelectorAll("[data-primary-tool]"))b.setAttribute("aria-pressed",String(b.dataset.primaryTool===area));
   for(const b of dataNav.querySelectorAll("[data-data-tool]"))b.setAttribute("aria-pressed",String(b.dataset.dataTool===tool));
   if(["story","countup","wrapped","manual","data"].includes(tool))$("production-data").open=true;
+  if(tool==="export")inspector.scrollTop=0;
   if(area)setMobilePanel(area);else if(tool==="settings")setMobilePanel("create");
  }
  function inspectorTab(tab){studio.dataset.inspector=tab;for(const b of studio.querySelectorAll("[data-inspector-tab]"))b.setAttribute("aria-pressed",String(b.dataset.inspectorTab===tab));}
@@ -709,7 +716,7 @@ function dataControls(){
   releaseStudioMedia();
   positioning=false;positionMarker();if(selectionProject!==current?.project.projectId){selection.clear();selectionProject=current?.project.projectId;}selection=new Set([...selection].filter(id=>current?.project.scenes.some(s=>s.id===id&&!s.locked)));renderHistory();
   clearDrafts();$("draft-seconds").value="";$("crop-report").textContent="";$("depth-report").textContent="";hideDepth();
-  placeStatus(!!current);$("editor").hidden=!current;workspace.dataset.studioOpen=String(!!current);$("project-start-panel").hidden=!!current;if(!current){clearOutput();clearTrimPreview();sceneId=null;$("scene-form").hidden=true;$("text-form").hidden=true;return;}const p=current.project,t=compileTimeline(p);if(previewProject!==p.projectId){previewProject=p.projectId;previewSeen=false;previewStage=false;studioMode(p.template.id==="data-motion"?"story":"media");inspectorTab("scene");}setAdvanced(advancedMode);resetPreview(t);dataDisplay({teams:true});
+  placeStatus(!!current);placeOffline(!!current);$("editor").hidden=!current;workspace.dataset.studioOpen=String(!!current);$("project-start-panel").hidden=!!current;if(!current){clearOutput();clearTrimPreview();sceneId=null;$("scene-form").hidden=true;$("text-form").hidden=true;return;}const p=current.project,t=compileTimeline(p);if(previewProject!==p.projectId){previewProject=p.projectId;previewSeen=false;previewStage=false;studioMode(p.template.id==="data-motion"?"story":"media");inspectorTab("scene");}setAdvanced(advancedMode);resetPreview(t);dataDisplay({teams:true});
   $("editor").dataset.content=p.template.id==="data-motion"?"data":"media";
   const dataSection=$("production-data"),mediaSection=$("production-media"),draftPanel=$("draft-title").closest(".draft-panel");
   if(dataSection.dataset.projectId!==p.projectId){dataSection.open=p.template.id==="data-motion";dataSection.dataset.projectId=p.projectId;}
