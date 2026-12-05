@@ -62,6 +62,21 @@ test("last valid independent catalogs survive bad, empty, older, same-time chang
  const latest=await refresh(newer);assert.equal(latest.state,"fresh");assert.equal(loadDataCatalog("results",storage).generatedAt,newer.generatedAt);assert.deepEqual(loadDataCatalog("standings",storage),t.catalog);
 });
 
+test("same-timestamp standings projection may add current table but never change a known one",async()=>{
+ const map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)};
+ const smallCurrent={round:1,position:1,played:1,points:2},smallPhase={phaseId:"77",phaseName:"Mini",competition:"Liga",competitionScope:"league",statsRelevant:true,teamCount:2,currentRound:1,current:smallCurrent,history:[smallCurrent],
+  table:[
+   {position:1,team:{id:86805,name:"SG Handball Neumünster"},played:1,won:1,drawn:0,lost:0,goalsFor:30,goalsAgainst:20,goalDifference:10,points:2},
+   {position:2,team:{id:99,name:"Gegner"},played:1,won:0,drawn:0,lost:1,goalsFor:20,goalsAgainst:30,goalDifference:-10,points:0}
+  ]},raw={generatedAt:timestamp,teams:[{teamId:"86805",team:{label:"HERREN 1"},phases:[smallPhase]}]},fresh=adaptCatalog("standings",raw),legacy={...fresh,rows:fresh.rows.map(({currentTable,...r})=>r)};
+ storage.setItem("sghnms-reel-catalog-v1:standings",JSON.stringify(legacy));assert.equal(loadDataCatalog("standings",storage).rows[0].currentTable,undefined);
+ const fetcher=async url=>url.endsWith("standings.json")?{ok:true,text:async()=>JSON.stringify(raw)}:{ok:false,text:async()=>""};
+ const upgraded=await refreshDataCatalog("standings",{storage,online:true,fetcher});assert.equal(upgraded.state,"fresh");assert.equal(upgraded.catalog.rows[0].currentTable.length,2);
+ const changed=structuredClone(raw);changed.teams[0].phases[0].table[0].goalsFor=31;changed.teams[0].phases[0].table[0].goalDifference=11;
+ const rejected=await refreshDataCatalog("standings",{storage,online:true,fetcher:async url=>url.endsWith("standings.json")?{ok:true,text:async()=>JSON.stringify(changed)}:{ok:false,text:async()=>""}});
+ assert.equal(rejected.state,"cached");assert.deepEqual(rejected.catalog,upgraded.catalog);
+});
+
 test("same-timestamp catalog upgrade adds identities only, never changes known identity or result",async()=>{
  const map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)};
  const c=adaptCatalog("results",payload()),legacy={...c,rows:c.rows.map(({opponentId,...r})=>r)};
