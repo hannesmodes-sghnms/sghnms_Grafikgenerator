@@ -1400,7 +1400,8 @@
  #workspace[data-studio-open=true] .studio-library,
  #workspace[data-studio-open=true] .studio-inspector,
  #workspace[data-studio-open=true] #editor>section[aria-labelledby="preview-title"]{
-  height:100%;
+  align-self:stretch;
+  height:auto;
   min-height:0;
   max-height:none;
  }
