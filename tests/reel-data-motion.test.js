@@ -57,6 +57,22 @@ test("current table reveals official rows successively and keeps exact requested
  assert.throws(()=>normalizeDataView(view("standings-current","1:1"),standings));
 });
 
+test("independent story snapshots coexist across result and standings sources; shorter duration speeds up the full data animation",()=>{
+ let p=createProject({projectId:"multi",templateId:"data-motion",seed:0});
+ p=appendScene(p,createDataScene({sceneId:"streak-source",dataView:{...view("tiles"),snapshot:result},durationFrames:30}));
+ p=appendScene(p,createDataScene({sceneId:"table",dataView:{...view("standings-current","1:1"),snapshot:currentStandings},durationFrames:300}));
+ assert.equal(p.dataSnapshot,null);assert.equal(p.scenes.length,2);assert.equal(dataViewUsesSnapshot(p.scenes[0].dataView),false);assert.equal(dataViewUsesSnapshot(p.scenes[1].dataView),false);
+ assert.deepEqual(dataViewSnapshot(p.scenes[0].dataView,null),result);assert.deepEqual(dataViewSnapshot(p.scenes[1].dataView,null),currentStandings);
+ assert.deepEqual(decodeProject(encodeProject(p)),p);assert.doesNotThrow(()=>assertRenderable(p,{exporting:true}));
+ const fast=editScene(p,"table",{type:"data-settings",durationFrames:150,dataView:p.scenes[1].dataView,transition:"cut"});
+ const slowTimeline=compileTimeline(p),fastTimeline=compileTimeline(fast),wallFrame=30+75;
+ const slowPhase=frameAt(slowTimeline,wallFrame).phase,fastPhase=frameAt(fastTimeline,wallFrame).phase,model=prepareDataView(null,p.scenes[1].dataView);
+ assert.ok(fastPhase>slowPhase*1.9,"halving scene duration approximately doubles normalized animation progress at the same wall time");
+ assert.ok(dataViewAt(model,fastPhase).visible.length>dataViewAt(model,slowPhase).visible.length,"shorter table scene reveals more rows at the same wall time");
+ assert.equal(dataViewAt(model,frameAt(fastTimeline,179).phase).visible.length,3);assert.equal(dataViewAt(model,frameAt(fastTimeline,179).phase).final,true);
+ assert.deepEqual(fast.scenes[1].dataView.snapshot,currentStandings,"duration edit must not trim or replace frozen evidence");
+});
+
 test("data-only and mixed draft plans are deterministic, use no fake media and keep all sources in order",()=>{
  for(const p of [base(),base([img,vid]),base([vid]),base([],standings)]){
   const ds=generateDrafts(p);assert.equal(ds.length,3);assert.deepEqual(ds,generateDrafts(p));
