@@ -158,15 +158,15 @@ async function main(){
   await p.setViewportSize({width:1024,height:576});await host.locator('.studio-tools [data-primary-tool="preview"]').click();
   const compact=await host.locator("#editor").evaluate(e=>{
    const box=n=>{const r=n.getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,width:r.width,height:r.height,visible:r.width>0&&r.height>0};};
-   const root=e.getRootNode(),play=root.getElementById("preview-play"),timeline=e.querySelector(".studio-timeline"),library=e.querySelector(".studio-library"),inspector=e.querySelector(".studio-inspector"),preview=e.querySelector(".preview-wrap");
-   return {innerHeight,innerWidth,editor:box(e),play:box(play),timeline:box(timeline),library:box(library),preview:box(preview),inspectorClient:inspector.clientHeight,inspectorScroll:inspector.scrollHeight,inspectorOverflow:getComputedStyle(inspector).overflowY,pageHeight:document.documentElement.scrollHeight,pageWidth:document.documentElement.scrollWidth};
+   const root=e.getRootNode(),play=root.getElementById("preview-play"),timeline=e.querySelector(".studio-timeline"),library=e.querySelector(".studio-library"),inspector=e.querySelector(".studio-inspector"),inspectorBody=e.querySelector(".studio-inspector-body"),inspectorFooter=e.querySelector(".studio-inspector-footer"),preview=e.querySelector(".preview-wrap");
+   return {innerHeight,innerWidth,editor:box(e),play:box(play),timeline:box(timeline),library:box(library),preview:box(preview),inspector:box(inspector),inspectorBody:box(inspectorBody),inspectorFooter:box(inspectorFooter),bodyClient:inspectorBody.clientHeight,bodyScroll:inspectorBody.scrollHeight,bodyOverflow:getComputedStyle(inspectorBody).overflowY,pageHeight:document.documentElement.scrollHeight,pageWidth:document.documentElement.scrollWidth};
   });
   assert.ok(compact.editor.top>=-1&&compact.editor.bottom<=compact.innerHeight+1,"studio must fit short desktop viewport");
   assert.ok(compact.timeline.visible&&compact.timeline.bottom<=compact.innerHeight+1,"timeline must remain visible");
   assert.ok(compact.play.visible&&compact.play.bottom<=compact.innerHeight+1,"Reel ansehen must remain reachable without scrolling");
   assert.ok(compact.preview.height>=180,"preview must retain a useful canvas area");
   assert.ok(compact.library.width<=90,"preview mode should collapse the empty library context to an activity rail");
-  assert.match(compact.inspectorOverflow,/auto|scroll/);assert.ok(compact.inspectorScroll>=compact.inspectorClient,"inspector must own its vertical scrolling");
+  assert.match(compact.bodyOverflow,/auto|scroll/);assert.ok(compact.bodyScroll>=compact.bodyClient,"inspector body must own its vertical scrolling");assert.ok(compact.inspectorFooter.visible&&compact.inspectorFooter.bottom<=compact.inspector.bottom+1,"inspector actions must stay docked inside the workbench");
   assert.ok(compact.pageHeight<=compact.innerHeight+2&&compact.pageWidth<=compact.innerWidth+2,"desktop workbench must not create page-level overflow");
   await host.locator('.studio-tools [data-primary-tool="export"]').click();
   const exportLayout=await host.locator("#editor").evaluate(e=>{
