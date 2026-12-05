@@ -1341,8 +1341,8 @@
 
 @media(min-width:1021px){
  #workspace[data-studio-open=true]{
-  height:var(--studio-viewport-height,100dvh);
-  max-height:var(--studio-viewport-height,100dvh);
+  height:var(--studio-workspace-height,100dvh);
+  max-height:var(--studio-workspace-height,100dvh);
   min-height:0;
   padding:0;
   overflow:hidden;
@@ -1362,9 +1362,9 @@
  }
  #workspace[data-studio-open=true] #editor{
   width:100%;
-  height:100%;
+  height:var(--studio-viewport-height,100%);
   min-height:0;
-  max-height:100dvh;
+  max-height:var(--studio-viewport-height,100dvh);
   grid-template-columns:minmax(300px,340px) minmax(0,1fr) minmax(290px,340px);
   grid-template-rows:54px minmax(0,1fr) 88px;
   overflow:hidden;
@@ -1699,20 +1699,20 @@
    the measured workspace top so both cases stay overflow-free. */
 @media(min-width:1021px){
  #workspace[data-studio-open=true]{
-  height:var(--studio-viewport-height,100dvh)!important;
-  max-height:var(--studio-viewport-height,100dvh)!important;
+  height:var(--studio-workspace-height,100dvh)!important;
+  max-height:var(--studio-workspace-height,100dvh)!important;
  }
  #workspace[data-studio-open=true] #editor{
-  height:100%!important;
-  max-height:100%!important;
+  height:var(--studio-viewport-height,100%)!important;
+  max-height:var(--studio-viewport-height,100%)!important;
  }
  :host([data-page-mode="true"]) #workspace[data-studio-open="true"]{
-  height:var(--studio-viewport-height,100dvh)!important;
-  max-height:var(--studio-viewport-height,100dvh)!important;
+  height:var(--studio-workspace-height,100dvh)!important;
+  max-height:var(--studio-workspace-height,100dvh)!important;
  }
  :host([data-page-mode="true"]) #workspace[data-studio-open="true"] #editor{
-  height:100%!important;
-  max-height:100%!important;
+  height:var(--studio-viewport-height,100%)!important;
+  max-height:var(--studio-viewport-height,100%)!important;
  }
 }
 
