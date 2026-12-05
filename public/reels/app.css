@@ -1714,3 +1714,15 @@
   max-height:100%!important;
  }
 }
+
+
+/* Keep the export pane inside the visible browser area even when the studio
+   is hosted below an outer application header. */
+@media(min-width:1021px){
+ #workspace[data-studio-open=true] #editor[data-tool=export] #export-step{
+  align-self:start;
+  height:var(--studio-export-height,auto)!important;
+  max-height:var(--studio-export-height,none)!important;
+  overflow:auto!important;
+ }
+}
