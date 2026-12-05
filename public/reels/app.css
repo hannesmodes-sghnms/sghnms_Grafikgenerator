@@ -1521,3 +1521,48 @@
  }
  #workspace[data-studio-open=true] #editor[data-advanced=true] .studio-player-controls{flex:0 0 auto}
 }
+
+
+/* Preview stage owns canvas geometry so it cannot overlap header, transport or timeline. */
+@media(min-width:1021px){
+ #workspace[data-studio-open=true] .studio-top{position:relative;z-index:20}
+ #workspace[data-studio-open=true] .studio-timeline{position:relative;z-index:20}
+ #workspace[data-studio-open=true] #preview-step{isolation:isolate}
+ #workspace[data-studio-open=true] .studio-preview-stage{
+  grid-row:2;
+  min-width:0;
+  min-height:0;
+  display:grid;
+  place-items:center;
+  overflow:hidden;
+  position:relative;
+  z-index:1;
+ }
+ #workspace[data-studio-open=true] .studio-preview-stage .preview-wrap{
+  grid-row:auto;
+  align-self:center;
+  justify-self:center;
+  width:auto;
+  height:100%;
+  max-width:100%;
+  max-height:100%;
+  min-width:0;
+  min-height:0;
+  margin:0;
+  aspect-ratio:9/16;
+  contain:layout paint;
+ }
+ #workspace[data-studio-open=true] .studio-player-controls{grid-row:3;position:relative;z-index:4}
+ #workspace[data-studio-open=true] #editor[data-advanced=true] .studio-preview-stage{
+  flex:0 0 auto;
+  width:100%;
+  min-height:auto;
+  overflow:visible;
+ }
+ #workspace[data-studio-open=true] #editor[data-advanced=true] .studio-preview-stage .preview-wrap{
+  width:min(100%,260px);
+  height:auto;
+  max-height:none;
+  margin:6px auto;
+ }
+}
