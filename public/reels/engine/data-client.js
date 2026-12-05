@@ -13,12 +13,18 @@ export function loadDataCatalog(kind,storage=localStorage){
 // A same-timestamp upgrade may add only previously absent opponent IDs.
 function identityUpgrade(previous,next){
  if(previous.kind==="standings"&&next.kind==="standings"&&previous.rows.length===next.rows.length){
-  const original=rows=>rows.map(({leagueSnapshots,...r})=>r);
-  return JSON.stringify(original(previous.rows))===JSON.stringify(original(next.rows))&&
-   next.rows.every((r,i)=>{
-    const a=previous.rows[i].leagueSnapshots??[],b=r.leagueSnapshots??[];
-    return b.length>=a.length&&a.every(old=>b.some(now=>JSON.stringify(now)===JSON.stringify(old)));
-   })&&next.rows.some((r,i)=>(r.leagueSnapshots?.length??0)>(previous.rows[i].leagueSnapshots?.length??0));
+  const stable=rows=>rows.map(({leagueSnapshots,currentTable,...r})=>r);
+  if(JSON.stringify(stable(previous.rows))!==JSON.stringify(stable(next.rows)))return false;
+  const historiesOK=next.rows.every((r,i)=>{
+   const a=previous.rows[i].leagueSnapshots??[],b=r.leagueSnapshots??[];
+   return b.length>=a.length&&a.every(old=>b.some(now=>JSON.stringify(now)===JSON.stringify(old)));
+  });
+  const tablesOK=next.rows.every((r,i)=>{
+   const before=previous.rows[i].currentTable,after=r.currentTable;
+   return before===undefined||JSON.stringify(before)===JSON.stringify(after);
+  });
+  const improved=next.rows.some((r,i)=>(r.leagueSnapshots?.length??0)>(previous.rows[i].leagueSnapshots?.length??0)||(previous.rows[i].currentTable===undefined&&r.currentTable!==undefined));
+  return historiesOK&&tablesOK&&improved;
  }
 
  if(previous.kind==="upcoming"&&next.kind==="upcoming"&&!previous.source&&next.source===UPCOMING_SOURCE){const {source,...rest}=next;return JSON.stringify(previous)===JSON.stringify(rest);}
