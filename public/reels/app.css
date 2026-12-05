@@ -1499,3 +1499,25 @@
  #workspace[data-studio-open=true] #editor[data-mobile-panel="export"]>.studio-inspector{display:block!important;order:3}
  #workspace[data-studio-open=true] #editor[data-mobile-panel="export"] #export-step{display:block!important;height:auto;overflow:visible;padding:10px 0}
 }
+
+
+/* Advanced mode may expose long diagnostics below the player; keep those scrollable
+   without sacrificing the fixed transport in the ordinary studio. */
+@media(min-width:1021px){
+ #workspace[data-studio-open=true] #editor[data-advanced=true] #preview-step{
+  display:flex!important;
+  flex-direction:column;
+  min-height:0;
+  overflow:auto!important;
+  overscroll-behavior:contain;
+  scrollbar-gutter:stable;
+ }
+ #workspace[data-studio-open=true] #editor[data-advanced=true] .preview-wrap{
+  flex:0 0 auto;
+  width:min(100%,260px);
+  height:auto;
+  max-height:none;
+  margin:6px auto;
+ }
+ #workspace[data-studio-open=true] #editor[data-advanced=true] .studio-player-controls{flex:0 0 auto}
+}
